@@ -6,32 +6,56 @@
 <link rel="stylesheet" href="common.css">
 </head>
 <body>
-<div class="login-wrap">
-  <div class="login-box">
-    <h1>새벽살림상점 CS</h1>
-    <p class="muted" style="margin-top:0">셀러 관리 화면 · 에이전트 처리 결과와 승인 카드를 확인합니다.</p>
-    <form id="f">
-      <label class="f" for="u">아이디</label>
-      <select id="u">
-        <option value="owner">owner — 대표 한서윤 (승인 권한)</option>
-        <option value="staff">staff — 파트타임 민지호 (승인 불가)</option>
-      </select>
-      <label class="f" for="p">비밀번호</label>
-      <input id="p" type="password" placeholder=".env의 SEED_PASSWORD (시안에서는 아무 값)">
-      <div id="err" class="alert crit" style="display:none;margin-top:10px"></div>
-      <button class="btn primary" style="width:100%;margin-top:14px" type="submit">로그인</button>
-    </form>
-    <p class="hint" style="margin-top:14px">호출 API: <code>POST /api/auth/login</code> → JWT를 localStorage <code>token</code>에 저장.<br>
-    실패 시 "아이디 또는 비밀번호가 올바르지 않습니다." (어느 쪽이 틀렸는지 말하지 않음)</p>
-  </div>
+<div class="login-split">
+  <section class="login-hero">
+    <div class="row" style="gap:12px;position:relative;z-index:1"><span class="logo">새</span><b style="font-size:22px">새벽살림상점</b><span class="chip-draft" style="background:rgba(255,255,255,.18);color:#fff">CS 시안</span></div>
+    <h1>문의는 에이전트가 처리하고,<br>결정은 대표가 승인합니다</h1>
+    <p>배송조회·반품·주소 변경은 바로 처리하고, 환불·약속은 승인 카드로 올라옵니다.</p>
+    <div class="hero-mock">
+      <div class="p">승인 대기<b>2건</b></div>
+      <div class="p chatp"><i>셀러 비서</i><i class="me">승인 대기 요약해줘</i><i>도구 실행 3/3 단계 ✓</i><i>대기 카드 2건이에요.</i></div>
+      <div class="p">오늘 자동 답변<b>3건</b></div>
+    </div>
+    <div class="copy">가상 셀러 데모 · 실제 쇼핑몰과 연결되지 않습니다.</div>
+  </section>
+  <section class="login-form">
+    <div class="login-box">
+      <div class="test-acc"><b>시연 계정 · 누르면 자동 선택</b>
+        <button type="button" data-u="owner" class="on"><span class="badge b-purple">대표</span>owner · 한서윤<small class="muted">승인 권한</small></button>
+        <button type="button" data-u="staff"><span class="badge b-green">파트타임</span>staff · 민지호<small class="muted">승인 불가</small></button>
+      </div>
+      <h1>다시 오신 것을 환영합니다</h1>
+      <p class="muted" style="margin:0 0 18px">문의 처리 결과와 승인 카드를 확인하세요.</p>
+      <form id="f">
+        <label class="f" for="u">아이디</label>
+        <select id="u">
+          <option value="owner">owner — 대표 한서윤 (승인 권한)</option>
+          <option value="staff">staff — 파트타임 민지호 (승인 불가)</option>
+        </select>
+        <label class="f" for="p">비밀번호</label>
+        <input id="p" type="password" placeholder="시연 비밀번호 (시안에서는 아무 값)">
+        <div id="err" class="alert crit" style="display:none;margin-top:10px"></div>
+        <button class="btn primary" style="width:100%;margin-top:18px;justify-content:center;height:46px;font-size:15px" type="submit">로그인</button>
+      </form>
+      <p class="hint" style="text-align:center;margin-top:18px">실패하면 "아이디 또는 비밀번호가 올바르지 않습니다."만 보여 줍니다.</p>
+    </div>
+  </section>
 </div>
-<div class="draft-note">화면 시안 · 목 데이터</div>
 <script src="common.js"></script>
 <script>
+var sel = document.getElementById('u');
+Array.prototype.forEach.call(document.querySelectorAll('.test-acc button'), function (b) {
+  b.onclick = function () {
+    sel.value = b.dataset.u;
+    Array.prototype.forEach.call(document.querySelectorAll('.test-acc button'), function (x) { x.classList.toggle('on', x === b); });
+    document.getElementById('p').focus();
+  };
+});
+sel.onchange = function () { Array.prototype.forEach.call(document.querySelectorAll('.test-acc button'), function (x) { x.classList.toggle('on', x.dataset.u === sel.value); }); };
 document.getElementById('f').onsubmit = function (e) {
   e.preventDefault();
   try {
-    Mock.API.login(document.getElementById('u').value, document.getElementById('p').value);
+    Mock.API.login(sel.value, document.getElementById('p').value);
     location.href = 'dashboard.html';
   } catch (er) {
     var el = document.getElementById('err'); el.textContent = er.message; el.style.display = 'block';

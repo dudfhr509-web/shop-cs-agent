@@ -17,7 +17,6 @@
   </div>
   <div class="card"><h2>FAQ</h2><table><tbody id="faq"></tbody></table></div>
   <div class="card"><h2>전체 상품</h2><table><thead><tr><th>SKU</th><th>상품</th><th class="num">가격</th><th class="num">총 재고</th></tr></thead><tbody id="all"></tbody></table></div>
-  <p class="hint">호출 API: <code>GET /api/products</code>, <code>GET /api/products/{id}</code> (시안은 SC-05 상품 id 15만 상세)</p>
 </div>
 <script src="common.js"></script>
 <script>
@@ -25,6 +24,7 @@ Mock.mount('product-detail.html');
 var M = Mock, p = M.API.getProduct(15);
 function yn(v) { return v ? '<span class="badge b-green">가능</span>' : '<span class="badge b-gray">불가</span>'; }
 document.getElementById('title').textContent = p.name;
+M.setContext({ page: '상품 상세', label: '상품 #15 ' + p.name });
 document.getElementById('sub').textContent = p.sku_code + ' · ' + M.won(p.price) + ' · SC-05';
 document.getElementById('spec').innerHTML = '<dt>크기</dt><dd>' + p.spec.size + '</dd><dt>재질</dt><dd>' + p.spec.material + '</dd><dt>식기세척기</dt><dd>' + yn(p.spec.dishwasher_safe) + ' 본체</dd><dt>전자레인지</dt><dd>' + yn(p.spec.microwave_safe) + '</dd><dt>오븐</dt><dd>' + yn(p.spec.oven_safe) + '</dd><dt>관리 주의</dt><dd><b>' + p.spec.care_notes + '</b></dd><dt>원산지</dt><dd>' + p.spec.origin + '</dd>';
 document.getElementById('desc').textContent = p.description;

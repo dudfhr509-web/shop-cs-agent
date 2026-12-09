@@ -29,7 +29,6 @@
     </div>
     <div id="detail"></div>
   </div>
-  <p class="hint">호출 API: <code>GET /api/approvals?status=pending</code>(오래 기다린 순), <code>GET /api/approvals/{id}</code>, <code>POST /api/approvals/{id}/decision</code>(owner만, 409 <code>ALREADY_DECIDED</code>·<code>STATE_CHANGED</code> 처리)</p>
 </div>
 <script src="common.js"></script>
 <script>
@@ -50,27 +49,30 @@ function drawList() {
     return '<tr class="click ' + (a.id === selId ? 'sel' : '') + '" data-id="' + a.id + '"><td>' +
       '<div class="row" style="justify-content:space-between"><span><span class="badge b-dark">' + a.kind + '</span> ' + M.badge('approval', a.status) + '</span>' +
       '<small class="' + (a.status === 'pending' && a.waiting_minutes >= 240 ? 'badge b-red' : 'muted') + '">' + (a.status === 'pending' ? '대기 ' + fmtWait(a.waiting_minutes) : '') + '</small></div>' +
-      '<div style="margin-top:4px"><b>' + M.esc(a.title) + '</b></div>' +
-      '<div class="muted"><small>APV-' + a.id + ' · ' + a.customer.name + (a.order_no ? ' · ' + a.order_no : '') + ' · 만든 쪽 ' + (a.created_by === 'agent' ? 'A-01' : '시스템(검수 입력)') + '</small></div></td></tr>';
+      '<div style="margin-top:4px"><b>' + M.esc(a.title) + '</b>' + (a.created_by === 'assistant' ? ' <span class="badge b-purple">비서 요청</span>' : '') + '</div>' +
+      '<div class="muted"><small>APV-' + a.id + ' · ' + a.customer.name + (a.order_no ? ' · ' + a.order_no : '') + ' · 만든 쪽 ' + (a.created_by === 'agent' ? 'A-01' : a.created_by === 'assistant' ? 'A-04 셀러 비서' : '시스템(검수 입력)') + '</small></div></td></tr>';
   }).join('') || '<tr><td class="muted">대기 중인 카드가 없습니다.</td></tr>';
   Array.prototype.forEach.call(document.querySelectorAll('#list tr[data-id]'), function (tr) { tr.onclick = function () { selId = Number(tr.dataset.id); drawList(); drawDetail(); }; });
 }
 function fmtWait(m) { return m >= 60 ? Math.floor(m / 60) + '시간 ' + (m % 60) + '분' : m + '분'; }
 
 function drawDetail() {
+  if (selId) { var ca = A.getApproval(selId); if (ca) M.setContext({ page: '승인 대기', label: 'APV-' + ca.id + ' ' + ca.kind + (ca.order_no ? ' · 주문 ' + ca.order_no : ''), approval_id: ca.id, order_no: ca.order_no }); }
   var el = document.getElementById('detail');
   var a = selId ? A.getApproval(selId) : null;
   if (!a) { el.innerHTML = '<div class="card muted">카드를 고르세요. SC-03의 AP-03 카드는 <a href="returns.html">반품·검수</a>에서 검수 결과를 입력하면 생깁니다.</div>'; return; }
   var u = A.me(); var pending = a.status === 'pending'; var canDecide = pending && u && u.role === 'owner';
   var h = '<div class="card">';
   h += '<div class="row" style="justify-content:space-between"><div><span class="badge b-dark">' + a.kind + ' ' + M.APKIND[a.kind] + '</span> ' + M.badge('approval', a.status) + ' <small class="muted">APV-' + a.id + '</small>' +
-    '<h2 style="margin:6px 0 0">' + M.esc(a.title) + '</h2></div><div style="text-align:right"><small class="muted">생성 ' + M.fmt(a.created_at) + ' · ' + (a.created_by === 'agent' ? 'A-01 에이전트' : '시스템(검수 입력 시 자동)') + '</small><br>' +
+    '<h2 style="margin:6px 0 0">' + M.esc(a.title) + '</h2></div><div style="text-align:right"><small class="muted">생성 ' + M.fmt(a.created_at) + ' · ' + (a.created_by === 'agent' ? 'A-01 에이전트' : a.created_by === 'assistant' ? 'A-04 셀러 비서(대화 요청)' : '시스템(검수 입력 시 자동)') + '</small><br>' +
     (pending ? '<span class="badge ' + (a.waiting_minutes >= 240 ? 'b-red' : 'b-amber') + '">대기 ' + fmtWait(a.waiting_minutes) + '</span>' : '<small>결정 ' + M.fmt(a.decided_at) + ' · ' + a.decided_by + '</small>') + '</div></div>';
   if (a.warnings.length) h += '<div class="alert crit" style="margin-top:10px">경고: ' + a.warnings.join(', ') + '</div>';
 
   // 원문
   var iq = a.inquiry;
-  h += '<div class="sec"><h3>고객 문의 원문 <small class="muted">— 고객이 쓴 그대로 (에이전트 해석 아님)</small></h3><div class="quote">' + M.esc(iq.body) + '</div>' +
+  if (a.created_by === 'assistant') h += '<div class="sec"><h3>셀러 비서 요청 <span class="badge b-purple">비서 요청</span> <small class="muted">— origin: assistant</small></h3><dl class="kv"><dt>요청한 사람</dt><dd>' + M.esc(a.requested_by) + '</dd><dt>요청 문장 원문</dt><dd><div class="quote">' + M.esc(a.request_text) + '</div></dd></dl>' +
+    '<small class="muted">연결된 고객 문의 없음 — 고객이 묻기 전에 보내는 선제 안내입니다.</small></div>';
+  if (iq) h += '<div class="sec"><h3>고객 문의 원문 <small class="muted">— 고객이 쓴 그대로 (에이전트 해석 아님)</small></h3><div class="quote">' + M.esc(iq.body) + '</div>' +
     '<small class="muted">' + M.CHANNEL[iq.channel] + ' · 접수 ' + M.fmt(iq.received_at) + ' · <a href="inquiries.html?id=' + iq.id + '">문의 #' + iq.id + ' 처리 내역 보기</a></small>' +
     (iq.has_attachment ? '<div class="row" style="margin-top:8px"><div class="photo">첨부 사진<br>' + M.esc(iq.attachment_note) + '<br>(가상 이미지)</div></div>' : '') + '</div>';
 
@@ -87,7 +89,8 @@ function drawDetail() {
       bd.notes.map(function (n) { return '<div class="hint">근거: ' + M.esc(n) + '</div>'; }).join('') +
       '<dl class="kv" style="margin-top:8px"><dt>회수</dt><dd>' + M.fmt(a.evidence.picked_up_at) + ' 회수 완료</dd><dt>검수</dt><dd>' + ({ ok: '이상 없음', defect_confirmed: '불량 확인' })[a.evidence.inspection_result] + '</dd></dl>';
   }
-  if (a.kind === 'AP-06') {
+  if (a.kind === 'AP-06' && a.evidence.kv) h += '<dl class="kv" style="margin-top:8px">' + a.evidence.kv.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + M.esc(x[1]) + '</dd>'; }).join('') + '</dl>';
+  if (a.kind === 'AP-06' && !a.evidence.kv) {
     h += '<dl class="kv" style="margin-top:8px"><dt>상품·옵션</dt><dd>' + a.evidence.product + ' / ' + a.evidence.option + ' (재고 ' + a.evidence.stock + ')</dd><dt>내부 메모</dt><dd>' + a.evidence.restock_note + ' <small class="muted">— 고객에게 그대로 약속하지 않음</small></dd><dt>약속 항목</dt><dd><span class="promise">날짜</span> 대표가 채워야 발송됩니다.</dd></dl>';
   }
   h += '</div>';
@@ -100,7 +103,7 @@ function drawDetail() {
       '<dt>결제 금액</dt><dd>' + M.won(o.total_amount) + '</dd><dt>결제/발송/수령</dt><dd>' + M.fmt(o.paid_at) + ' / ' + M.fmt(o.shipped_at) + ' / ' + M.fmt(o.delivered_at) + '</dd>' +
       (a.return ? '<dt>반품 건</dt><dd>' + a.return.return_no + ' ' + M.badge('ret', a.return.status) + '</dd>' : '') + '</dl></div>';
   } else {
-    h += '<div class="sec"><h3>고객</h3>' + a.customer.name + ' <small class="muted">(연결 주문 없음 — 상품 문의)</small> · <a href="product-detail.html">상품 상세(옵션별 재고)</a></div>';
+    h += '<div class="sec"><h3>고객</h3>' + a.customer.name + ' <small class="muted">(연결 주문 없음 — 상품·견적 문의)</small> · <a href="product-detail.html">상품 상세(옵션별 재고)</a></div>';
   }
 
   // 수정 가능 값
@@ -117,7 +120,9 @@ function drawDetail() {
     h += '<div class="row"><span style="width:110px" class="muted">환불 금액</span><input type="number" id="amt" style="width:160px" value="' + amt + '" min="0" max="' + a.order.total_amount + '"> 원 <small class="muted">0 이상, 결제액 ' + M.won(a.order.total_amount) + ' 이하</small></div>' +
       '<div class="row" style="margin-top:6px"><span style="width:110px" class="muted">변경 사유</span><input type="text" id="amtReason" style="flex:1" placeholder="금액을 바꾸면 필수" value="' + M.esc(ed.edit_reason || '') + '"></div>';
   }
-  if (a.kind === 'AP-06') h += '<p class="hint" style="margin:0">아래 답변 문구에서 <span class="promise">' + M.AP06_PLACEHOLDER + '</span>를 실제 날짜로 바꿔 주세요. 예: 12월 넷째 주(12/21 주)</p>';
+  var HOLE = /\[[^\]]*입력\]/;
+  if (a.kind === 'AP-06' && !HOLE.test(a.draft_reply)) h += '<p class="hint" style="margin:0">강조된 약속 항목(' + a.action.promises.map(function (x) { return '<span class="promise">' + M.esc(x.text) + '</span>'; }).join(', ') + ')을 확인하고, 필요하면 아래 답변을 고친 뒤 승인하세요.</p>';
+  if (a.kind === 'AP-06' && HOLE.test(a.draft_reply)) h += '<p class="hint" style="margin:0">아래 답변 문구의 <span class="promise">[ ] 칸</span>을 실제 값으로 바꿔야 승인할 수 있습니다. ' + (a.draft_reply.indexOf(M.AP06_PLACEHOLDER) >= 0 ? '예: 12월 넷째 주(12/21 주)' : '예: 개당 27,200원, 합계 544,000원') + '</p>';
   h += '</div>';
 
   // 실행 내용
@@ -152,7 +157,7 @@ function drawDetail() {
 function wire(a, canDecide) {
   var ta = document.getElementById('reply'), pv = document.getElementById('replyPreview');
   var touched = !!(a.edits && a.edits.reply_body);
-  function preview() { pv.innerHTML = M.esc(ta.value).replace(M.AP06_PLACEHOLDER, '<span class="promise">' + M.AP06_PLACEHOLDER + '</span>').replace(/(\d{1,3}(,\d{3})*원|\d+\/\d+\([^)]+\)|\d+월 [^\s]+ 주(\([^)]*\))?)/g, '<span class="promise">$1</span>'); }
+  function preview() { pv.innerHTML = M.esc(ta.value).replace(/(\[[^\]]*입력\])/g, '<span class="promise">$1</span>').replace(/(\d{1,3}(,\d{3})*원|\d+\/\d+\([^)]+\)|\d+월 [^\s]+ 주(\([^)]*\))?)/g, '<span class="promise">$1</span>'); }
   function changes() {
     var e = {};
     if (a.kind === 'AP-01') { var fp = document.querySelector('input[name=fee]:checked').value, jg = document.getElementById('judge').value; if (fp !== a.action.fee_payer) e.fee_payer = fp; if (jg !== a.action.judgement) e.judgement = jg; }
@@ -168,7 +173,7 @@ function wire(a, canDecide) {
     var ok = document.getElementById('okBtn'); if (!ok) return;
     ok.textContent = n ? '수정 후 승인' : '승인';
     document.getElementById('okHint').textContent = n ? '바뀐 값: ' + Object.keys(e).filter(function (k) { return k !== 'edit_reason'; }).join(', ') : '';
-    if (a.kind === 'AP-06') ok.disabled = !canDecide || ta.value.indexOf(M.AP06_PLACEHOLDER) >= 0;
+    if (a.kind === 'AP-06') ok.disabled = !canDecide || /\[[^\]]*입력\]/.test(ta.value);
   }
   ta.oninput = function () { touched = true; refresh(); };
   if (a.kind === 'AP-01') {

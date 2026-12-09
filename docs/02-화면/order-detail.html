@@ -17,7 +17,6 @@
     <div class="row" id="quick"></div>
   </div>
   <div id="body"></div>
-  <p class="hint">호출 API: <code>GET /api/orders/{order_no}</code>(Order + returns + inquiries), <code>POST /api/orders/{order_no}/relabel-done</code>(owner·staff 모두, 두 번째는 409 PRECONDITION)</p>
 </div>
 <script src="common.js"></script>
 <script>
@@ -26,10 +25,11 @@ var A = Mock.API, M = Mock;
 var no = M.qs('no') || 'ORD-20261209-0044';
 function draw() {
   var o = A.getOrder(no);
+  M.setContext({ page: '주문 상세', label: '주문 ' + no, order_no: no });
   if (!o) { document.getElementById('body').innerHTML = '<div class="card">주문이 없습니다 (404).</div>'; return; }
   document.getElementById('title').innerHTML = o.order_no + ' ' + M.badge('order', o.status);
   document.getElementById('sub').textContent = o.customer.name + ' · 결제 ' + M.fmt(o.paid_at);
-  document.getElementById('quick').innerHTML = ['ORD-20261209-0044', 'ORD-20261210-0087', 'ORD-20261204-0031', 'ORD-20261201-0012'].map(function (n) { return '<a class="btn sm ' + (n === no ? 'primary' : '') + '" href="order-detail.html?no=' + n + '">' + n.slice(-9) + '</a>'; }).join('');
+  document.getElementById('quick').innerHTML = ['ORD-20261209-0044', 'ORD-20261210-0087', 'ORD-20261204-0031', 'ORD-20261201-0012', 'ORD-20261204-0052', 'ORD-20261207-0071'].map(function (n) { return '<a class="btn sm ' + (n === no ? 'primary' : '') + '" href="order-detail.html?no=' + n + '">' + n.slice(-9) + '</a>'; }).join('');
   var h = '';
   if (o.relabel_required) {
     h += '<div class="relabel"><h2>라벨 교체 필요</h2>' +

@@ -30,7 +30,6 @@
     </div>
     <div id="detail"></div>
   </div>
-  <p class="hint">호출 API: <code>GET /api/inquiries?status=…</code>, <code>GET /api/inquiries/{id}</code>(상세·runs·tool_calls·messages·logs·approvals·returns 한 번에, <code>received</code>·<code>processing</code> 동안 2초 폴링), <code>POST /api/inquiries/{id}/replies</code>, <code>POST /api/inquiries/{id}/reprocess</code>, <code>PATCH /api/inquiries/{id}</code></p>
 </div>
 <script src="common.js"></script>
 <script>
@@ -81,6 +80,7 @@ function resultText(t) {
 }
 
 function drawDetail() {
+  if (selId) { var cq = A.getInquiry(selId); M.setContext({ page: '문의함', label: '문의 #' + selId + (cq && cq.inquiry.order_no ? ' · 주문 ' + cq.inquiry.order_no : ''), inquiry_id: selId, order_no: cq ? cq.inquiry.order_no : null }); }
   var el = document.getElementById('detail');
   if (!selId) { el.innerHTML = '<div class="card muted">문의를 고르세요.</div>'; return; }
   var d = A.getInquiry(selId), q = d.inquiry;
@@ -138,7 +138,7 @@ function drawDetail() {
   }
   if (tab === 'log') {
     html += '<ul class="timeline">' + d.logs.map(function (l) {
-      var cls = l.actor === 'seller' ? 'human' : l.actor === 'executor' ? 'exec' : l.actor === 'agent' ? '' : 'sys';
+      var cls = l.actor === 'seller' ? 'human' : l.actor === 'executor' ? 'exec' : l.actor === 'agent' || l.actor === 'assistant' ? '' : 'sys';
       return '<li><span class="dot ' + cls + '"></span><b>' + M.ACTOR[l.actor] + (l.actor_name ? '(' + l.actor_name + ')' : '') + '</b> <code>' + l.action + '</code> ' + M.esc(l.summary) + '<br><small class="muted">' + M.fmt(l.created_at, true) + '</small></li>';
     }).join('') + '</ul>';
   }

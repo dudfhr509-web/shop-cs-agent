@@ -50,7 +50,7 @@
   var APKIND = { 'AP-01': '불량 판정·배송비 부담', 'AP-02': '교환 승인', 'AP-03': '환불 실행', 'AP-04': '발송 후 취소→반품', 'AP-05': '발송 후 주소 변경', 'AP-06': '금액·일정 약속 답변' };
   var REASON = { change_of_mind: '단순 변심', defective: '불량', damaged: '파손', wrong_item: '오배송', unclear: '애매' };
   var PAYER = { seller: '판매자', customer: '고객' };
-  var ACTOR = { agent: 'A-01 에이전트', seller: '셀러', executor: 'A-02 실행기', monitor: 'A-03 감시기', system: '시스템' };
+  var ACTOR = { agent: 'A-01 에이전트', assistant: 'A-04 셀러 비서', seller: '셀러', executor: 'A-02 실행기', monitor: 'A-03 감시기', system: '시스템' };
   var TOOL_KO = {
     find_orders: '주문 찾기', get_order: '주문 조회', get_shipment: '배송 조회', get_product: '상품 조회', search_product_faq: 'FAQ 검색',
     get_return_request: '반품 조회', check_return_eligibility: '반품 가능 여부 계산', calc_refund_amount: '환불 금액 계산',
@@ -74,7 +74,11 @@
     { id: 102, customer_code: 'C-102', name: '이수아', phone: '010-0000-**02', talktalk_id: 'tt_c102', store_account_id: null, order_count: 1 },
     { id: 103, customer_code: 'C-103', name: '박준호', phone: '010-0000-**03', talktalk_id: null, store_account_id: 'st_c103', order_count: 1 },
     { id: 104, customer_code: 'C-104', name: '최하린', phone: '010-0000-**04', talktalk_id: 'tt_c104', store_account_id: null, order_count: 1 },
-    { id: 105, customer_code: 'C-105', name: '정민서', phone: '010-0000-**05', talktalk_id: null, store_account_id: 'st_c105', order_count: 1 }
+    { id: 105, customer_code: 'C-105', name: '정민서', phone: '010-0000-**05', talktalk_id: null, store_account_id: 'st_c105', order_count: 1 },
+    // SC-06 배경 시드 (시나리오.md 8장 SD-06~08)
+    { id: 106, customer_code: 'C-106', name: '오세린', phone: '010-0000-**06', talktalk_id: 'tt_c106', store_account_id: null, order_count: 0 },
+    { id: 107, customer_code: 'C-107', name: '문하준', phone: '010-0000-**07', talktalk_id: null, store_account_id: 'st_c107', order_count: 1 },
+    { id: 108, customer_code: 'C-108', name: '배지안', phone: '010-0000-**08', talktalk_id: null, store_account_id: 'st_c108', order_count: 1 }
   ];
   function cust(id) { for (var i = 0; i < CUSTOMERS.length; i++) if (CUSTOMERS[i].id === id) return CUSTOMERS[i]; return null; }
   function cref(id) { var c = cust(id); return { id: c.id, name: c.name }; }
@@ -124,12 +128,29 @@
         recipient: { name: '정민서', phone: '010-0000-**05', zip: '07000', address1: '서울 ○○구 ○○로 3', address2: '' },
         is_remote_area: false, relabel_required: false,
         paid_at: T('2026-11-20T20:10:00'), packed_at: T('2026-11-21T11:00:00'), shipped_at: T('2026-11-21T17:00:00'), delivered_at: T('2026-11-23T12:30:00'), cancelled_at: null,
-        shipment: { carrier: '한빛택배', tracking_no: 'HB-6120-4471-0058', status: 'delivered', current_location: '서울○○ 대리점', last_event_at: T('2026-11-23T12:30:00'), estimated_delivery_date: '2026-11-23', address_change_status: 'none', events: [] } }
+        shipment: { carrier: '한빛택배', tracking_no: 'HB-6120-4471-0058', status: 'delivered', current_location: '서울○○ 대리점', last_event_at: T('2026-11-23T12:30:00'), estimated_delivery_date: '2026-11-23', address_change_status: 'none', events: [] } },
+      // SC-06 배경: 미출고 3영업일 (A-03 규칙 ① 기준 지연)
+      { order_no: 'ORD-20261204-0052', status: 'paid', customer: cref(107),
+        items: [{ order_item_id: 521, product_id: 11, option_id: 111, product_name: '아카시아 원목 도마 L', option_name: 'L', unit_price: 32000, quantity: 1, line_total: 32000 }],
+        items_total: 32000, shipping_fee: 0, remote_area_fee: 0, total_amount: 32000,
+        recipient: { name: '문하준', phone: '010-0000-**07', zip: '08000', address1: '서울 ○○구 ○○로 52', address2: '' },
+        is_remote_area: false, relabel_required: false,
+        paid_at: T('2026-12-04T14:10:00'), packed_at: null, shipped_at: null, delivered_at: null, cancelled_at: null,
+        shipment: { carrier: '-', tracking_no: '(송장 없음)', status: 'none', current_location: '출고 전', last_event_at: null, estimated_delivery_date: null, address_change_status: 'none', events: [] } },
+      // SC-06 배경: 대전HUB 30시간 정체 (A-03 규칙 ② 기준 지연)
+      { order_no: 'ORD-20261207-0071', status: 'shipped', customer: cref(108),
+        items: [{ order_item_id: 711, product_id: 14, option_id: 142, product_name: '무광 세라믹 머그', option_name: '차콜', unit_price: 11000, quantity: 2, line_total: 22000 }],
+        items_total: 22000, shipping_fee: 3000, remote_area_fee: 0, total_amount: 25000,
+        recipient: { name: '배지안', phone: '010-0000-**08', zip: '34000', address1: '대전 ○○구 ○○로 71', address2: '501호' },
+        is_remote_area: false, relabel_required: false,
+        paid_at: T('2026-12-07T10:30:00'), packed_at: T('2026-12-07T14:00:00'), shipped_at: T('2026-12-07T17:00:00'), delivered_at: null, cancelled_at: null,
+        shipment: { carrier: '한빛택배', tracking_no: 'HB-6120-4471-0171', status: 'in_transit', current_location: '대전HUB', last_event_at: T('2026-12-08T09:30:00'), estimated_delivery_date: '2026-12-08', address_change_status: 'none',
+          events: [{ occurred_at: T('2026-12-07T17:00:00'), location: '경기광주 터미널', description: '집하' }, { occurred_at: T('2026-12-08T09:30:00'), location: '대전HUB', description: '간선 하차' }] } }
     ];
   }
   // 배경 주문(월 1,800건 규모 느낌용, backend 시드가 채울 부분) — 당일 출고 목록에 쓰임
   var BG_ORDERS = [
-    { order_no: 'ORD-20261209-0038', status: 'packed', customer: { id: 201, name: '오세린' }, items_summary: '스테인리스 수저통 외 1건', total_amount: 27000, paid_at: T('2026-12-09T08:40:00'), shipped_at: null, delivered_at: null, relabel_required: false, open_return_count: 0, address1: '인천 ○○구 ○○로 5' },
+    { order_no: 'ORD-20261209-0038', status: 'packed', customer: { id: 201, name: '강예린' }, items_summary: '스테인리스 수저통 외 1건', total_amount: 27000, paid_at: T('2026-12-09T08:40:00'), shipped_at: null, delivered_at: null, relabel_required: false, open_return_count: 0, address1: '인천 ○○구 ○○로 5' },
     { order_no: 'ORD-20261209-0041', status: 'preparing', customer: { id: 202, name: '한지우' }, items_summary: '아카시아 원목 도마 L', total_amount: 32000, paid_at: T('2026-12-09T10:05:00'), shipped_at: null, delivered_at: null, relabel_required: false, open_return_count: 0, address1: '서울 ○○구 ○○길 21' },
     { order_no: 'ORD-20261209-0047', status: 'paid', customer: { id: 203, name: '윤가람' }, items_summary: '원목 손잡이 세라믹 식기 4인 세트', total_amount: 42000, paid_at: T('2026-12-09T13:22:00'), shipped_at: null, delivered_at: null, relabel_required: false, open_return_count: 0, address1: '경기 ○○시 ○○로 88' },
     { order_no: 'ORD-20261208-0011', status: 'delivered', customer: { id: 204, name: '서도현' }, items_summary: '무광 세라믹 머그 외 2건', total_amount: 35000, paid_at: T('2026-12-05T19:00:00'), shipped_at: T('2026-12-06T17:00:00'), delivered_at: T('2026-12-08T11:00:00'), relabel_required: false, open_return_count: 0, address1: '부산 ○○구 ○○로 9' }
@@ -432,6 +453,48 @@
       q5.status = 'needs_human'; q5.updated_at = a2.decided_at;
     }
 
+    // SC-06 배경 시드: 오세린 단체 견적 문의(SD-36) + AP-06 견적 카드(SD-37). 단가·합계 칸이 비어 있어 대표가 채워야 발송
+    var q6 = inq(6, { channel: 'talktalk', status: 'awaiting_approval', inquiry_type: 'Q-07', customer: cref(106), order_no: null,
+      body: '안녕하세요, 회사 송년회 선물로 아카시아 원목 도마 L 20개 단체 주문하려고 하는데요 15% 정도 할인 가능할까요? 견적 부탁드려요',
+      has_attachment: false, attachment_note: null, received_at: T('2026-12-09T09:40:00'), updated_at: T('2026-12-09T09:41:10'), scenario: 'SC-06' });
+    run(q6, 56, T('2026-12-09T09:40:03'), '대량구매 견적은 금액 약속이라 AP-06 카드를 만들었습니다.', 2);
+    addTool(q6, 56, 'get_product', { product_id: 11 }, { id: 11, name: '아카시아 원목 도마 L', price: 32000, stock: 17 }, T('2026-12-09T09:40:20'), 11);
+    var d6 = '오세린 고객님, 단체 주문 문의 감사합니다. 아카시아 원목 도마 L 20개는 개당 [단가 입력], 합계 [합계 입력]으로 안내드립니다. 주문 방법은 확정 후 다시 안내드리겠습니다.';
+    addTool(q6, 56, 'create_approval', { kind: 'AP-06', summary: '도마 L 20개 단체 견적, 고객 희망 할인 15%', action: { reply_body: d6, promises: [{ type: 'amount', text: '단가·합계' }], order_no: null } },
+      { approval_id: 7, kind: 'AP-06', status: 'pending', title: '대량구매 견적 답변', existing: false }, T('2026-12-09T09:41:00'), 27);
+    addLog(q6, 'system', 'approval_created', '승인 카드 APV-7(AP-06) 생성', T('2026-12-09T09:41:00'));
+    addTool(q6, 56, 'set_inquiry_status', { status: 'awaiting_approval', inquiry_type: 'Q-07' }, { inquiry_id: 6, status: 'awaiting_approval', inquiry_type: 'Q-07' }, T('2026-12-09T09:41:05'), 5);
+    finishRun(q6, T('2026-12-09T09:41:10'));
+    var a7 = mkApproval({ id: 7, kind: 'AP-06', title: '대량구매 견적 답변 (도마 L 20개)',
+      summary: '아카시아 원목 도마 L 20개 단체 주문 견적. 고객 희망 할인 15%. 금액 약속이라 단가·합계는 대표가 정해야 합니다(정가 32,000원, 재고 17개 — 3개 부족).',
+      inquiry: { id: 6, channel: 'talktalk', body: q6.body, received_at: q6.received_at, has_attachment: false, attachment_note: null },
+      customer: { id: 106, name: mask('오세린') }, order: null, return: null,
+      evidence: { kv: [['요청', '아카시아 원목 도마 L 20개 · 고객 희망 할인 15%'], ['정가·재고', '32,000원 · 재고 17개 (20개에 3개 부족)'], ['약속 항목', '금액(단가·합계) — 초안의 [ ] 칸을 채워야 발송']] },
+      action: { reply_body: d6, promises: [{ type: 'amount', text: '단가·합계' }], order_no: null },
+      planned_steps: ['확인한 문장으로 고객 답변 발송(send_reply, 가드 생략)', '문의 종료'],
+      draft_reply: d6, warnings: [], editable_fields: ['reply_body'],
+      reject_reasons: [{ code: 'manual', label: '사람이 직접 처리', template_id: null }],
+      created_by: 'agent', origin: 'agent', created_at: T('2026-12-09T09:41:00'), inquiry_id: 6, order_no: null });
+    if (a7.status === 'approved') {
+      addLog(q6, 'seller', 'approval_decided', 'APV-7 ' + (a7.edits ? '수정 후 승인' : '승인'), a7.decided_at, null, a7.decided_by);
+      addMsg(q6, { kind: 'reply', body: (a7.edits && a7.edits.reply_body) || d6, sent_by: 'executor', approval_id: 7, created_at: a7.decided_at });
+      q6.status = 'closed'; q6.closed_at = a7.decided_at; q6.updated_at = a7.decided_at;
+    } else if (a7.status === 'rejected') { q6.status = 'needs_human'; q6.updated_at = a7.decided_at; }
+
+    // 셀러 비서(A-04)가 만든 승인 카드 (SC-06-T4: 지연 주문 사과·출고일 안내 → AP-06, 문의 없는 카드, origin assistant)
+    (s.chatApprovals || []).forEach(function (c) {
+      var oc = ord[c.order_no];
+      var ac = mkApproval({ id: c.id, kind: 'AP-06', title: '출고 지연 사과·출고일 안내 (' + c.order_no + ')',
+        summary: '셀러 비서 대화에서 ' + c.by_name + (c.by_role === 'staff' ? '(직원)' : '(대표)') + '이 요청. 출고일은 지켜야 하는 일정 약속이라 고객에게 바로 보내지 않고 대표 확인을 받습니다. 현재 주문 상태: ' + (L.order[oc.status] || [oc.status])[0] + ', 송장 없음.',
+        inquiry: null, customer: { id: oc.customer.id, name: mask(oc.customer.name) }, order: orderBrief(oc), return: null,
+        evidence: { kv: [['요청 경로', '셀러 비서(A-04) 대화 · @현재 페이지: 주문 ' + c.order_no], ['주문 상태', (L.order[oc.status] || [oc.status])[0] + ' · ' + fmt(oc.paid_at) + ' 결제 · 미출고 3영업일째'], ['약속 항목', '12/10(목) 오전 출고']] },
+        action: { reply_body: c.body, promises: [{ type: 'date', text: '12/10(목) 오전 출고' }], order_no: c.order_no },
+        planned_steps: ['확인한 문장으로 고객 답변 발송(send_reply, 가드 생략) — 연결 문의 없음(선제 안내)'],
+        draft_reply: c.body, warnings: [], editable_fields: ['reply_body'],
+        reject_reasons: [{ code: 'manual', label: '사람이 직접 처리', template_id: null }],
+        created_by: 'assistant', origin: 'assistant', requested_by: c.by_name + (c.by_role === 'staff' ? ' (직원 요청)' : ' (대표)'), request_text: c.request, created_at: c.created_at, inquiry_id: null, order_no: c.order_no });
+    });
+
     // 승인 카드 상태 → 반품 연결
     returns.forEach(function (r) { delete r._inquiry_for_ap03; });
 
@@ -522,7 +585,7 @@
       var at = nowIso(); var steps = [];
       if (req.decision === 'approve') {
         if (a.kind === 'AP-03' && req.edits && req.edits.refund_amount !== undefined && req.edits.refund_amount !== a.action.refund_amount && !req.edits.edit_reason) throw { code: 'VALIDATION', message: '금액을 바꾸면 사유를 입력해야 합니다.' };
-        if (a.kind === 'AP-06') { var body = (req.edits && req.edits.reply_body) || a.draft_reply; if (body.indexOf(AP06_PLACEHOLDER) >= 0) throw { code: 'VALIDATION', message: '약속 항목(재입고 날짜)을 채워야 발송할 수 있습니다.' }; }
+        if (a.kind === 'AP-06') { var body = (req.edits && req.edits.reply_body) || a.draft_reply; if (/\[[^\]]*입력\]/.test(body)) throw { code: 'VALIDATION', message: '약속 항목([ ] 칸)을 채워야 발송할 수 있습니다.' }; }
         if (a.kind === 'AP-01') { var p = (req.edits && req.edits.fee_payer) || 'seller'; steps = [{ action: 'confirm_return', ok: true, detail: { return_no: a.action.return_no, fee_payer: p } }, { action: 'schedule_pickup', ok: true, detail: { pickup_date: '2026-12-10' } }, { action: 'send_reply', ok: true, detail: { template_id: (req.edits && req.edits.reply_body) ? null : 'TPL_RETURN_CONFIRMED' } }, { action: 'send_sms', ok: true, detail: { template_id: 'SMS_PICKUP_SCHEDULED' } }]; }
         if (a.kind === 'AP-03') { var amt = (req.edits && req.edits.refund_amount !== undefined) ? req.edits.refund_amount : a.action.refund_amount; steps = [{ action: 'execute_refund', ok: true, detail: { return_no: a.action.return_no, refund_amount: amt } }, { action: 'send_reply', ok: true, detail: { template_id: 'TPL_REFUND_DONE' } }, { action: 'send_sms', ok: true, detail: { template_id: 'SMS_REFUND_DONE' } }]; }
         if (a.kind === 'AP-06') steps = [{ action: 'send_reply', ok: true, detail: { reply_body_edited: !!(req.edits && req.edits.reply_body) } }];
@@ -615,12 +678,38 @@
     deleteClock: function () { setSt({ clockOffsetMs: 0 }); return clockInfo(); }
   };
 
-  // ---------- 레이아웃 ----------
-  var MENU = [
-    ['dashboard.html', '현황'], ['inquiries.html', '문의함', 'inq'], ['approvals.html', '승인 대기', 'apv'],
-    ['sep', '주문·출고'], ['orders.html', '주문 조회'], ['shipping-today.html', '당일 출고', 'ship'], ['returns.html', '반품·검수'], ['product-detail.html', '상품 상세'],
-    ['sep', '데모 도구'], ['simulator.html', '가상 문의 넣기'], ['clock.html', '가상 시계']
+  // ---------- 레이아웃 (D-033: 아이콘 레일 + 메뉴 패널 + 상단 검색·사용자 + 오른쪽 셀러 비서) ----------
+  var ICON = {
+    home: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>',
+    check: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    truck: '<path d="M1 4h14v12H1zM15 9h4l3 3v4h-7"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/>',
+    undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/>',
+    flask: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/>',
+    msg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+    left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+    spark: '<path d="M12 3l1.9 5.6L19.5 10.5 13.9 12.4 12 18l-1.9-5.6L4.5 10.5l5.6-1.9z" fill="currentColor" stroke="none"/>',
+    send: '<path d="M12 19V5M5 12l7-7 7 7"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+    ok: '<path d="M20 6 9 17l-5-5"/>', tool: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>', reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'
+  };
+  function icon(n, cls) { return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24">' + (ICON[n] || '') + '</svg>'; }
+  var GROUPS = [
+    { key: 'home', label: '현황', icon: 'home', title: '현황', desc: '오늘 처리할 일 · 알림', items: [['dashboard.html', '현황', 'home']] },
+    { key: 'cs', label: 'CS', icon: 'inbox', title: 'CS 처리', desc: '문의 · 에이전트 결과 · 승인', items: [['inquiries.html', '문의함', 'inbox', 'inq'], ['approvals.html', '승인 대기', 'check', 'apv']] },
+    { key: 'order', label: '주문', icon: 'box', title: '주문·출고', desc: '주문 · 당일 출고 · 반품', items: [['orders.html', '주문 조회', 'list'], ['shipping-today.html', '당일 출고', 'truck', 'ship'], ['returns.html', '반품·검수', 'undo'], ['product-detail.html', '상품 상세', 'tag']] },
+    { key: 'demo', label: '데모', icon: 'flask', title: '데모 도구', desc: '시연용 가상 입력 · 시계', items: [['simulator.html', '가상 문의 넣기', 'msg'], ['clock.html', '가상 시계', 'clock']] }
   ];
+  var PAGE_CTX = null;
+  function setContext(c) { var same = JSON.stringify(c) === JSON.stringify(PAGE_CTX); PAGE_CTX = c; if (!same && window.Assistant && Assistant.onContext) Assistant.onContext(c); }
+  function ui() { return st().ui || {}; }
+  function setUi(p) { var u = ui(); for (var k in p) u[k] = p[k]; setSt({ ui: u }); }
   function mount(active) {
     var u = user();
     if (!u && !/login\.html$/.test(location.pathname)) { location.href = 'login.html'; return; }
@@ -628,32 +717,64 @@
     var counts = { inq: Object.keys(db.inquiries).filter(function (k) { var s = db.inquiries[k].status; return s === 'awaiting_approval' || s === 'needs_human' || s === 'received'; }).length,
       apv: db.approvals.filter(function (a) { return a.status === 'pending'; }).length,
       ship: db.ord['ORD-20261209-0044'].relabel_required ? 1 : 0 };
+    var unread = db.notifications.filter(function (n) { return !n.is_read; }).length;
+    var grp = GROUPS[0], item = GROUPS[0].items[0];
+    GROUPS.forEach(function (g) { g.items.forEach(function (it) { if (it[0] === active) { grp = g; item = it; } }); });
     var page = document.getElementById('page');
-    var app = document.createElement('div'); app.className = 'app';
-    var nav = MENU.map(function (m) {
-      if (m[0] === 'sep') return '<div class="sep">' + m[1] + '</div>';
-      var c = m[2] && counts[m[2]] ? '<span class="count">' + counts[m[2]] + '</span>' : '';
-      return '<a href="' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span>' + m[1] + '</span>' + c + '</a>';
+    var title = page.querySelector('h1'); var crumbLeaf = item[1];
+    var rail = GROUPS.map(function (g) {
+      var c = 0; g.items.forEach(function (it) { if (it[3]) c += counts[it[3]] || 0; });
+      return '<a href="' + g.items[0][0] + '" class="' + (g === grp ? 'on' : '') + '" title="' + g.title + '">' + icon(g.icon) + g.label + (c ? '<span class="cnt">' + c + '</span>' : '') + '</a>';
     }).join('');
-    app.innerHTML = '<aside class="side"><div class="brand">새벽살림상점 CS<small>셀러 관리 화면 (시안)</small></div><nav>' + nav + '</nav></aside>' +
-      '<div class="main"><div class="top"><span id="topClock" class="clock"></span><span id="topBadges"></span><span class="grow"></span>' +
-      '<a class="btn sm" href="clock.html">시계 설정</a><span>' + (u ? esc(u.name) + ' <span class="badge ' + (u.role === 'owner' ? 'b-blue' : 'b-gray') + '">' + (u.role === 'owner' ? '대표' : '파트타임') + '</span>' : '') + '</span>' +
-      '<button class="btn sm" id="logoutBtn">로그아웃</button></div></div>';
-    document.body.insertBefore(app, document.body.firstChild);
-    app.querySelector('.main').appendChild(page);
+    var nav = grp.items.map(function (it) {
+      var c = it[3] && counts[it[3]] ? '<span class="cnt">' + counts[it[3]] + '</span>' : '';
+      return '<a href="' + it[0] + '" class="' + (it === item ? 'on' : '') + '">' + icon(it[2]) + '<span>' + it[1] + '</span>' + c + '</a>';
+    }).join('');
+    var usage = API.dashboard().llm_usage; var pct = Math.round(usage.used / usage.limit * 100);
+    var role = u.role === 'owner' ? '대표 · 승인 권한' : '파트타임 · 승인 불가';
+    var uiS = ui();
+    var top = document.createElement('header'); top.className = 'topbar';
+    top.innerHTML = '<div class="tb-brand"><span class="logo">새</span><b>새벽살림상점</b><span class="chip-draft">CS 시안</span></div>' +
+      '<div class="tb-crumb">' + grp.title + ' / <b>' + crumbLeaf + '</b></div>' +
+      '<label class="tb-search">' + icon('search') + '<input id="gSearch" placeholder="주문번호, 고객명으로 주문 찾기"><kbd>Enter</kbd></label>' +
+      '<div class="tb-clock"><b id="topClock"></b><span class="row" id="topBadges"></span></div>' +
+      '<a class="tb-icon" href="clock.html" title="가상 시계">' + icon('clock') + '</a>' +
+      '<a class="tb-icon" href="dashboard.html" title="알림 ' + unread + '건 안 읽음">' + icon('bell') + (unread ? '<span class="dot"></span>' : '') + '</a>' +
+      '<button class="tb-asst" id="asstToggle" title="셀러 비서 패널 열기/닫기">' + icon('spark') + '셀러 비서</button>' +
+      '<div class="tb-user"><span class="avatar ' + u.role + '">' + esc(u.name[0]) + '</span><div><b>' + esc(u.name) + '</b><small>' + role + '</small></div></div>';
+    var shell = document.createElement('div'); shell.className = 'shell' + (uiS.menuOff ? ' menu-off' : '') + (uiS.asstOff ? ' asst-off' : '');
+    shell.innerHTML = '<nav class="rail">' + rail + '<span class="grow"></span><button class="expand" id="menuExpand" title="메뉴 펼치기">' + icon('right') + '</button><a href="#" id="logoutBtn" title="로그아웃">' + icon('logout') + '로그아웃</a></nav>' +
+      '<aside class="menu-panel"><div class="mp-head"><h2>' + grp.title + '</h2><small>' + grp.desc + '</small></div><div class="mp-nav">' + nav + '</div>' +
+      '<div class="mp-foot">' +
+        '<div class="mp-card"><div class="row" style="justify-content:space-between"><b>LLM 사용량(오늘)</b><span>' + pct + '%</span></div><div class="bar"><i style="width:' + pct + '%"></i></div><small style="color:#a9acd0">' + usage.used + ' / ' + usage.limit + '회 · 무료 모델 · 가짜 LLM 모드</small></div>' +
+        '<div class="mp-card"><div class="row" style="justify-content:space-between"><b>화면 시안 · 목 데이터</b></div><small style="color:#a9acd0;display:block;margin:4px 0 8px">클릭 결과는 이 브라우저에만 저장됩니다.</small><button id="resetBtn">' + '데모 초기화</button></div>' +
+        '<div class="mp-card mp-user"><span class="avatar ' + u.role + '">' + esc(u.name[0]) + '</span><div class="grow"><b>' + esc(u.name) + '</b><br><small>' + (u.role === 'owner' ? '대표' : '파트타임') + ' · ' + u.username + '</small></div></div>' +
+        '<button class="mp-collapse" id="menuCollapse" title="메뉴 접기">' + icon('left') + '</button>' +
+      '</div></aside>' +
+      '<main class="main"></main><aside class="assistant" id="assistant"></aside>';
+    document.body.insertBefore(shell, document.body.firstChild);
+    document.body.insertBefore(top, shell);
+    shell.querySelector('.main').appendChild(page);
     page.classList.add('content');
-    document.getElementById('logoutBtn').onclick = function () { API.logout(); location.href = 'login.html'; };
-    drawClock(); setInterval(drawClock, 15000);
-    var note = document.createElement('div'); note.className = 'draft-note';
-    note.innerHTML = '화면 시안 · 목 데이터 <button id="resetBtn">데모 초기화</button>';
-    document.body.appendChild(note);
+    document.getElementById('logoutBtn').onclick = function (e) { e.preventDefault(); API.logout(); location.href = 'login.html'; };
     document.getElementById('resetBtn').onclick = function () { var u2 = user(); resetSt(); if (u2) setSt({ user: u2 }); location.reload(); };
+    document.getElementById('menuCollapse').onclick = function () { shell.classList.add('menu-off'); setUi({ menuOff: true }); };
+    document.getElementById('menuExpand').onclick = function () { shell.classList.remove('menu-off'); setUi({ menuOff: false }); };
+    var tg = document.getElementById('asstToggle');
+    function syncT() { tg.classList.toggle('on', !shell.classList.contains('asst-off')); }
+    tg.onclick = function () { shell.classList.toggle('asst-off'); setUi({ asstOff: shell.classList.contains('asst-off') }); syncT(); };
+    syncT();
+    document.getElementById('gSearch').onkeydown = function (e) { if (e.key === 'Enter') location.href = 'orders.html?q=' + encodeURIComponent(this.value.trim()); };
+    drawClock(); setInterval(drawClock, 15000);
+    if (!PAGE_CTX) PAGE_CTX = { page: crumbLeaf, href: active };
+    var sc = document.createElement('script'); sc.src = 'assistant.js'; document.body.appendChild(sc);
   }
+  function closeAssistant() { var sh = document.querySelector('.shell'); if (sh) { sh.classList.add('asst-off'); setUi({ asstOff: true }); var tg = document.getElementById('asstToggle'); if (tg) tg.classList.remove('on'); } }
   function drawClock() {
     var c = clockInfo(); var el = document.getElementById('topClock'); if (!el) return;
-    el.textContent = '현재 ' + fmt(c.now) + (c.source === 'api' ? ' (가상)' : '');
-    document.getElementById('topBadges').innerHTML = (c.is_business_hours ? '<span class="badge b-green">영업시간</span>' : '<span class="badge b-red">영업시간 외</span>') + ' ' +
-      (c.before_shipping_cutoff ? '<span class="badge b-blue">출고 마감 전(16:00)</span>' : '<span class="badge b-gray">출고 마감 후</span>');
+    el.textContent = fmt(c.now) + (c.source === 'api' ? ' (가상 시각)' : '');
+    document.getElementById('topBadges').innerHTML = (c.is_business_hours ? '<span class="badge b-green">영업시간</span>' : '<span class="badge b-red">영업시간 외</span>') +
+      (c.before_shipping_cutoff ? '<span class="badge b-blue">출고 마감 전</span>' : '<span class="badge b-gray">출고 마감 후</span>');
   }
   function toast(msg) {
     var t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
@@ -661,6 +782,6 @@
   }
   function qs(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : null; }
 
-  window.Mock = { API: API, mount: mount, fmt: fmt, fmtDate: fmtDate, won: won, badge: badge, esc: esc, mask: mask, toast: toast, qs: qs, nowIso: nowIso,
+  window.Mock = { API: API, mount: mount, setContext: setContext, getContext: function () { return PAGE_CTX; }, closeAssistant: closeAssistant, icon: icon, st: st, setSt: setSt, clockInfo: clockInfo, nowMs: nowMs, parse: parse, fmt: fmt, fmtDate: fmtDate, won: won, badge: badge, esc: esc, mask: mask, toast: toast, qs: qs, nowIso: nowIso,
     tplReturnConfirmed: tplReturnConfirmed, CHANNEL: CHANNEL, QTYPE: QTYPE, APKIND: APKIND, REASON: REASON, PAYER: PAYER, ACTOR: ACTOR, TOOL_KO: TOOL_KO, TOOL_KIND: TOOL_KIND, EXEC_ONLY: EXEC_ONLY, AP06_PLACEHOLDER: AP06_PLACEHOLDER, L: L };
 })();

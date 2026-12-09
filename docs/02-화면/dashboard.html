@@ -12,7 +12,7 @@
     <button class="btn" id="monBtn">A-03 지금 점검</button>
   </div>
   <div id="monResult"></div>
-  <div class="grid3" id="stats"></div>
+  <div class="grid4" id="stats"></div>
   <div class="grid2">
     <div class="card">
       <h2>알림 <span id="unread" class="badge b-red"></span></h2>
@@ -29,21 +29,21 @@
       </div>
     </div>
   </div>
-  <p class="hint">호출 API: <code>GET /api/dashboard</code>, <code>GET /api/notifications</code>, <code>POST /api/notifications/{id}/read</code>, <code>POST /api/monitor/run</code></p>
 </div>
 <script src="common.js"></script>
 <script>
 Mock.mount('dashboard.html');
-var A = Mock.API;
+var A = Mock.API, M = Mock;
 function draw() {
   var d = A.dashboard();
   var by = d.inquiries_by_status;
+  var open = by.received + by.processing + by.awaiting_approval + by.needs_human + by.in_progress;
+  function sc(label, ico, val, sub, href) { return '<div class="card stat-card"><span class="stat-ico">' + M.icon(ico) + '</span><div class="muted">' + label + '</div><div class="stat">' + val + '</div><div class="hint">' + sub + '</div>' + (href ? '<a href="' + href[0] + '" style="font-size:12.5px;font-weight:700">' + href[1] + ' →</a>' : '') + '</div>'; }
   document.getElementById('stats').innerHTML =
-    '<div class="card"><div class="muted">승인 대기 카드</div><div class="stat">' + d.pending_approvals + '</div><a href="approvals.html">승인 대기 열기 →</a></div>' +
-    '<div class="card"><div class="muted">문의 상태</div><div class="row" style="margin-top:6px">' +
-      Object.keys(by).map(function (k) { return Mock.badge('inquiry', k) + ' <b>' + by[k] + '</b>'; }).join('&nbsp; ') +
-    '</div><a href="inquiries.html">문의함 열기 →</a></div>' +
-    '<div class="card"><div class="muted">읽지 않은 알림</div><div class="stat">' + d.unread_notifications + '</div><span class="hint">라벨 교체·검수 대기·재알림</span></div>';
+    sc('승인 대기 카드', 'check', d.pending_approvals, '되돌리기 어려운 처리', ['approvals.html', '승인 대기 열기']) +
+    sc('사람 손이 남은 문의', 'inbox', open, '승인 대기 ' + by.awaiting_approval + ' · 진행 ' + by.in_progress + ' · 사람 ' + by.needs_human, ['inquiries.html', '문의함 열기']) +
+    sc('에이전트가 끝낸 문의', 'ok', by.answered + by.closed, '답변 완료 ' + by.answered + ' · 종료 ' + by.closed, null) +
+    sc('읽지 않은 알림', 'bell', d.unread_notifications, '라벨 교체·검수 대기·재알림', null);
   var n = A.listNotifications();
   document.getElementById('unread').textContent = n.unread_count + '건 안 읽음';
   document.getElementById('noti').innerHTML = n.items.map(function (x) {
