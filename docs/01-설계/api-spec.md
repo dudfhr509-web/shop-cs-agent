@@ -249,6 +249,13 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 ### `GET /api/customers` (셀러) — 시뮬레이터용 고객 선택
 쿼리: `q`. 200 `{ "items": [ { "id": 7, "customer_code": "C-102", "name": "이수아", "phone": "010-0000-**12", "talktalk_id": "tt_c102", "store_account_id": null, "order_count": 1 } ] }` (페이지 없음, 최대 100)
 
+### 고객 창 API (로그인 없음, D-048) — `/customer` 화면용
+고객이 네이버 톡톡에서 말을 거는 것을 흉내 내는 공개 엔드포인트. 셀러 JWT 없이 호출한다(데모 전용, 실제 서비스라면 고객 인증 필요). 고객 개인정보는 최소(이름·고객코드만).
+- `GET /api/customer/customers` — 시나리오 고객 목록. 200 `{ "items": [ { "id": 7, "customer_code": "C-102", "name": "이수아", "order_count": 1 } ] }`
+- `POST /api/customer/messages` — 요청 `{ "customer_id": 7, "body": "…", "has_attachment": false, "attachment_note": null, "demo_at": null }`. 내부적으로 `POST /api/inquiries`와 같은 처리(위험 탐지, run 생성, agent 호출, `auto_process=true`). `demo_at`(ISO, 선택)이 있으면 먼저 가상 시계를 그 시각으로 맞춤(데모 시나리오 전용). 201 `{ "inquiry_id": 12, "message_id": 40 }`
+- `GET /api/customer/conversations/{customer_id}/messages?after=0` — 그 고객의 문의 전체 메시지(고객이 보낸 것 + 고객에게 **실제 발송된** 답변만, 시간순, `id` 오름차순). 승인 대기 중인 초안·내부 로그·도구 호출은 노출하지 않는다. 200 `{ "items": [ { "id": 40, "inquiry_id": 12, "sent_by": "customer|agent|executor|seller", "body": "…", "created_at": "…" } ], "inquiry_status": "processing" }` 화면은 1초 간격 폴링.
+- 시나리오 원문 버튼은 프론트가 가진다(시나리오.md 기준). SC-04의 "라벨 교체 완료"는 관리자 화면에서만 누른다.
+
 ---
 
 ## 3. 승인 카드 (A-02)
