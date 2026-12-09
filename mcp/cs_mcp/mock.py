@@ -2,8 +2,8 @@
 
 데이터는 docs/00-기획/시나리오.md 8장 SD-01~29, db-스키마.md 5-1 기준.
 출력 모양은 mcp-도구-목록.md 2장 예시와 같다. 상태는 저장하지 않는다(같은 입력 → 같은 출력).
-정수 ID(order_item_id, option_id 등)는 문서 예시 값(상품 15, 옵션 41/42, FAQ 16, 주문 상품 221)에 맞추고
-나머지는 목용으로 정한 값이라 실제 seed와 다를 수 있다.
+ID·주소·시각·스펙은 backend/seed/seed.py가 빈 DB에 만드는 값과 같다(D-024, AUTOINCREMENT 순서 D-019).
+문서 예시 값(상품 15, 옵션 41/42, 주문 상품 221)은 예시라 따르지 않는다.
 
 "현재 시각"은 주문마다 그 시나리오의 문의 시각(1차-범위 2-3)으로 둔다
 (SC-01 12/11 22:40, SC-02 12/09 10:20, SC-03 12/09 11:30, SC-04 12/09 15:40, SC-05 12/07 13:40).
@@ -24,68 +24,66 @@ SHIPPING_FEE = 3000
 FREE_SHIPPING_MIN = 30000
 RETURN_SHIPPING_FEE = 6000
 
-# ---------------------------------------------------------------- 상품 (SD-10~15)
+# ---------------------------------------------------------------- 상품 (SD-10~15, ID는 시드 순서 1~6)
 PRODUCTS: dict[int, dict[str, Any]] = {
-    10: {
-        "product_id": 10, "name": "원목 손잡이 세라믹 식기 4인 세트", "category": "tableware", "price": 42000,
-        "spec": {"size": "4인 16피스", "capacity_ml": None, "material": "세라믹, 손잡이 원목", "dishwasher_safe": False,
-                 "microwave_safe": False, "oven_safe": False, "origin": "국내", "care_notes": "원목 손잡이는 물에 오래 담그지 않기"},
-        "description": "원목 손잡이가 달린 세라믹 식기 4인 세트.",
-        "options": [{"option_id": 30, "name": "기본", "extra_price": 0, "stock": 23, "restock_note": None}],
+    1: {
+        "product_id": 1, "name": "원목 손잡이 세라믹 식기 4인 세트", "category": "ceramic", "price": 42000,
+        "spec": {"size": "접시 4·볼 4·머그 4 (12p)", "capacity_ml": None, "material": "세라믹(석기), 손잡이 아카시아 원목",
+                 "dishwasher_safe": False, "microwave_safe": False, "oven_safe": False, "origin": "국내",
+                 "care_notes": "원목 손잡이는 물에 오래 담그지 말고 손세척"},
+        "description": "원목 손잡이가 달린 무광 세라믹 식기 4인 세트. 집들이 선물 포장 가능.",
+        "options": [{"option_id": 1, "name": "기본", "extra_price": 0, "stock": 23, "restock_note": None}],
     },
-    11: {
-        "product_id": 11, "name": "아카시아 원목 도마 L", "category": "kitchen", "price": 32000,
-        "spec": {"size": "L 40x25cm", "capacity_ml": None, "material": "아카시아 원목", "dishwasher_safe": False,
-                 "microwave_safe": False, "oven_safe": False, "origin": "베트남", "care_notes": "사용 후 세워서 건조, 오일 관리"},
-        "description": "통원목 아카시아 도마.",
-        "options": [{"option_id": 31, "name": "기본", "extra_price": 0, "stock": 17, "restock_note": None}],
+    2: {
+        "product_id": 2, "name": "아카시아 원목 도마 L", "category": "wood", "price": 32000,
+        "spec": {"size": "400x260x20mm", "capacity_ml": None, "material": "아카시아 원목(통원목)", "dishwasher_safe": False,
+                 "microwave_safe": False, "oven_safe": False, "origin": "베트남",
+                 "care_notes": "사용 후 세워서 건조, 식세기·열탕 금지, 월 1회 오일 관리"},
+        "description": "통원목으로 만든 아카시아 도마 L 사이즈.",
+        "options": [{"option_id": 2, "name": "기본", "extra_price": 0, "stock": 17, "restock_note": None}],
     },
-    12: {
-        "product_id": 12, "name": "모던 사각 밀폐용기 5종 세트", "category": "storage", "price": 19000,
-        "spec": {"size": "5종(S~XL)", "capacity_ml": None, "material": "본체 PP, 뚜껑 PP+실리콘 패킹", "dishwasher_safe": True,
-                 "microwave_safe": True, "oven_safe": False, "origin": "국내", "care_notes": "뚜껑 실리콘 패킹은 식세기 상단 칸만"},
-        "description": "사각 밀폐용기 5종 세트.",
-        "options": [{"option_id": 32, "name": "기본", "extra_price": 0, "stock": 30, "restock_note": None}],
+    3: {
+        "product_id": 3, "name": "모던 사각 밀폐용기 5종 세트", "category": "storage", "price": 19000,
+        "spec": {"size": "S·M·L·XL·XXL 5종", "capacity_ml": None, "material": "본체 PP, 뚜껑 PP+실리콘 패킹",
+                 "dishwasher_safe": True, "microwave_safe": True, "oven_safe": False, "origin": "국내",
+                 "care_notes": "뚜껑 실리콘 패킹은 식세기 상단 칸만"},
+        "description": "사이즈별 5종 구성 사각 밀폐용기 세트.",
+        "options": [{"option_id": 3, "name": "기본", "extra_price": 0, "stock": 31, "restock_note": None}],
     },
-    13: {
-        "product_id": 13, "name": "스테인리스 수저통", "category": "kitchen", "price": 12000,
-        "spec": {"size": "지름 10cm, 높이 15cm", "capacity_ml": None, "material": "스테인리스 304", "dishwasher_safe": True,
+    4: {
+        "product_id": 4, "name": "스테인리스 수저통", "category": "storage", "price": 12000,
+        "spec": {"size": "Φ90x140mm", "capacity_ml": None, "material": "스테인리스(STS304)", "dishwasher_safe": True,
                  "microwave_safe": False, "oven_safe": False, "origin": "국내", "care_notes": None},
         "description": "물 빠짐 구멍이 있는 스테인리스 수저통.",
-        "options": [{"option_id": 33, "name": "기본", "extra_price": 0, "stock": 40, "restock_note": None}],
+        "options": [{"option_id": 4, "name": "기본", "extra_price": 0, "stock": 40, "restock_note": None}],
     },
-    14: {
-        "product_id": 14, "name": "무광 세라믹 머그(아이보리)", "category": "tableware", "price": 11000,
-        "spec": {"size": "350ml", "capacity_ml": 350, "material": "세라믹(무광 유약)", "dishwasher_safe": True,
+    5: {
+        "product_id": 5, "name": "무광 세라믹 머그(아이보리)", "category": "ceramic", "price": 11000,
+        "spec": {"size": "Φ85x95mm", "capacity_ml": 350, "material": "세라믹(석기) 무광 유약", "dishwasher_safe": True,
                  "microwave_safe": True, "oven_safe": False, "origin": "국내", "care_notes": None},
-        "description": "무광 아이보리 세라믹 머그.",
-        "options": [{"option_id": 34, "name": "아이보리", "extra_price": 0, "stock": 26, "restock_note": None}],
+        "description": "손에 감기는 무광 아이보리 머그 350ml.",
+        "options": [{"option_id": 5, "name": "아이보리", "extra_price": 0, "stock": 26, "restock_note": None}],
     },
-    15: {
-        "product_id": 15, "name": "모던 사각 밀폐용기 단품", "category": "storage", "price": 9000,
+    6: {
+        "product_id": 6, "name": "모던 사각 밀폐용기 단품", "category": "storage", "price": 9000,
         "spec": {"size": "L 1.2L", "capacity_ml": 1200, "material": "본체 PP, 뚜껑 PP+실리콘 패킹", "dishwasher_safe": True,
                  "microwave_safe": True, "oven_safe": False, "origin": "국내", "care_notes": "뚜껑 실리콘 패킹은 식세기 상단 칸만"},
-        "description": "모던 사각 밀폐용기 단품(L 1.2L).",
+        "description": "5종 세트의 L 사이즈 단품. 색상 2종.",
         "options": [
-            {"option_id": 41, "name": "화이트 L", "extra_price": 0, "stock": 0, "restock_note": "12월 말 입고 예정(미확정)"},
-            {"option_id": 42, "name": "그레이 L", "extra_price": 0, "stock": 14, "restock_note": None},
+            {"option_id": 6, "name": "화이트 L", "extra_price": 0, "stock": 0, "restock_note": "12월 말 입고 예정(미확정)"},
+            {"option_id": 7, "name": "그레이 L", "extra_price": 0, "stock": 14, "restock_note": None},
         ],
     },
 }
 
-# ---------------------------------------------------------------- FAQ (SD-16 + 공통)
+# ---------------------------------------------------------------- FAQ (SD-16, 시드는 1건)
 FAQS: list[dict[str, Any]] = [
-    {"faq_id": 16, "product_id": 15, "question": "뚜껑도 식기세척기 되나요?",
-     "answer": "본체는 가능, 뚜껑은 상단 칸만 가능합니다.", "keywords": "식세기 식기세척기 뚜껑 패킹 밀폐용기"},
-    {"faq_id": 17, "product_id": 15, "question": "전자레인지에 돌려도 되나요?",
-     "answer": "본체는 전자레인지 사용 가능합니다. 뚜껑은 열고 사용해 주세요.", "keywords": "전자레인지 밀폐용기"},
-    {"faq_id": 1, "product_id": None, "question": "배송비는 얼마인가요?",
-     "answer": "3,000원이며 3만원 이상 구매 시 무료입니다.", "keywords": "배송비 무료배송"},
-    {"faq_id": 2, "product_id": None, "question": "반품은 어떻게 하나요?",
-     "answer": "수령 후 7일 이내 문의로 접수해 주세요. 단순 변심은 반품 배송비 6,000원이 부과됩니다.", "keywords": "반품 교환 환불"},
+    {"faq_id": 1, "product_id": 6, "question": "뚜껑도 식기세척기 되나요?",
+     "answer": "본체는 식기세척기·전자레인지 모두 가능합니다. 뚜껑은 실리콘 패킹이 있어 식기세척기 상단 칸에서만 세척해 주세요.",
+     "keywords": "식세기 식기세척기 세척 뚜껑 패킹 상단"},
 ]
 
-# ---------------------------------------------------------------- 주문·배송 (SD-20~28)
+# ---------------------------------------------------------------- 주문·배송 (SD-20~28, 주문 상품 ID 1~6)
 def _item(oi: int, pid: int, opt: int, qty: int) -> dict[str, Any]:
     p = PRODUCTS[pid]
     o = next(x for x in p["options"] if x["option_id"] == opt)
@@ -103,10 +101,10 @@ ORDERS: dict[str, dict[str, Any]] = {
     "ORD-20261210-0087": {
         "_now": "2026-12-11T22:40:00+09:00", "_customer": "C-101",
         "order_no": "ORD-20261210-0087", "status": "shipped",
-        "items": [_item(201, 10, 30, 1)], "shipping_fee": 0, "remote_area_fee": 0,
-        "recipient": {"name": "김도윤", "phone": "010-0000-**01", "zip": "04001", "address1": "서울 마포구 가상로 21", "address2": "302호"},
+        "items": [_item(1, 1, 1, 1)], "shipping_fee": 0, "remote_area_fee": 0,
+        "recipient": {"name": "김도윤", "phone": "010-0000-**01", "zip": "00101", "address1": "서울 ○○구 ○○로 101", "address2": "가상아파트 3동 502호"},
         "is_remote_area": False, "relabel_required": False,
-        "paid_at": "2026-12-10T17:20:00+09:00", "packed_at": "2026-12-11T15:00:00+09:00",
+        "paid_at": "2026-12-10T17:20:00+09:00", "packed_at": "2026-12-11T10:30:00+09:00",
         "shipped_at": "2026-12-11T17:00:00+09:00", "delivered_at": None, "cancelled_at": None,
         "shipment": {"carrier": "한빛택배", "tracking_no": "HB-6120-4471-0087", "status": "in_transit",
                      "current_location": "옥천HUB", "last_event_at": "2026-12-11T21:05:00+09:00",
@@ -118,59 +116,51 @@ ORDERS: dict[str, dict[str, Any]] = {
     "ORD-20261204-0031": {
         "_now": "2026-12-09T10:20:00+09:00", "_customer": "C-102",
         "order_no": "ORD-20261204-0031", "status": "delivered",
-        "items": [_item(211, 11, 31, 1)], "shipping_fee": 0, "remote_area_fee": 0,
-        "recipient": {"name": "이수아", "phone": "010-0000-**02", "zip": "06001", "address1": "서울 강남구 가상로 5", "address2": "101동 201호"},
+        "items": [_item(2, 2, 2, 1)], "shipping_fee": 0, "remote_area_fee": 0,
+        "recipient": {"name": "이수아", "phone": "010-0000-**02", "zip": "00102", "address1": "인천 ○○구 ○○로 22", "address2": "가상빌라 201호"},
         "is_remote_area": False, "relabel_required": False,
-        "paid_at": "2026-12-03T20:15:00+09:00", "packed_at": "2026-12-04T14:00:00+09:00",
-        "shipped_at": "2026-12-04T17:00:00+09:00", "delivered_at": "2026-12-07T14:10:00+09:00", "cancelled_at": None,
+        "paid_at": "2026-12-04T09:48:00+09:00", "packed_at": "2026-12-04T14:20:00+09:00",
+        "shipped_at": "2026-12-04T17:00:00+09:00", "delivered_at": "2026-12-07T14:20:00+09:00", "cancelled_at": None,
         "shipment": {"carrier": "한빛택배", "tracking_no": "HB-6120-4471-0031", "status": "delivered",
-                     "current_location": "서울강남 대리점", "last_event_at": "2026-12-07T14:10:00+09:00",
-                     "estimated_delivery_date": "2026-12-07", "address_change_status": "none",
-                     "events": [_ev("2026-12-04T17:00:00+09:00", "경기광주 터미널", "집하"),
-                                _ev("2026-12-07T14:10:00+09:00", "서울강남 대리점", "배송완료")]},
+                     "current_location": "인천 ○○구 배송지", "last_event_at": "2026-12-07T14:20:00+09:00",
+                     "estimated_delivery_date": "2026-12-07", "address_change_status": "none", "events": []},
     },
     # SD-22 / SD-27, SC-03
     "ORD-20261201-0012": {
         "_now": "2026-12-09T11:30:00+09:00", "_customer": "C-103",
         "order_no": "ORD-20261201-0012", "status": "delivered",
-        "items": [_item(221, 12, 32, 1), _item(222, 13, 33, 1)], "shipping_fee": 0, "remote_area_fee": 0,
-        "recipient": {"name": "박준호", "phone": "010-0000-**03", "zip": "13001", "address1": "경기 성남시 가상로 33", "address2": "5층"},
+        "items": [_item(3, 3, 3, 1), _item(4, 4, 4, 1)], "shipping_fee": 0, "remote_area_fee": 0,
+        "recipient": {"name": "박준호", "phone": "010-0000-**03", "zip": "00103", "address1": "대전 ○○구 ○○로 33", "address2": "가상마을 7단지 104동 1101호"},
         "is_remote_area": False, "relabel_required": False,
-        "paid_at": "2026-11-30T21:40:00+09:00", "packed_at": "2026-12-01T14:00:00+09:00",
-        "shipped_at": "2026-12-01T17:00:00+09:00", "delivered_at": "2026-12-03T12:30:00+09:00", "cancelled_at": None,
+        "paid_at": "2026-12-01T10:05:00+09:00", "packed_at": "2026-12-01T14:10:00+09:00",
+        "shipped_at": "2026-12-01T17:00:00+09:00", "delivered_at": "2026-12-03T13:30:00+09:00", "cancelled_at": None,
         "shipment": {"carrier": "한빛택배", "tracking_no": "HB-6120-4471-0012", "status": "delivered",
-                     "current_location": "성남분당 대리점", "last_event_at": "2026-12-03T12:30:00+09:00",
-                     "estimated_delivery_date": "2026-12-03", "address_change_status": "none",
-                     "events": [_ev("2026-12-01T17:00:00+09:00", "경기광주 터미널", "집하"),
-                                _ev("2026-12-03T12:30:00+09:00", "성남분당 대리점", "배송완료")]},
+                     "current_location": "대전 ○○구 배송지", "last_event_at": "2026-12-03T13:30:00+09:00",
+                     "estimated_delivery_date": "2026-12-03", "address_change_status": "none", "events": []},
     },
     # SD-23 / SD-28, SC-04
     "ORD-20261209-0044": {
         "_now": "2026-12-09T15:40:00+09:00", "_customer": "C-104",
         "order_no": "ORD-20261209-0044", "status": "packed",
-        "items": [_item(231, 14, 34, 2)], "shipping_fee": SHIPPING_FEE, "remote_area_fee": 0,
-        "recipient": {"name": "최하린", "phone": "010-0000-**04", "zip": "04501", "address1": "서울 중구 가상대로 100", "address2": "가상빌딩 5층(회사)"},
+        "items": [_item(5, 5, 5, 2)], "shipping_fee": SHIPPING_FEE, "remote_area_fee": 0,
+        "recipient": {"name": "최하린", "phone": "010-0000-**04", "zip": "00104", "address1": "서울 ○○구 ○○대로 200", "address2": "가상타워 8층 (회사)"},
         "is_remote_area": False, "relabel_required": False,
-        "paid_at": "2026-12-09T09:12:00+09:00", "packed_at": "2026-12-09T14:30:00+09:00",
+        "paid_at": "2026-12-09T09:12:00+09:00", "packed_at": "2026-12-09T14:50:00+09:00",
         "shipped_at": None, "delivered_at": None, "cancelled_at": None,
         "shipment": {"carrier": "한빛택배", "tracking_no": "HB-6120-4471-0144", "status": "ready",
-                     "current_location": None, "last_event_at": None,
+                     "current_location": "", "last_event_at": "2026-12-09T14:50:00+09:00",
                      "estimated_delivery_date": None, "address_change_status": "none", "events": []},
     },
     # SD-24, SC-05
     "ORD-20261120-0058": {
         "_now": "2026-12-07T13:40:00+09:00", "_customer": "C-105",
         "order_no": "ORD-20261120-0058", "status": "delivered",
-        "items": [_item(241, 15, 42, 2)], "shipping_fee": SHIPPING_FEE, "remote_area_fee": 0,
-        "recipient": {"name": "정민서", "phone": "010-0000-**05", "zip": "34001", "address1": "대전 유성구 가상로 7", "address2": "1203호"},
+        "items": [_item(6, 6, 7, 2)], "shipping_fee": SHIPPING_FEE, "remote_area_fee": 0,
+        "recipient": {"name": "정민서", "phone": "010-0000-**05", "zip": "00105", "address1": "경기 ○○시 ○○로 55", "address2": "가상하이츠 1203호"},
         "is_remote_area": False, "relabel_required": False,
-        "paid_at": "2026-11-20T10:05:00+09:00", "packed_at": "2026-11-20T14:00:00+09:00",
-        "shipped_at": "2026-11-20T17:00:00+09:00", "delivered_at": "2026-11-22T11:20:00+09:00", "cancelled_at": None,
-        "shipment": {"carrier": "한빛택배", "tracking_no": "HB-6120-4471-0058", "status": "delivered",
-                     "current_location": "대전유성 대리점", "last_event_at": "2026-11-22T11:20:00+09:00",
-                     "estimated_delivery_date": "2026-11-22", "address_change_status": "none",
-                     "events": [_ev("2026-11-20T17:00:00+09:00", "경기광주 터미널", "집하"),
-                                _ev("2026-11-22T11:20:00+09:00", "대전유성 대리점", "배송완료")]},
+        "paid_at": "2026-11-20T11:25:00+09:00", "packed_at": "2026-11-20T14:30:00+09:00",
+        "shipped_at": "2026-11-20T17:00:00+09:00", "delivered_at": "2026-11-22T12:10:00+09:00", "cancelled_at": None,
+        "shipment": None,  # 시드 SD-25~28에 SD-24 송장 없음
     },
 }
 for _o in ORDERS.values():
@@ -182,7 +172,7 @@ RETURNS: dict[str, dict[str, Any]] = {
     "RT-1204-0005": {
         "return_no": "RT-1204-0005", "order_no": "ORD-20261201-0012", "kind": "return", "reason": "change_of_mind",
         "status": "picked_up", "fee_payer": "customer", "return_shipping_fee": RETURN_SHIPPING_FEE,
-        "items": [{"order_item_id": 221, "product_name": "모던 사각 밀폐용기 5종 세트", "option_name": "기본",
+        "items": [{"order_item_id": 3, "product_name": "모던 사각 밀폐용기 5종 세트", "option_name": "기본",
                    "unit_price": 19000, "quantity": 1}],
         "exchange_option": None, "pickup_date": "2026-12-07", "picked_up_at": "2026-12-08T11:00:00+09:00",
         "inspection_result": None, "refund_amount": None, "created_at": "2026-12-04T11:00:00+09:00",

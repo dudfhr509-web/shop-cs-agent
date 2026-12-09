@@ -41,7 +41,7 @@ MOCK_CALLS: list[tuple[str, str, dict[str, Any], bool, str | None]] = [
     ("SC-02 반품 가능 여부", "check_return_eligibility", {"order_no": "ORD-20261204-0031", "reason": "defective"}, True, None),
     ("SC-02 승인 카드(AP-01)", "create_approval", {
         "kind": "AP-01", "summary": "수령 후 2일, 7일 이내. 불량 주장이라 판정 필요.",
-        "action": {"order_no": "ORD-20261204-0031", "items": [{"order_item_id": 211, "quantity": 1}],
+        "action": {"order_no": "ORD-20261204-0031", "items": [{"order_item_id": 2, "quantity": 1}],
                    "reason": "defective", "judgement": "defective", "fee_payer": "seller"},
         "evidence": {"days_since_delivery": 2, "within_7_days": True, "default_fee_payer": "seller"}}, True, None),
     ("SC-03 반품 조회", "get_return_request", {"order_no": "ORD-20261201-0012"}, True, None),
