@@ -78,7 +78,7 @@ function cust(id) { for (var i = 0; i < CUSTOMERS.length; i++) if (CUSTOMERS[i].
 function cref(id) { var c = cust(id); return { id: c.id, name: c.name }; }
 
 var OLD_ADDR_0044 = { name: '최하린', phone: '010-0000-**04', zip: '06000', address1: '서울 ○○구 ○○대로 100', address2: '7층 (회사)' };
-var NEW_ADDR_0044 = { name: '최하린', phone: '010-0000-**04', zip: '10000', address1: '경기도 ○○시 ○○로 12', address2: '101동 1203호' };
+var NEW_ADDR_0044 = { name: '최하린', phone: '010-0000-**04', zip: '10000', address1: '경기도 성남시 분당구 판교로 12', address2: '101동 1203호' };
 
 function baseOrders() {
   return [
@@ -386,13 +386,13 @@ function build() {
   // SC-04
   var o44 = ord['ORD-20261209-0044'];
   var q4 = inq(3, { channel: 'talktalk', status: 'in_progress', inquiry_type: 'Q-05', customer: cref(104), order_no: o44.order_no,
-    body: '헉 주소를 회사로 해놨어요ㅠㅠ 오늘 연차라 집으로 받아야 해요. 경기도 ○○시 ○○로 12, 101동 1203호로 바꿔주실 수 있나요? 아직 안 보내셨죠??',
+    body: '헉 주소를 회사로 해놨어요ㅠㅠ 오늘 연차라 집으로 받아야 해요. 경기도 성남시 분당구 판교로 12, 101동 1203호로 바꿔주실 수 있나요? 아직 안 보내셨죠??',
     has_attachment: false, attachment_note: null, received_at: T('2026-12-09T15:40:00'), updated_at: T('2026-12-09T15:41:03'), scenario: 'SC-04' });
   run(q4, 54, T('2026-12-09T15:40:03'), '포장완료 주문의 배송지를 바꾸고 접수 안내만 보냈습니다. 라벨 교체 완료 후 완료 안내가 나갑니다.', 2);
   addTool(q4, 54, 'update_shipping_address', { order_no: o44.order_no, zip: NEW_ADDR_0044.zip, address1: NEW_ADDR_0044.address1, address2: NEW_ADDR_0044.address2 },
     { order_no: o44.order_no, status: 'packed', changed: true, new_address: { recipient_name: '최하린', zip: NEW_ADDR_0044.zip, address1: NEW_ADDR_0044.address1, address2: NEW_ADDR_0044.address2 }, relabel_required: true, seller_notified: true, completion_notice: 'after_relabel' }, T('2026-12-09T15:40:19'), 21);
   addLog(q4, 'system', 'note', '배송지 변경: ' + OLD_ADDR_0044.address1 + ' ' + OLD_ADDR_0044.address2 + ' → ' + NEW_ADDR_0044.address1 + ' ' + NEW_ADDR_0044.address2 + ' (라벨 교체 필요, 셀러 알림)', T('2026-12-09T15:40:19'));
-  var r4a = '최하린 고객님, 배송지 변경 요청을 접수했습니다. 상품이 이미 포장되어 있어, 새 주소(경기도 ○○시 ○○로 12, 101동 1203호)로 송장을 교체한 뒤 완료 안내를 다시 드리겠습니다.';
+  var r4a = '최하린 고객님, 배송지 변경 요청을 접수했습니다. 상품이 이미 포장되어 있어, 새 주소(경기도 성남시 분당구 판교로 12, 101동 1203호)로 송장을 교체한 뒤 완료 안내를 다시 드리겠습니다.';
   addTool(q4, 54, 'send_reply', { body: r4a, purpose: 'answer' }, { message_id: msgId + 1, sent: true, blocked: false, reasons: [], approval_id: null, duplicate: false }, T('2026-12-09T15:40:58'), 23);
   addMsg(q4, { kind: 'reply', body: r4a, sent_by: 'agent', created_at: T('2026-12-09T15:40:58') });
   addTool(q4, 54, 'add_inquiry_log', { note: '포장완료 건 주소 변경 – 라벨 교체 대기, 완료 안내는 relabel-done 후' }, { log_id: 941 }, T('2026-12-09T15:40:59'), 6);
