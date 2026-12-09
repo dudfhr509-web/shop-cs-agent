@@ -1,0 +1,225 @@
+"""1차 도구 13개 정의 (docs/01-설계/mcp-도구-목록.md 2장, 1차-범위.md 4-1).
+
+이름·설명·입력 스키마는 문서 그대로. 설명은 MCP description에 그대로 들어간다.
+enum만 있는 속성에는 "type": "string"을 붙였다(뜻은 같고, OpenAI tools 형식 호환용).
+2차 도구 5개(find_orders, cancel_order, create_return_request, schedule_pickup, send_sms)와
+실행 동작 5개(execute_refund 등)는 여기 없다.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+ORDER_NO = {"type": "string"}
+
+ITEMS_SCHEMA: dict[str, Any] = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "required": ["order_item_id", "quantity"],
+        "properties": {
+            "order_item_id": {"type": "integer"},
+            "quantity": {"type": "integer", "minimum": 1},
+        },
+    },
+}
+
+REASON_ENUM = ["change_of_mind", "defective", "damaged", "wrong_item", "unclear"]
+
+TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "get_order",
+        "description": "주문 상세(상품·옵션·금액·상태·결제/발송/수령일·배송지)를 본다.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["order_no"],
+            "properties": {"order_no": ORDER_NO},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_shipment",
+        "description": "주문의 송장·현재 위치·위치 이력·예상 도착일을 본다(가상 한빛택배).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["order_no"],
+            "properties": {"order_no": ORDER_NO},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_product",
+        "description": "상품 스펙(사이즈·재질·식세기/전자레인지/오븐 가능 여부·관리 주의)과 옵션별 재고를 본다.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "product_id": {"type": "integer"},
+                "query": {"type": "string"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "search_product_faq",
+        "description": "상품 FAQ를 검색한다. 상품문의에 답하기 전에 기존 답변과 맞추는 데 쓴다.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["query"],
+            "properties": {
+                "query": {"type": "string"},
+                "product_id": {"type": "integer"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 5, "default": 3},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_return_request",
+        "description": "반품·교환 건의 진행 상태(접수/회수 대기/회수 완료/검수/환불 대기/완료)를 본다.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "return_no": {"type": "string"},
+                "order_no": {"type": "string"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "check_return_eligibility",
+        "description": "반품·교환 가능 여부를 계산한다(수령 후 7일 이내인지, 사유별 기본 배송비 부담 주체, 자동 확정 가능 여부).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["order_no", "reason"],
+            "properties": {
+                "order_no": {"type": "string"},
+                "reason": {"type": "string", "enum": REASON_ENUM},
+                "kind": {"type": "string", "enum": ["return", "exchange"], "default": "return"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "calc_refund_amount",
+        "description": "환불 예상 금액과 계산 내역을 규칙대로 계산한다(상태 변경 없음). 이 금액은 승인 전 확정 금액이 아니다.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "return_no": {"type": "string"},
+                "order_no": {"type": "string"},
+                "items": ITEMS_SCHEMA,
+                "fee_payer": {"type": "string", "enum": ["customer", "seller"]},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "update_shipping_address",
+        "description": (
+            "발송 전 주문의 배송지를 바꾼다. 이미 발송된 주문은 거부된다. "
+            "결과의 completion_notice가 after_relabel이면 고객에게 변경 완료라고 말하지 말고 "
+            "접수 안내만 보낸다(완료 안내는 라벨 교체 후 자동 발송)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["order_no", "zip", "address1"],
+            "properties": {
+                "order_no": {"type": "string"},
+                "recipient_name": {"type": "string"},
+                "recipient_phone": {"type": "string", "pattern": "^010-\\d{4}-\\d{4}$"},
+                "zip": {"type": "string"},
+                "address1": {"type": "string"},
+                "address2": {"type": "string", "default": ""},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "create_approval",
+        "description": (
+            "되돌리기 어려운 처리(불량 판정·배송비 부담, 교환, 환불, 발송 후 취소·주소변경, "
+            "금액·일정 약속 답변)를 대표 승인 카드로 만든다. 실행은 하지 않는다."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["kind", "summary", "action"],
+            "properties": {
+                "kind": {"type": "string", "enum": ["AP-01", "AP-02", "AP-03", "AP-04", "AP-05", "AP-06"]},
+                "summary": {"type": "string", "description": "판단 근거 2~3줄"},
+                "action": {"type": "object", "description": "kind별 형식(아래 표)"},
+                "evidence": {"type": "object", "description": "근거가 된 도구 결과 요약(예: days_since_delivery)"},
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": ["injection_suspected", "legal_threat", "policy_exception", "amount_exceeds_paid"],
+                    },
+                },
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "send_reply",
+        "description": "고객에게 문의 채널로 답변을 보낸다. 금액·일정 약속이나 다른 고객 정보가 있으면 발송되지 않고 승인 카드로 바뀐다.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["body"],
+            "properties": {
+                "body": {"type": "string", "minLength": 1, "maxLength": 1000},
+                "purpose": {"type": "string", "enum": ["answer", "clarify"], "default": "answer"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "notify_seller",
+        "description": "셀러에게 알림을 남긴다(사람 확인 필요, 라벨 교체, 검수 대기 등).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["title"],
+            "properties": {
+                "title": {"type": "string", "maxLength": 60},
+                "body": {"type": "string"},
+                "severity": {"type": "string", "enum": ["info", "warn", "critical"], "default": "info"},
+                "order_no": {"type": "string"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "add_inquiry_log",
+        "description": "처리 판단 메모를 이력에 한 줄 남긴다. 도구 호출·상태 변경 이력은 자동으로 남으므로 판단 이유만 적는다.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["note"],
+            "properties": {"note": {"type": "string", "maxLength": 300}},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "set_inquiry_status",
+        "description": "문의 상태와 유형(Q-01~Q-07)을 정한다. 처리를 마칠 때 반드시 호출한다.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["status"],
+            "properties": {
+                "status": {"type": "string", "enum": ["answered", "in_progress", "awaiting_approval", "needs_human"]},
+                "inquiry_type": {"type": "string", "enum": ["Q-01", "Q-02", "Q-03", "Q-04", "Q-05", "Q-06", "Q-07"]},
+                "reason": {"type": "string"},
+            },
+            "additionalProperties": False,
+        },
+    },
+]
+
+TOOLS_BY_NAME: dict[str, dict[str, Any]] = {t["name"]: t for t in TOOLS}
+
+# A-01에게 주지 않는 실행 동작(D-004). tools/list에 없어야 한다.
+EXECUTION_ACTIONS = [
+    "execute_refund",
+    "confirm_return",
+    "confirm_exchange",
+    "convert_cancel_to_return",
+    "request_carrier_address_change",
+]
