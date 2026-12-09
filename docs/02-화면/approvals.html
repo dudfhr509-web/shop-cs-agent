@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>승인 대기 · 새벽살림상점 CS</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .split { grid-template-columns: 360px 1fr; }
+  .sec { margin-top: 14px; }
+  .sec > h3 { border-bottom: 1px solid #eef0f2; padding-bottom: 4px; }
+  .photo { width: 180px; height: 120px; border: 1px dashed #9ca3af; border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; color: #6b7280; font-size: 12px; background: repeating-linear-gradient(45deg, #f9fafb, #f9fafb 8px, #f3f4f6 8px, #f3f4f6 16px); }
+  .bd td { padding: 5px 10px; }
+  .bd tr.total td { font-weight: 700; border-top: 2px solid #374151; }
+  .actions { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #e5e7eb; padding: 12px 0 0; margin-top: 16px; }
+  .chg { outline: 2px solid #f59e0b; }
+  .reject-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px; margin-top: 10px; display: none; }
+  .steps li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div id="page">
+  <div class="page-head">
+    <div><h1>승인 대기</h1><span class="muted">되돌리기 어려운 처리(금액·환불·일정 약속)는 에이전트가 초안만 만들고, 대표가 여기서 승인해야 실행됩니다.</span></div>
+  </div>
+  <div class="split">
+    <div class="card tight">
+      <div class="tabs" id="filters" style="padding:0 8px;margin:0"></div>
+      <table><tbody id="list"></tbody></table>
+    </div>
+    <div id="detail"></div>
+  </div>
+  <p class="hint">호출 API: <code>GET /api/approvals?status=pending</code>(오래 기다린 순), <code>GET /api/approvals/{id}</code>, <code>POST /api/approvals/{id}/decision</code>(owner만, 409 <code>ALREADY_DECIDED</code>·<code>STATE_CHANGED</code> 처리)</p>
+</div>
+<script src="common.js"></script>
+<script>
+Mock.mount('approvals.html');
+var A = Mock.API, M = Mock;
+var filter = 'pending', selId = Number(M.qs('id')) || null;
+var JUDGE = { defective: '불량', damaged: '파손', wrong_item: '오배송', change_of_mind: '단순 변심' };
+
+function drawFilters() {
+  var f = [['pending', '대기'], ['approved,rejected,stale,failed', '결정됨'], ['', '전체']];
+  document.getElementById('filters').innerHTML = f.map(function (x) { return '<button data-f="' + x[0] + '" class="' + (x[0] === filter ? 'on' : '') + '">' + x[1] + ' ' + A.listApprovals(x[0] || null).total + '</button>'; }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#filters button'), function (b) { b.onclick = function () { filter = b.dataset.f; drawFilters(); drawList(); }; });
+}
+function drawList() {
+  var items = A.listApprovals(filter || null).items;
+  if (!selId && items.length) selId = items[0].id;
+  document.getElementById('list').innerHTML = items.map(function (a) {
+    return '<tr class="click ' + (a.id === selId ? 'sel' : '') + '" data-id="' + a.id + '"><td>' +
+      '<div class="row" style="justify-content:space-between"><span><span class="badge b-dark">' + a.kind + '</span> ' + M.badge('approval', a.status) + '</span>' +
+      '<small class="' + (a.status === 'pending' && a.waiting_minutes >= 240 ? 'badge b-red' : 'muted') + '">' + (a.status === 'pending' ? '대기 ' + fmtWait(a.waiting_minutes) : '') + '</small></div>' +
+      '<div style="margin-top:4px"><b>' + M.esc(a.title) + '</b></div>' +
+      '<div class="muted"><small>APV-' + a.id + ' · ' + a.customer.name + (a.order_no ? ' · ' + a.order_no : '') + ' · 만든 쪽 ' + (a.created_by === 'agent' ? 'A-01' : '시스템(검수 입력)') + '</small></div></td></tr>';
+  }).join('') || '<tr><td class="muted">대기 중인 카드가 없습니다.</td></tr>';
+  Array.prototype.forEach.call(document.querySelectorAll('#list tr[data-id]'), function (tr) { tr.onclick = function () { selId = Number(tr.dataset.id); drawList(); drawDetail(); }; });
+}
+function fmtWait(m) { return m >= 60 ? Math.floor(m / 60) + '시간 ' + (m % 60) + '분' : m + '분'; }
+
+function drawDetail() {
+  var el = document.getElementById('detail');
+  var a = selId ? A.getApproval(selId) : null;
+  if (!a) { el.innerHTML = '<div class="card muted">카드를 고르세요. SC-03의 AP-03 카드는 <a href="returns.html">반품·검수</a>에서 검수 결과를 입력하면 생깁니다.</div>'; return; }
+  var u = A.me(); var pending = a.status === 'pending'; var canDecide = pending && u && u.role === 'owner';
+  var h = '<div class="card">';
+  h += '<div class="row" style="justify-content:space-between"><div><span class="badge b-dark">' + a.kind + ' ' + M.APKIND[a.kind] + '</span> ' + M.badge('approval', a.status) + ' <small class="muted">APV-' + a.id + '</small>' +
+    '<h2 style="margin:6px 0 0">' + M.esc(a.title) + '</h2></div><div style="text-align:right"><small class="muted">생성 ' + M.fmt(a.created_at) + ' · ' + (a.created_by === 'agent' ? 'A-01 에이전트' : '시스템(검수 입력 시 자동)') + '</small><br>' +
+    (pending ? '<span class="badge ' + (a.waiting_minutes >= 240 ? 'b-red' : 'b-amber') + '">대기 ' + fmtWait(a.waiting_minutes) + '</span>' : '<small>결정 ' + M.fmt(a.decided_at) + ' · ' + a.decided_by + '</small>') + '</div></div>';
+  if (a.warnings.length) h += '<div class="alert crit" style="margin-top:10px">경고: ' + a.warnings.join(', ') + '</div>';
+
+  // 원문
+  var iq = a.inquiry;
+  h += '<div class="sec"><h3>고객 문의 원문 <small class="muted">— 고객이 쓴 그대로 (에이전트 해석 아님)</small></h3><div class="quote">' + M.esc(iq.body) + '</div>' +
+    '<small class="muted">' + M.CHANNEL[iq.channel] + ' · 접수 ' + M.fmt(iq.received_at) + ' · <a href="inquiries.html?id=' + iq.id + '">문의 #' + iq.id + ' 처리 내역 보기</a></small>' +
+    (iq.has_attachment ? '<div class="row" style="margin-top:8px"><div class="photo">첨부 사진<br>' + M.esc(iq.attachment_note) + '<br>(가상 이미지)</div></div>' : '') + '</div>';
+
+  // 근거
+  h += '<div class="sec"><h3>에이전트 판단 근거</h3><div class="agent-note">' + M.esc(a.summary) + '</div>';
+  if (a.kind === 'AP-01') {
+    var ev = a.evidence;
+    h += '<dl class="kv" style="margin-top:8px"><dt>사유 분류</dt><dd><b>' + M.REASON[ev.reason] + '</b></dd><dt>수령 후 경과</dt><dd><b>' + ev.days_since_delivery + '일</b> · 7일 이내 ' + (ev.within_7_days ? '<span class="badge b-green">O</span>' : '<span class="badge b-red">X</span>') + ' <small class="muted">(check_return_eligibility 결과)</small></dd><dt>기본 부담 제안</dt><dd><b>' + M.PAYER[ev.default_fee_payer] + '</b> (반품 배송비 6,000원)</dd></dl>';
+  }
+  if (a.kind === 'AP-03') {
+    var bd = a.action.breakdown;
+    h += '<table class="bd" style="margin-top:8px;max-width:460px">' + bd.lines.map(function (l) { return '<tr><td>' + l.label + '</td><td class="num">' + M.won(l.amount) + '</td></tr>'; }).join('') +
+      '<tr class="total"><td>환불 금액</td><td class="num">' + M.won(bd.refund_amount) + '</td></tr></table>' +
+      bd.notes.map(function (n) { return '<div class="hint">근거: ' + M.esc(n) + '</div>'; }).join('') +
+      '<dl class="kv" style="margin-top:8px"><dt>회수</dt><dd>' + M.fmt(a.evidence.picked_up_at) + ' 회수 완료</dd><dt>검수</dt><dd>' + ({ ok: '이상 없음', defect_confirmed: '불량 확인' })[a.evidence.inspection_result] + '</dd></dl>';
+  }
+  if (a.kind === 'AP-06') {
+    h += '<dl class="kv" style="margin-top:8px"><dt>상품·옵션</dt><dd>' + a.evidence.product + ' / ' + a.evidence.option + ' (재고 ' + a.evidence.stock + ')</dd><dt>내부 메모</dt><dd>' + a.evidence.restock_note + ' <small class="muted">— 고객에게 그대로 약속하지 않음</small></dd><dt>약속 항목</dt><dd><span class="promise">날짜</span> 대표가 채워야 발송됩니다.</dd></dl>';
+  }
+  h += '</div>';
+
+  // 고객·주문
+  if (a.order) {
+    var o = a.order;
+    h += '<div class="sec"><h3>고객·주문</h3><dl class="kv"><dt>고객</dt><dd>' + a.customer.name + '</dd><dt>주문</dt><dd><a href="order-detail.html?no=' + o.order_no + '">' + o.order_no + '</a> ' + M.badge('order', o.status) + '</dd>' +
+      '<dt>상품</dt><dd>' + o.items.map(function (i) { return i.product_name + ' (' + i.option_name + ') ×' + i.quantity + ' ' + M.won(i.line_total); }).join('<br>') + '</dd>' +
+      '<dt>결제 금액</dt><dd>' + M.won(o.total_amount) + '</dd><dt>결제/발송/수령</dt><dd>' + M.fmt(o.paid_at) + ' / ' + M.fmt(o.shipped_at) + ' / ' + M.fmt(o.delivered_at) + '</dd>' +
+      (a.return ? '<dt>반품 건</dt><dd>' + a.return.return_no + ' ' + M.badge('ret', a.return.status) + '</dd>' : '') + '</dl></div>';
+  } else {
+    h += '<div class="sec"><h3>고객</h3>' + a.customer.name + ' <small class="muted">(연결 주문 없음 — 상품 문의)</small> · <a href="product-detail.html">상품 상세(옵션별 재고)</a></div>';
+  }
+
+  // 수정 가능 값
+  h += '<div class="sec"><h3>대표가 정할 값</h3>';
+  var ed = a.edits || {};
+  if (a.kind === 'AP-01') {
+    var fp = ed.fee_payer || a.action.fee_payer, jg = ed.judgement || a.action.judgement;
+    h += '<div class="row"><span style="width:110px" class="muted">배송비 부담</span><label><input type="radio" name="fee" value="seller" ' + (fp === 'seller' ? 'checked' : '') + '> 판매자 (불량 인정)</label><label><input type="radio" name="fee" value="customer" ' + (fp === 'customer' ? 'checked' : '') + '> 고객 6,000원</label></div>' +
+      '<div class="row" style="margin-top:6px"><span style="width:110px" class="muted">판정</span><select id="judge" style="width:200px">' + Object.keys(JUDGE).map(function (k) { return '<option value="' + k + '" ' + (k === jg ? 'selected' : '') + '>' + JUDGE[k] + '</option>'; }).join('') + '</select>' +
+      (canDecide ? '<button class="btn sm" id="comBtn">변심으로 처리</button><small class="muted">= 수정 후 승인(고객 부담·변심)</small>' : '') + '</div>';
+  }
+  if (a.kind === 'AP-03') {
+    var amt = ed.refund_amount !== undefined ? ed.refund_amount : a.action.refund_amount;
+    h += '<div class="row"><span style="width:110px" class="muted">환불 금액</span><input type="number" id="amt" style="width:160px" value="' + amt + '" min="0" max="' + a.order.total_amount + '"> 원 <small class="muted">0 이상, 결제액 ' + M.won(a.order.total_amount) + ' 이하</small></div>' +
+      '<div class="row" style="margin-top:6px"><span style="width:110px" class="muted">변경 사유</span><input type="text" id="amtReason" style="flex:1" placeholder="금액을 바꾸면 필수" value="' + M.esc(ed.edit_reason || '') + '"></div>';
+  }
+  if (a.kind === 'AP-06') h += '<p class="hint" style="margin:0">아래 답변 문구에서 <span class="promise">' + M.AP06_PLACEHOLDER + '</span>를 실제 날짜로 바꿔 주세요. 예: 12월 넷째 주(12/21 주)</p>';
+  h += '</div>';
+
+  // 실행 내용
+  h += '<div class="sec"><h3>승인하면 실행되는 일 <small class="muted">(A-02 실행기, 한 번만 실행)</small></h3><ol class="steps">' + a.planned_steps.map(function (s) { return '<li>' + M.esc(s) + '</li>'; }).join('') + '</ol></div>';
+
+  // 답변 초안
+  var reply = ed.reply_body || a.draft_reply;
+  h += '<div class="sec"><h3>승인 후 고객에게 보낼 답변 <small class="muted">(수정 가능)</small></h3>' +
+    '<div id="replyPreview" class="quote" style="margin-bottom:6px"></div>' +
+    '<textarea id="reply" ' + (pending ? '' : 'disabled') + '>' + M.esc(reply) + '</textarea></div>';
+
+  // 결정 영역
+  if (pending) {
+    h += '<div class="actions">' + (canDecide ? '' : '<div class="alert warn">' + (u && u.role === 'staff' ? '파트타임(staff) 계정은 승인·반려할 수 없습니다. 대표(owner)로 로그인하세요. (API 403)' : '') + '</div>') +
+      '<div id="err" class="alert crit" style="display:none"></div>' +
+      '<div class="row"><button class="btn success" id="okBtn" ' + (canDecide ? '' : 'disabled') + '>승인</button>' +
+      '<button class="btn danger" id="rjBtn" ' + (canDecide ? '' : 'disabled') + '>반려</button><span class="hint" id="okHint"></span></div>' +
+      '<div class="reject-box" id="rjBox"><b>반려 사유</b><div class="row" style="margin:6px 0">' + a.reject_reasons.map(function (r, i) { return '<label><input type="radio" name="rr" value="' + r.code + '" ' + (i === 0 ? 'checked' : '') + '> ' + r.label + (r.template_id ? ' <small class="muted">(' + r.template_id + ' 발송)</small>' : ' <small class="muted">(발송 없음)</small>') + '</label>'; }).join('') + '</div>' +
+      '<input type="text" id="rjNote" placeholder="메모 (선택)"><div class="row" style="margin-top:6px"><button class="btn danger" id="rjGo">반려 확정</button><button class="btn" id="rjCancel">취소</button></div></div></div>';
+  } else {
+    var ex = a.execution_result || { steps: [] };
+    h += '<div class="actions"><div class="alert ' + (a.status === 'approved' ? 'ok' : 'info') + '"><b>' + (a.status === 'approved' ? (a.edits ? '수정 후 승인' : '승인') + '되어 실행 완료' : '반려됨 (' + (a.reject_reasons.filter(function (r) { return r.code === a.reject_reason; })[0] || {}).label + ')') + '</b> · ' + M.fmt(a.decided_at) + ' · ' + a.decided_by +
+      (a.decision_note ? '<br>메모: ' + M.esc(a.decision_note) : '') +
+      (ex.steps.length ? '<ul style="margin:6px 0 0">' + ex.steps.map(function (s) { return '<li>' + (s.ok ? '성공' : '실패') + ' <code>' + s.action + '</code> ' + M.esc(JSON.stringify(s.detail)) + '</li>'; }).join('') + '</ul>' : '') +
+      '</div><div class="row"><button class="btn" disabled>승인</button><button class="btn" disabled>반려</button><span class="hint">이미 결정된 카드 — 다시 눌러도 실행되지 않습니다(409 ALREADY_DECIDED).</span> <a href="inquiries.html?id=' + iq.id + '">문의 결과 보기 →</a></div></div>';
+  }
+  h += '</div>';
+  el.innerHTML = h;
+  wire(a, canDecide);
+}
+
+function wire(a, canDecide) {
+  var ta = document.getElementById('reply'), pv = document.getElementById('replyPreview');
+  var touched = !!(a.edits && a.edits.reply_body);
+  function preview() { pv.innerHTML = M.esc(ta.value).replace(M.AP06_PLACEHOLDER, '<span class="promise">' + M.AP06_PLACEHOLDER + '</span>').replace(/(\d{1,3}(,\d{3})*원|\d+\/\d+\([^)]+\)|\d+월 [^\s]+ 주(\([^)]*\))?)/g, '<span class="promise">$1</span>'); }
+  function changes() {
+    var e = {};
+    if (a.kind === 'AP-01') { var fp = document.querySelector('input[name=fee]:checked').value, jg = document.getElementById('judge').value; if (fp !== a.action.fee_payer) e.fee_payer = fp; if (jg !== a.action.judgement) e.judgement = jg; }
+    if (a.kind === 'AP-03') { var v = Number(document.getElementById('amt').value); if (v !== a.action.refund_amount) { e.refund_amount = v; e.edit_reason = document.getElementById('amtReason').value.trim(); } }
+    if (ta.value !== a.draft_reply && touched) e.reply_body = ta.value;
+    if (a.kind === 'AP-06' && ta.value !== a.draft_reply) e.reply_body = ta.value;
+    return e;
+  }
+  function refresh() {
+    preview();
+    if (!a.status || a.status !== 'pending') return;
+    var e = changes(), n = Object.keys(e).length;
+    var ok = document.getElementById('okBtn'); if (!ok) return;
+    ok.textContent = n ? '수정 후 승인' : '승인';
+    document.getElementById('okHint').textContent = n ? '바뀐 값: ' + Object.keys(e).filter(function (k) { return k !== 'edit_reason'; }).join(', ') : '';
+    if (a.kind === 'AP-06') ok.disabled = !canDecide || ta.value.indexOf(M.AP06_PLACEHOLDER) >= 0;
+  }
+  ta.oninput = function () { touched = true; refresh(); };
+  if (a.kind === 'AP-01') {
+    var regen = function () { if (!touched) ta.value = M.tplReturnConfirmed('이수아', document.querySelector('input[name=fee]:checked').value, '2026-12-10'); refresh(); };
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=fee]'), function (r) { r.onchange = regen; });
+    document.getElementById('judge').onchange = refresh;
+    var cb = document.getElementById('comBtn');
+    if (cb) cb.onclick = function () { document.querySelector('input[name=fee][value=customer]').checked = true; document.getElementById('judge').value = 'change_of_mind'; regen(); };
+  }
+  if (a.kind === 'AP-03') {
+    document.getElementById('amt').oninput = function () {
+      if (!touched) { var v = Number(this.value); ta.value = a.draft_reply.replace(/환불 금액 [\d,]+원 \([^)]*\)/, '환불 금액 ' + M.won(v)); if (v === a.action.refund_amount) ta.value = a.draft_reply; }
+      refresh();
+    };
+    document.getElementById('amtReason').oninput = refresh;
+  }
+  refresh();
+  if (a.status !== 'pending' || !canDecide) return;
+  function fail(er) { var e = document.getElementById('err'); e.textContent = er.code + ': ' + er.message; e.style.display = 'block'; }
+  document.getElementById('okBtn').onclick = function () {
+    var e = changes(); var req = { decision: 'approve', note: '' };
+    if (Object.keys(e).length) req.edits = e;
+    try { var r = A.decide(a.id, req); M.toast('승인 완료 — ' + r.execution_result.steps.length + '개 동작 실행, 문의 상태 ' + (r.inquiry ? r.inquiry.status : '-')); drawFilters(); drawList(); drawDetail(); } catch (er) { fail(er); }
+  };
+  document.getElementById('rjBtn').onclick = function () { document.getElementById('rjBox').style.display = 'block'; };
+  document.getElementById('rjCancel').onclick = function () { document.getElementById('rjBox').style.display = 'none'; };
+  document.getElementById('rjGo').onclick = function () {
+    var rr = document.querySelector('input[name=rr]:checked').value;
+    try { A.decide(a.id, { decision: 'reject', reject_reason: rr, note: document.getElementById('rjNote').value, reply_body: null }); M.toast('반려 처리됨'); drawFilters(); drawList(); drawDetail(); } catch (er) { fail(er); }
+  };
+}
+drawFilters(); drawList(); drawDetail();
+</script>
+</body>
+</html>

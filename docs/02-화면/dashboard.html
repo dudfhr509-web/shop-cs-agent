@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>현황 · 새벽살림상점 CS</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="page">
+  <div class="page-head">
+    <div><h1>현황</h1><span class="muted">오늘 처리할 일과 에이전트 상태를 한눈에 봅니다.</span></div>
+    <button class="btn" id="monBtn">A-03 지금 점검</button>
+  </div>
+  <div id="monResult"></div>
+  <div class="grid3" id="stats"></div>
+  <div class="grid2">
+    <div class="card">
+      <h2>알림 <span id="unread" class="badge b-red"></span></h2>
+      <table><thead><tr><th style="width:70px">중요도</th><th>내용</th><th style="width:110px">시각</th><th style="width:70px"></th></tr></thead><tbody id="noti"></tbody></table>
+    </div>
+    <div>
+      <div class="card">
+        <h2>진행 중 (사람 손이 남은 일)</h2>
+        <table><thead><tr><th>종류</th><th>대상</th><th>상태</th><th>시작</th></tr></thead><tbody id="inprog"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>에이전트·LLM</h2>
+        <dl class="kv" id="agent"></dl>
+      </div>
+    </div>
+  </div>
+  <p class="hint">호출 API: <code>GET /api/dashboard</code>, <code>GET /api/notifications</code>, <code>POST /api/notifications/{id}/read</code>, <code>POST /api/monitor/run</code></p>
+</div>
+<script src="common.js"></script>
+<script>
+Mock.mount('dashboard.html');
+var A = Mock.API;
+function draw() {
+  var d = A.dashboard();
+  var by = d.inquiries_by_status;
+  document.getElementById('stats').innerHTML =
+    '<div class="card"><div class="muted">승인 대기 카드</div><div class="stat">' + d.pending_approvals + '</div><a href="approvals.html">승인 대기 열기 →</a></div>' +
+    '<div class="card"><div class="muted">문의 상태</div><div class="row" style="margin-top:6px">' +
+      Object.keys(by).map(function (k) { return Mock.badge('inquiry', k) + ' <b>' + by[k] + '</b>'; }).join('&nbsp; ') +
+    '</div><a href="inquiries.html">문의함 열기 →</a></div>' +
+    '<div class="card"><div class="muted">읽지 않은 알림</div><div class="stat">' + d.unread_notifications + '</div><span class="hint">라벨 교체·검수 대기·재알림</span></div>';
+  var n = A.listNotifications();
+  document.getElementById('unread').textContent = n.unread_count + '건 안 읽음';
+  document.getElementById('noti').innerHTML = n.items.map(function (x) {
+    var link = x.order_no ? '<a href="order-detail.html?no=' + x.order_no + '">' + x.order_no + '</a>' : '';
+    if (x.return_id) link = '<a href="returns.html">반품·검수 열기</a>';
+    return '<tr style="' + (x.is_read ? 'opacity:.55' : '') + '"><td>' + Mock.badge('severity', x.severity) + '</td><td><b>' + Mock.esc(x.title) + '</b><br><span class="muted">' + Mock.esc(x.body) + '</span><br><small>' + Mock.ACTOR[x.created_by === 'agent' ? 'agent' : x.created_by] + ' · ' + x.kind + '</small> ' + link + '</td><td>' + Mock.fmt(x.created_at) + '</td><td>' +
+      (x.is_read ? '<small>읽음</small>' : '<button class="btn sm" data-id="' + x.id + '">읽음</button>') + '</td></tr>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#noti button'), function (b) { b.onclick = function () { A.readNotification(Number(b.dataset.id)); draw(); }; });
+  document.getElementById('inprog').innerHTML = d.in_progress.length ? d.in_progress.map(function (x) {
+    if (x.type === 'relabel') return '<tr><td>라벨 교체</td><td><a href="order-detail.html?no=' + x.order_no + '">' + x.order_no + '</a></td><td><span class="badge b-red">라벨 교체 필요</span></td><td>' + Mock.fmt(x.since) + '</td></tr>';
+    return '<tr><td>반품</td><td><a href="returns.html">' + x.return_no + '</a><br><small>' + x.order_no + '</small></td><td>' + Mock.badge('ret', x.status) + '</td><td>' + Mock.fmt(x.since) + '</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="muted">없음</td></tr>';
+  document.getElementById('agent').innerHTML =
+    '<dt>에이전트 서비스</dt><dd>' + (d.agent.reachable ? '<span class="badge b-green">연결됨</span>' : '<span class="badge b-red">연결 안 됨</span>') + ' ' + (d.agent.fake_mode ? '<span class="badge b-gray">가짜 LLM 모드</span>' : '<span class="badge b-blue">실제 LLM(:free)</span>') + '</dd>' +
+    '<dt>오늘 LLM 호출</dt><dd>' + d.llm_usage.used + ' / ' + d.llm_usage.limit + '회 <small class="muted">(무료 한도 50회 중 상한 45회)</small></dd>' +
+    '<dt>자동 처리</dt><dd>' + (d.llm_usage.paused ? '<span class="badge b-red">오늘 중지됨</span>' : '<span class="badge b-green">동작 중</span>') + '</dd>';
+}
+draw();
+document.getElementById('monBtn').onclick = function () {
+  var r = A.monitorRun();
+  var total = r.results.reduce(function (s, x) { return s + x.notifications; }, 0);
+  document.getElementById('monResult').innerHTML = '<div class="alert ' + (total ? 'warn' : 'info') + '">' + Mock.fmt(r.ran_at) + ' 점검 완료 — 규칙 6개, 새 알림 ' + total + '건. ' +
+    r.results.map(function (x) { return '<code>' + x.rule + '</code> ' + x.notifications; }).join(' · ') +
+    (total ? '' : '<br><small>시안: 12/09 15:30 이후면 출고 마감 요약, 16:30 이후 라벨 미교체면 긴급 재알림이 생깁니다. <a href="clock.html">가상 시계</a>에서 시각을 바꿔 보세요.</small>') + '</div>';
+  draw();
+};
+</script>
+</body>
+</html>

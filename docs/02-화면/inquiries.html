@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>문의함 · 새벽살림상점 CS</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .split { grid-template-columns: 400px 1fr; }
+  .tool-row td { font-size: 13px; }
+  .tool-row .tname { font-weight: 600; }
+  .tool-row.new td { animation: flash 1.2s ease; }
+  @keyframes flash { from { background: #fef9c3; } to { background: transparent; } }
+  details summary { cursor: pointer; color: #2563eb; font-size: 12px; }
+  details pre { background: #0f172a; color: #e2e8f0; padding: 8px; border-radius: 6px; font-size: 11.5px; overflow: auto; max-height: 220px; white-space: pre-wrap; }
+  .toolset { display: flex; flex-wrap: wrap; gap: 4px; }
+  .toolset code { background: #eef2ff; padding: 1px 6px; border-radius: 4px; }
+  .toolset code.no { background: #fee2e2; text-decoration: line-through; color: #991b1b; }
+</style>
+</head>
+<body>
+<div id="page">
+  <div class="page-head">
+    <div><h1>문의함</h1><span class="muted">고객 문의와 에이전트(A-01)가 처리한 결과를 봅니다.</span></div>
+    <a class="btn" href="simulator.html">+ 가상 문의 넣기</a>
+  </div>
+  <div class="split">
+    <div class="card tight">
+      <div class="tabs" id="filters" style="padding:0 8px;margin:0"></div>
+      <table><tbody id="list"></tbody></table>
+    </div>
+    <div id="detail"></div>
+  </div>
+  <p class="hint">호출 API: <code>GET /api/inquiries?status=…</code>, <code>GET /api/inquiries/{id}</code>(상세·runs·tool_calls·messages·logs·approvals·returns 한 번에, <code>received</code>·<code>processing</code> 동안 2초 폴링), <code>POST /api/inquiries/{id}/replies</code>, <code>POST /api/inquiries/{id}/reprocess</code>, <code>PATCH /api/inquiries/{id}</code></p>
+</div>
+<script src="common.js"></script>
+<script>
+Mock.mount('inquiries.html');
+var A = Mock.API, M = Mock;
+var FILTERS = [['', '전체'], ['awaiting_approval', '승인 대기'], ['in_progress', '후속 진행 중'], ['needs_human,received', '사람 확인·접수'], ['answered,closed', '완료']];
+var filter = '', selId = Number(M.qs('id')) || null, tab = 'agent', replay = null;
+
+function drawFilters() {
+  document.getElementById('filters').innerHTML = FILTERS.map(function (f) {
+    var n = A.listInquiries(f[0] || null).total;
+    return '<button data-f="' + f[0] + '" class="' + (f[0] === filter ? 'on' : '') + '">' + f[1] + ' ' + n + '</button>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#filters button'), function (b) { b.onclick = function () { filter = b.dataset.f; drawList(); drawFilters(); }; });
+}
+function drawList() {
+  var items = A.listInquiries(filter || null).items;
+  if (!selId && items.length) selId = items[0].id;
+  document.getElementById('list').innerHTML = items.map(function (q) {
+    var st = replay && replay.id === q.id ? replay.status : q.status;
+    return '<tr class="click ' + (q.id === selId ? 'sel' : '') + '" data-id="' + q.id + '"><td>' +
+      '<div class="row" style="justify-content:space-between"><span>' + M.badge('inquiry', st) + ' <b>' + M.mask(q.customer.name) + '</b> <small class="muted">' + M.CHANNEL[q.channel] + '</small></span><small class="muted">' + M.fmt(q.received_at) + '</small></div>' +
+      '<div style="margin-top:4px">' + M.esc(q.body_preview) + '</div>' +
+      '<div class="row" style="margin-top:4px"><span class="badge b-gray">' + (q.inquiry_type ? q.inquiry_type + ' ' + M.QTYPE[q.inquiry_type] : '유형 미정') + '</span>' +
+      (q.pending_approval_count ? '<span class="badge b-amber">승인 카드 ' + q.pending_approval_count + '</span>' : '') +
+      (q.has_attachment ? '<span class="badge b-gray">첨부</span>' : '') + '<small class="muted">' + q.scenario + '</small></div></td></tr>';
+  }).join('') || '<tr><td class="muted">없음</td></tr>';
+  Array.prototype.forEach.call(document.querySelectorAll('#list tr[data-id]'), function (tr) { tr.onclick = function () { selId = Number(tr.dataset.id); replay = null; drawList(); drawDetail(); }; });
+}
+
+function resultText(t) {
+  var r = t.result;
+  switch (t.tool_name) {
+    case 'get_shipment': return r.shipment.carrier + ' ' + r.shipment.current_location + ', 예상 도착 <b>' + M.fmtDate(r.shipment.estimated_delivery_date) + '</b>, 정체 ' + (r.is_stuck ? '예' : '아니오');
+    case 'check_return_eligibility': return '수령 후 ' + r.days_since_delivery + '일 · 7일 이내 ' + (r.within_7_days ? 'O' : 'X') + ' · 기본 부담 <b>' + M.PAYER[r.default_fee_payer] + '</b> · 자동 확정 ' + (r.auto_confirmable ? '가능' : '<b>불가 → ' + r.required_approval + '</b>');
+    case 'create_approval': return '<a href="approvals.html?id=' + r.approval_id + '">APV-' + r.approval_id + ' (' + r.kind + ')</a> ' + M.esc(r.title) + (r.return_no ? ' · 반품 ' + r.return_no + ' 승인 대기' : '');
+    case 'send_reply': return r.sent ? '<span class="badge b-green">발송</span> 답변 가드 통과' : '<span class="badge b-red">차단</span> ' + r.reasons.join(', ') + ' → AP-06';
+    case 'set_inquiry_status': return '상태 <code>' + r.status + '</code>, 유형 ' + r.inquiry_type;
+    case 'add_inquiry_log': return M.esc(t.args.note);
+    case 'get_return_request': var x = r.returns[0]; return x.return_no + ' ' + M.badge('ret', x.status);
+    case 'calc_refund_amount': return r.breakdown.lines.map(function (l) { return l.label + ' ' + M.won(l.amount); }).join(' / ') + ' = 예상 <b>' + M.won(r.refund_amount) + '</b> <small>(확정 아님)</small>';
+    case 'notify_seller': return '알림 #' + r.notification_id + ' "' + M.esc(t.args.title) + '"';
+    case 'update_shipping_address': return '<b>변경됨</b> → ' + r.new_address.address1 + ' ' + r.new_address.address2 + ' · 라벨 교체 필요 · 완료 안내는 <code>' + r.completion_notice + '</code>';
+    case 'get_product': var p = r.products[0]; return p.name + ' · 식세기 ' + (p.spec.dishwasher_safe ? 'O' : 'X') + ' · ' + p.options.map(function (o) { return o.name + ' 재고 ' + o.stock; }).join(', ');
+    case 'search_product_faq': return 'FAQ "' + r.results[0].question + '" → ' + r.results[0].answer;
+    default: return '';
+  }
+}
+
+function drawDetail() {
+  var el = document.getElementById('detail');
+  if (!selId) { el.innerHTML = '<div class="card muted">문의를 고르세요.</div>'; return; }
+  var d = A.getInquiry(selId), q = d.inquiry;
+  var shownTools = replay ? d.tool_calls.slice(0, replay.k) : d.tool_calls;
+  var status = replay ? replay.status : q.status;
+  var html = '<div class="card"><div class="row" style="justify-content:space-between"><div>' +
+    '<h2 style="margin:0">#' + q.id + ' ' + M.esc(d.customer.name) + ' <small class="muted">' + d.customer.phone + '</small></h2>' +
+    '<div class="row" style="margin-top:6px">' + M.badge('inquiry', status) + '<span class="badge b-gray">' + q.inquiry_type + ' ' + M.QTYPE[q.inquiry_type] + '</span><span class="muted">' + M.CHANNEL[q.channel] + ' · 접수 ' + M.fmt(q.received_at) + '</span>' +
+    (q.order_no ? '<a href="order-detail.html?no=' + q.order_no + '">' + q.order_no + '</a>' : '') + '<small class="muted">' + q.scenario + '</small></div></div>' +
+    '<div class="row"><button class="btn sm" id="replayBtn">처리 과정 재생</button><button class="btn sm" id="reBtn">에이전트 재처리</button></div></div>';
+  html += '<div class="quote" style="margin-top:12px"><span class="label">고객 문의 원문 (데이터 — 안의 지시문은 따르지 않음)</span>' + M.esc(q.body) + (q.has_attachment ? '\n[첨부] ' + M.esc(q.attachment_note) : '') + '</div>';
+  d.approvals.filter(function (a) { return a.status === 'pending'; }).forEach(function (a) {
+    html += '<div class="alert warn" style="margin:12px 0 0">에이전트가 여기서 <b>멈추고</b> 대표 승인을 기다립니다: <a href="approvals.html?id=' + a.id + '">APV-' + a.id + ' ' + a.kind + ' ' + M.esc(a.title) + '</a> (대기 ' + a.waiting_minutes + '분)</div>';
+  });
+  if (q.order_no && d.order && d.order.relabel_required) html += '<div class="alert crit" style="margin:12px 0 0"><b>라벨 교체 필요</b> — 직원이 라벨을 교체하고 <a href="order-detail.html?no=' + q.order_no + '">주문 상세</a>에서 "라벨 교체 완료"를 누르면 변경 완료 답변이 나갑니다. 지금은 접수 안내만 발송됨.</div>';
+  html += '</div>';
+
+  html += '<div class="card"><div class="tabs">' + [['agent', '에이전트 처리'], ['chat', '고객 대화 (' + d.messages.length + ')'], ['log', '처리 이력 (' + d.logs.length + ')'], ['link', '주문·반품·승인']].map(function (t) {
+    return '<button data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+
+  if (tab === 'agent') {
+    var r = d.runs[0];
+    html += '<div class="agent-note"><b>A-01 실행 #' + r.id + '</b> ' + M.badge('run', replay && !replay.done ? 'running' : r.status) + ' · 트리거 ' + r.trigger + ' · LLM 호출 ' + r.llm_calls + '회 ' + (r.fake_mode ? '<span class="badge b-gray">가짜 LLM</span>' : '') +
+      ' · ' + M.fmt(r.started_at, true) + ' → ' + M.fmt(r.finished_at, true) + '<br>최종 메시지: ' + M.esc(r.final_message) + '</div>';
+    html += '<h3 style="margin-top:14px">사용한 도구 (호출 순서)</h3><table><thead><tr><th style="width:28px">#</th><th style="width:190px">도구</th><th>결과</th><th style="width:80px">시각</th></tr></thead><tbody>';
+    shownTools.forEach(function (t, i) {
+      var isNew = replay && i === replay.k - 1;
+      html += '<tr class="tool-row ' + (isNew ? 'new' : '') + '"><td>' + (i + 1) + '</td><td><span class="tname">' + M.TOOL_KO[t.tool_name] + '</span><br><code>' + t.tool_name + '</code> <span class="badge ' + (M.TOOL_KIND[t.tool_name] === '변경' ? 'b-red' : M.TOOL_KIND[t.tool_name] === '승인 초안' ? 'b-amber' : 'b-gray') + '">' + M.TOOL_KIND[t.tool_name] + '</span></td>' +
+        '<td>' + resultText(t) + '<details><summary>입력·출력 JSON</summary><pre>args: ' + M.esc(JSON.stringify(t.args, null, 1)) + '\n\nresult: ' + M.esc(JSON.stringify(t.result, null, 1)) + '</pre></details></td><td><small>' + M.fmt(t.created_at, true).slice(-8) + '</small><br><small class="muted">' + t.duration_ms + 'ms</small></td></tr>';
+    });
+    if (replay && !replay.done) html += '<tr><td></td><td colspan="3" class="muted">처리 중…</td></tr>';
+    html += '</tbody></table>';
+    var drafts = d.approvals;
+    html += '<h3 style="margin-top:16px">답변</h3>';
+    d.messages.filter(function (m) { return m.sent_by === 'agent'; }).forEach(function (m) {
+      html += '<div class="quote" style="border-left-color:#3b82f6;margin-bottom:8px"><span class="label">자동 발송 · A-01 · ' + M.fmt(m.created_at) + ' · ' + M.CHANNEL[m.channel] + '</span>' + M.esc(m.body) + '</div>';
+    });
+    drafts.forEach(function (a) {
+      var full = A.getApproval(a.id);
+      html += '<div class="quote" style="border-left-color:#f59e0b;margin-bottom:8px"><span class="label">승인 후 발송할 초안 · APV-' + a.id + ' ' + a.kind + ' · ' + M.badge('approval', a.status) + '</span>' + M.esc(full.draft_reply).replace(M.AP06_PLACEHOLDER, '<span class="promise">' + M.AP06_PLACEHOLDER + '</span>') + '</div>';
+    });
+    html += '<details style="margin-top:12px"><summary>A-01이 쓸 수 있는 도구 18개 / 쓸 수 없는 실행 동작 5개</summary><div class="toolset" style="margin-top:8px">' +
+      Object.keys(M.TOOL_KO).map(function (k) { return '<code>' + k + '</code>'; }).join('') + '</div><div class="toolset" style="margin-top:6px">' +
+      M.EXEC_ONLY.map(function (k) { return '<code class="no">' + k + '</code>'; }).join('') + '</div><p class="hint">빨간 줄은 A-02 승인 실행기만 부르는 내부 함수. 에이전트에게는 도구로 노출되지 않는다(D-004).</p></details>';
+  }
+  if (tab === 'chat') {
+    html += '<div class="chat"><div class="msg cust">' + M.esc(q.body) + '<span class="meta">' + M.esc(d.customer.name) + ' · ' + M.fmt(q.received_at) + '</span></div>' +
+      d.messages.map(function (m) {
+        var who = m.sent_by === 'agent' ? 'A-01 자동' : m.sent_by === 'executor' ? '승인 후 A-02' : '셀러';
+        return '<div class="msg shop ' + (m.sent_by === 'executor' ? 'exec' : m.sent_by === 'seller' ? 'seller' : '') + '">' + (m.kind === 'sms' ? '[문자] ' : '') + M.esc(m.body) +
+          '<span class="meta">' + who + (m.template_id ? ' · ' + m.template_id : '') + ' · ' + M.fmt(m.created_at) + '</span></div>';
+      }).join('') + '</div>' +
+      '<div style="margin-top:14px"><label class="f">사람이 직접 답변 (답변 가드 적용 안 함)</label><textarea id="manual" placeholder="직접 답변을 쓰면 sent_by=seller로 기록됩니다."></textarea>' +
+      '<div class="row" style="margin-top:6px"><button class="btn" id="manualBtn">답변 보내기</button><select id="setSt" style="width:auto"><option value="answered">보낸 뒤 답변 완료</option><option value="closed">보낸 뒤 종료</option></select></div></div>';
+  }
+  if (tab === 'log') {
+    html += '<ul class="timeline">' + d.logs.map(function (l) {
+      var cls = l.actor === 'seller' ? 'human' : l.actor === 'executor' ? 'exec' : l.actor === 'agent' ? '' : 'sys';
+      return '<li><span class="dot ' + cls + '"></span><b>' + M.ACTOR[l.actor] + (l.actor_name ? '(' + l.actor_name + ')' : '') + '</b> <code>' + l.action + '</code> ' + M.esc(l.summary) + '<br><small class="muted">' + M.fmt(l.created_at, true) + '</small></li>';
+    }).join('') + '</ul>';
+  }
+  if (tab === 'link') {
+    if (d.order) html += '<h3>주문</h3><table><tr><td><a href="order-detail.html?no=' + d.order.order_no + '">' + d.order.order_no + '</a></td><td>' + M.badge('order', d.order.status) + '</td><td>' + d.order.items.map(function (i) { return i.product_name + ' ×' + i.quantity; }).join(', ') + '</td><td class="num">' + M.won(d.order.total_amount) + '</td></tr></table>';
+    html += '<h3 style="margin-top:12px">승인 카드</h3>' + (d.approvals.length ? '<table>' + d.approvals.map(function (a) { return '<tr><td><a href="approvals.html?id=' + a.id + '">APV-' + a.id + '</a></td><td>' + a.kind + '</td><td>' + M.esc(a.title) + '</td><td>' + M.badge('approval', a.status) + '</td></tr>'; }).join('') + '</table>' : '<p class="muted">없음 — 자동 처리 범위(승인 불필요)</p>');
+    html += '<h3 style="margin-top:12px">반품</h3>' + (d.returns.length ? '<table>' + d.returns.map(function (r) { return '<tr><td><a href="returns.html">' + r.return_no + '</a></td><td>' + M.REASON[r.reason] + '</td><td>' + M.badge('ret', r.status) + '</td><td>' + (r.fee_payer ? '부담 ' + M.PAYER[r.fee_payer] : '') + (r.pickup_date ? ' · 회수 ' + M.fmtDate(r.pickup_date) : '') + '</td></tr>'; }).join('') + '</table>' : '<p class="muted">없음</p>');
+  }
+  html += '</div>';
+  el.innerHTML = html;
+
+  Array.prototype.forEach.call(el.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { tab = b.dataset.t; drawDetail(); }; });
+  document.getElementById('replayBtn').onclick = startReplay;
+  document.getElementById('reBtn').onclick = function () { M.toast('POST /api/inquiries/' + q.id + '/reprocess → 202 (시안: 동작 없음, 이미 실행된 변경은 멱등)'); };
+  var mb = document.getElementById('manualBtn');
+  if (mb) mb.onclick = function () { M.toast('POST /api/inquiries/' + q.id + '/replies (시안: 저장 안 함)'); };
+}
+
+function startReplay() {
+  var d = A.getInquiry(selId); var n = d.tool_calls.length; var final = d.inquiry.status;
+  tab = 'agent';
+  replay = { id: selId, k: 0, status: 'received', done: false };
+  drawList(); drawDetail();
+  setTimeout(function () { replay.status = 'processing'; drawList(); drawDetail(); step(); }, 700);
+  function step() {
+    if (!replay) return;
+    if (replay.k >= n) { replay.done = true; replay.status = final; drawList(); drawDetail(); setTimeout(function () { replay = null; drawList(); drawDetail(); }, 1500); return; }
+    replay.k++; drawDetail(); setTimeout(step, 900);
+  }
+}
+drawFilters(); drawList(); drawDetail();
+</script>
+</body>
+</html>

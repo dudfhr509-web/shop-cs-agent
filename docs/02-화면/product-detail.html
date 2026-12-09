@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>상품 상세 · 새벽살림상점 CS</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="page">
+  <div class="page-head">
+    <div><h1 id="title"></h1><span class="muted" id="sub"></span></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>스펙</h2><dl class="kv" id="spec"></dl><p id="desc" class="muted"></p></div>
+    <div class="card"><h2>옵션별 재고</h2><table><thead><tr><th>옵션</th><th class="num">재고</th><th>상태</th><th>재입고 메모 (내부용)</th></tr></thead><tbody id="opt"></tbody></table>
+      <p class="hint">재입고 메모는 내부 참고값이다. 고객에게 날짜를 약속하는 답변은 답변 가드가 막고 AP-06 승인 카드로 간다.</p></div>
+  </div>
+  <div class="card"><h2>FAQ</h2><table><tbody id="faq"></tbody></table></div>
+  <div class="card"><h2>전체 상품</h2><table><thead><tr><th>SKU</th><th>상품</th><th class="num">가격</th><th class="num">총 재고</th></tr></thead><tbody id="all"></tbody></table></div>
+  <p class="hint">호출 API: <code>GET /api/products</code>, <code>GET /api/products/{id}</code> (시안은 SC-05 상품 id 15만 상세)</p>
+</div>
+<script src="common.js"></script>
+<script>
+Mock.mount('product-detail.html');
+var M = Mock, p = M.API.getProduct(15);
+function yn(v) { return v ? '<span class="badge b-green">가능</span>' : '<span class="badge b-gray">불가</span>'; }
+document.getElementById('title').textContent = p.name;
+document.getElementById('sub').textContent = p.sku_code + ' · ' + M.won(p.price) + ' · SC-05';
+document.getElementById('spec').innerHTML = '<dt>크기</dt><dd>' + p.spec.size + '</dd><dt>재질</dt><dd>' + p.spec.material + '</dd><dt>식기세척기</dt><dd>' + yn(p.spec.dishwasher_safe) + ' 본체</dd><dt>전자레인지</dt><dd>' + yn(p.spec.microwave_safe) + '</dd><dt>오븐</dt><dd>' + yn(p.spec.oven_safe) + '</dd><dt>관리 주의</dt><dd><b>' + p.spec.care_notes + '</b></dd><dt>원산지</dt><dd>' + p.spec.origin + '</dd>';
+document.getElementById('desc').textContent = p.description;
+document.getElementById('opt').innerHTML = p.options.map(function (o) { return '<tr><td>' + o.name + '</td><td class="num"><b>' + o.stock + '</b></td><td>' + (o.stock ? '<span class="badge b-green">판매 중</span>' : '<span class="badge b-red">품절</span>') + '</td><td>' + (o.restock_note || '-') + '</td></tr>'; }).join('');
+document.getElementById('faq').innerHTML = p.faqs.map(function (f) { return '<tr><td><b>Q.</b> ' + f.question + '<br><b>A.</b> ' + f.answer + '</td></tr>'; }).join('');
+document.getElementById('all').innerHTML = M.API.listProducts().items.map(function (x) { return '<tr><td><code>' + x.sku_code + '</code></td><td>' + x.name + '</td><td class="num">' + M.won(x.price) + '</td><td class="num">' + x.total_stock + '</td></tr>'; }).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>가상 시계 · 새벽살림상점 CS</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="page">
+  <div class="page-head">
+    <div><h1>가상 시계</h1><span class="muted">데모에서 "금요일 밤 22:40", "출고 마감 20분 전"을 재현하려고 backend의 현재 시각을 옮깁니다. 설정한 시각부터 시계는 계속 흐릅니다.</span></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>현재 상태</h2>
+      <dl class="kv" id="info"></dl>
+      <div class="row" style="margin-top:12px"><button class="btn" id="reset">실제 시각으로 되돌리기</button></div>
+    </div>
+    <div class="card">
+      <h2>직접 설정</h2>
+      <label class="f">시각 (KST)</label>
+      <input type="datetime-local" id="dt" step="60">
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="set">설정</button></div>
+      <p class="hint">과거로 돌려도 이미 있는 데이터는 바뀌지 않습니다. LLM 하루 사용량은 실제 날짜 기준입니다.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h2>시나리오 프리셋</h2>
+    <table><thead><tr><th>시나리오</th><th>시각</th><th>보여줄 것</th><th></th></tr></thead><tbody id="pre"></tbody></table>
+  </div>
+  <p class="hint">호출 API: <code>GET /api/clock</code>, <code>PUT /api/clock {"now": "…+09:00"}</code>, <code>DELETE /api/clock</code>. 모든 화면 상단 바에 시각과 "영업시간 외"·"출고 마감 전" 배지가 보입니다.</p>
+</div>
+<script src="common.js"></script>
+<script>
+Mock.mount('clock.html');
+var A = Mock.API, M = Mock;
+var PRE = [
+  ['SC-05', '2026-12-07T13:39:00+09:00', '월요일 포장 시간대(13~16시) 상품문의'],
+  ['SC-02', '2026-12-09T10:19:00+09:00', '수요일 오전 불량 반품 문의'],
+  ['SC-03', '2026-12-09T11:29:00+09:00', '환불 금액 문의 → 13:10 검수 입력'],
+  ['SC-04', '2026-12-09T15:39:00+09:00', '출고 마감(16:00) 20분 전 주소 변경'],
+  ['SC-04 재알림', '2026-12-09T16:30:00+09:00', '라벨 미교체 → "지금 점검" 시 긴급 재알림'],
+  ['SC-01', '2026-12-11T22:39:00+09:00', '금요일 밤 영업시간 외 배송조회']
+];
+function draw() {
+  var c = A.getClock();
+  document.getElementById('info').innerHTML = '<dt>현재(가상)</dt><dd><b style="font-size:18px">' + M.fmt(c.now, true) + '</b></dd><dt>출처</dt><dd><code>' + c.source + '</code> ' + (c.source === 'api' ? '(PUT으로 설정)' : '(실제 시각)') + '</dd>' +
+    '<dt>실제 시각</dt><dd>' + M.fmt(c.real_now, true) + '</dd><dt>차이</dt><dd>' + c.offset_sec + '초</dd>' +
+    '<dt>영업시간</dt><dd>' + (c.is_business_hours ? '<span class="badge b-green">영업시간</span>' : '<span class="badge b-red">영업시간 외</span>') + ' <small class="muted">평일 10~17시, 점심 12~13시 제외</small></dd>' +
+    '<dt>출고 마감</dt><dd>' + (c.before_shipping_cutoff ? '<span class="badge b-blue">마감 전</span>' : '<span class="badge b-gray">마감 후</span>') + ' <small class="muted">평일 16:00</small></dd><dt>요일</dt><dd>' + c.weekday + '</dd>';
+  document.getElementById('dt').value = c.now.slice(0, 16);
+}
+document.getElementById('pre').innerHTML = PRE.map(function (p, i) { return '<tr><td><b>' + p[0] + '</b></td><td>' + M.fmt(p[1]) + '</td><td>' + p[2] + '</td><td><button class="btn sm" data-i="' + i + '">이 시각으로</button></td></tr>'; }).join('');
+Array.prototype.forEach.call(document.querySelectorAll('#pre button'), function (b) { b.onclick = function () { A.putClock(PRE[Number(b.dataset.i)][1]); location.reload(); }; });
+document.getElementById('set').onclick = function () { var v = document.getElementById('dt').value; if (!v) return; A.putClock(v + ':00+09:00'); location.reload(); };
+document.getElementById('reset').onclick = function () { A.deleteClock(); location.reload(); };
+draw(); setInterval(draw, 5000);
+</script>
+</body>
+</html>

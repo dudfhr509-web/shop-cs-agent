@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>반품·검수 · 새벽살림상점 CS</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="page">
+  <div class="page-head">
+    <div><h1>반품·검수</h1><span class="muted">회수 완료 처리(가상 택배)와 검수 결과 입력. 반품 검수에 "이상 없음/불량 확인"을 넣으면 AP-03 환불 카드가 자동으로 생깁니다.</span></div>
+  </div>
+  <div class="card tight">
+    <table>
+      <thead><tr><th>반품번호</th><th>주문</th><th>상품</th><th>사유</th><th>상태</th><th>부담</th><th>회수</th><th>처리</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div id="form"></div>
+  <p class="hint">호출 API: <code>GET /api/returns</code>, <code>POST /api/returns/{id}/picked-up</code>, <code>POST /api/returns/{id}/inspection</code> → <code>{ return, approval }</code></p>
+</div>
+<script src="common.js"></script>
+<script>
+Mock.mount('returns.html');
+var A = Mock.API, M = Mock;
+var sel = null;
+function draw() {
+  var items = A.listReturns().items;
+  document.getElementById('rows').innerHTML = items.map(function (r) {
+    var act = '';
+    if (r.status === 'picked_up') act = '<button class="btn sm primary" data-act="insp" data-no="' + r.return_no + '">검수 결과 입력</button>';
+    if (r.status === 'pickup_scheduled') act = '<button class="btn sm" data-act="pick" data-no="' + r.return_no + '">회수 완료 처리</button>';
+    if (r.status === 'pending_approval') act = '<a class="btn sm" href="approvals.html?id=1">승인 카드 보기</a>';
+    if (r.status === 'refund_pending') { var ap = A.listApprovals('pending').items.filter(function (a) { return a.kind === 'AP-03' && a.order_no === r.order_no; })[0]; act = ap ? '<a class="btn sm warn" href="approvals.html?id=' + ap.id + '">AP-03 카드 승인 대기</a>' : ''; }
+    return '<tr><td><b>' + r.return_no + '</b></td><td><a href="order-detail.html?no=' + r.order_no + '">' + r.order_no + '</a></td><td>' + r.items.map(function (i) { return i.product_name + ' ×' + i.quantity + ' (' + M.won(i.unit_price) + ')'; }).join('<br>') + '</td><td>' + M.REASON[r.reason] + '</td><td>' + M.badge('ret', r.status) +
+      (r.refund_amount !== null ? '<br><small>환불 ' + M.won(r.refund_amount) + '</small>' : '') + '</td><td>' + (r.fee_payer ? M.PAYER[r.fee_payer] + (r.return_shipping_fee ? ' ' + M.won(r.return_shipping_fee) : '') : '-') + '</td><td>' + (r.pickup_date ? M.fmtDate(r.pickup_date) + ' 예정' : '-') + (r.picked_up_at ? '<br><small>' + M.fmt(r.picked_up_at) + ' 회수 완료</small>' : '') + '</td><td>' + act + '</td></tr>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#rows button'), function (b) {
+    b.onclick = function () {
+      if (b.dataset.act === 'pick') { A.pickedUp(b.dataset.no); M.toast(b.dataset.no + ' 회수 완료(검수 대기)'); draw(); }
+      else { sel = b.dataset.no; drawForm(); }
+    };
+  });
+}
+function drawForm() {
+  var el = document.getElementById('form');
+  if (!sel) { el.innerHTML = ''; return; }
+  var r = A.listReturns().items.filter(function (x) { return x.return_no === sel; })[0];
+  el.innerHTML = '<div class="card" style="max-width:640px"><h2>검수 결과 입력 — ' + r.return_no + '</h2>' +
+    '<p class="muted" style="margin-top:0">' + r.items.map(function (i) { return i.product_name; }).join(', ') + ' · ' + M.REASON[r.reason] + ' · 회수 ' + M.fmt(r.picked_up_at) + '</p>' +
+    '<div class="row"><label><input type="radio" name="res" value="ok" checked> 이상 없음</label><label><input type="radio" name="res" value="defect_confirmed"> 불량 확인</label><label><input type="radio" name="res" value="customer_damage"> 고객 과실 손상 (카드 없음, 사람 판단 알림)</label></div>' +
+    '<label class="f">메모</label><input type="text" id="note" value="포장 상태 양호">' +
+    '<div class="row" style="margin-top:10px"><button class="btn primary" id="save">저장</button><button class="btn" id="cancel">취소</button></div></div>';
+  document.getElementById('cancel').onclick = function () { sel = null; drawForm(); };
+  document.getElementById('save').onclick = function () {
+    var res = document.querySelector('input[name=res]:checked').value;
+    try {
+      var out = A.inspection(sel, res, document.getElementById('note').value);
+      sel = null; draw(); drawForm();
+      document.getElementById('form').innerHTML = out.approval ? '<div class="alert ok">검수 저장 → 반품 ' + M.badge('ret', out.return.status) + ' · <b>AP-03 카드 생성됨</b>: <a href="approvals.html?id=' + out.approval.id + '">APV-' + out.approval.id + ' ' + M.esc(out.approval.title) + ' →</a></div>'
+        : '<div class="alert warn">검수 저장 → 반품 ' + M.badge('ret', out.return.status) + ' · 카드 없음(사람 판단 필요 알림)</div>';
+    } catch (er) { M.toast(er.code + ': ' + er.message); }
+  };
+}
+draw();
+</script>
+</body>
+</html>

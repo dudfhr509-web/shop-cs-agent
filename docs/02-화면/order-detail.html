@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주문 상세 · 새벽살림상점 CS</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .relabel { border: 2px solid #ef4444; background: #fef2f2; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+  .relabel h2 { color: #991b1b; }
+  .addr-old { text-decoration: line-through; color: #9ca3af; }
+</style>
+</head>
+<body>
+<div id="page">
+  <div class="page-head">
+    <div><a href="orders.html">← 주문 조회</a><h1 id="title"></h1><span id="sub" class="muted"></span></div>
+    <div class="row" id="quick"></div>
+  </div>
+  <div id="body"></div>
+  <p class="hint">호출 API: <code>GET /api/orders/{order_no}</code>(Order + returns + inquiries), <code>POST /api/orders/{order_no}/relabel-done</code>(owner·staff 모두, 두 번째는 409 PRECONDITION)</p>
+</div>
+<script src="common.js"></script>
+<script>
+Mock.mount('orders.html');
+var A = Mock.API, M = Mock;
+var no = M.qs('no') || 'ORD-20261209-0044';
+function draw() {
+  var o = A.getOrder(no);
+  if (!o) { document.getElementById('body').innerHTML = '<div class="card">주문이 없습니다 (404).</div>'; return; }
+  document.getElementById('title').innerHTML = o.order_no + ' ' + M.badge('order', o.status);
+  document.getElementById('sub').textContent = o.customer.name + ' · 결제 ' + M.fmt(o.paid_at);
+  document.getElementById('quick').innerHTML = ['ORD-20261209-0044', 'ORD-20261210-0087', 'ORD-20261204-0031', 'ORD-20261201-0012'].map(function (n) { return '<a class="btn sm ' + (n === no ? 'primary' : '') + '" href="order-detail.html?no=' + n + '">' + n.slice(-9) + '</a>'; }).join('');
+  var h = '';
+  if (o.relabel_required) {
+    h += '<div class="relabel"><h2>라벨 교체 필요</h2>' +
+      '<p style="margin:0 0 8px">포장 완료 후 배송지가 바뀌었습니다. 박스에 붙은 송장은 <b>옛 주소</b>입니다. 17:00 집하 전에 송장을 다시 출력해 교체한 뒤 아래 버튼을 눌러 주세요.</p>' +
+      '<div class="row"><span class="addr-old">' + M.esc(o.address_history[0].address.address1 + ' ' + o.address_history[0].address.address2) + '</span> → <b>' + M.esc(o.recipient.address1 + ' ' + o.recipient.address2) + '</b></div>' +
+      '<div class="row" style="margin-top:12px"><button class="btn primary" id="relabelBtn">라벨 교체 완료</button><span class="hint">누르면 고객에게 "배송지 변경 완료" 답변(TPL_ADDRESS_CHANGED)이 발송되고 연결된 문의가 종료됩니다. 승인이 아니라 작업 완료 확인이라 대표·직원 모두 누를 수 있습니다.</span></div></div>';
+  } else if (o.address_history) {
+    h += '<div class="alert ok">라벨 교체 완료 — 배송지 변경 완료 답변 발송됨. <a href="inquiries.html?id=4">문의 #4 보기</a></div>';
+  }
+  h += '<div class="grid2"><div class="card"><h2>주문 상품</h2><table><thead><tr><th>상품</th><th>옵션</th><th class="num">단가</th><th class="num">수량</th><th class="num">금액</th></tr></thead><tbody>' +
+    o.items.map(function (i) { return '<tr><td>' + i.product_name + '</td><td>' + i.option_name + '</td><td class="num">' + M.won(i.unit_price) + '</td><td class="num">' + i.quantity + '</td><td class="num">' + M.won(i.line_total) + '</td></tr>'; }).join('') +
+    '<tr><td colspan="4">상품 합계</td><td class="num">' + M.won(o.items_total) + '</td></tr><tr><td colspan="4">배송비' + (o.shipping_fee === 0 ? ' (3만원 이상 무료)' : '') + '</td><td class="num">' + M.won(o.shipping_fee) + '</td></tr>' +
+    '<tr><td colspan="4"><b>결제 금액</b></td><td class="num"><b>' + M.won(o.total_amount) + '</b></td></tr></tbody></table>' +
+    '<dl class="kv" style="margin-top:12px"><dt>결제</dt><dd>' + M.fmt(o.paid_at) + '</dd><dt>포장</dt><dd>' + M.fmt(o.packed_at) + '</dd><dt>발송</dt><dd>' + M.fmt(o.shipped_at) + '</dd><dt>수령</dt><dd>' + M.fmt(o.delivered_at) + '</dd></dl></div>';
+  h += '<div class="card"><h2>배송지</h2><dl class="kv"><dt>받는 사람</dt><dd>' + o.recipient.name + ' · ' + o.recipient.phone + '</dd><dt>주소</dt><dd>(' + o.recipient.zip + ') ' + M.esc(o.recipient.address1 + ' ' + o.recipient.address2) + '</dd></dl>';
+  if (o.address_history) h += '<h3 style="margin-top:12px">배송지 변경 이력</h3><table>' + o.address_history.map(function (x, i) { return '<tr><td>' + M.fmt(x.at) + '</td><td>' + (i === 0 ? '<span class="addr-old">' : '<b>') + M.esc(x.address.address1 + ' ' + x.address.address2) + (i === 0 ? '</span>' : '</b>') + '</td><td><small>' + x.by + '</small></td></tr>'; }).join('') + '</table>';
+  var s = o.shipment;
+  h += '<h3 style="margin-top:12px">배송</h3><dl class="kv"><dt>송장</dt><dd>' + s.carrier + ' ' + s.tracking_no + ' <span class="badge b-gray">' + s.status + '</span></dd><dt>현재 위치</dt><dd>' + s.current_location + '</dd><dt>예상 도착</dt><dd>' + M.fmtDate(s.estimated_delivery_date) + '</dd></dl>' +
+    (s.events.length ? '<ul class="timeline" style="margin-top:8px">' + s.events.map(function (e) { return '<li><span class="dot sys"></span>' + M.fmt(e.occurred_at) + ' ' + e.location + ' — ' + e.description + '</li>'; }).join('') + '</ul>' : '') + '</div></div>';
+  h += '<div class="grid2"><div class="card"><h2>연결된 문의</h2>' + (o.inquiries.length ? '<table>' + o.inquiries.map(function (q) { return '<tr><td><a href="inquiries.html?id=' + q.id + '">문의 #' + q.id + '</a></td><td>' + q.inquiry_type + ' ' + M.QTYPE[q.inquiry_type] + '</td><td>' + M.badge('inquiry', q.status) + '</td><td>' + M.fmt(q.received_at) + '</td></tr>'; }).join('') + '</table>' : '<p class="muted">없음</p>') + '</div>' +
+    '<div class="card"><h2>반품</h2>' + (o.returns.length ? '<table>' + o.returns.map(function (r) { return '<tr><td><a href="returns.html">' + r.return_no + '</a></td><td>' + M.REASON[r.reason] + '</td><td>' + M.badge('ret', r.status) + '</td><td>' + r.items.map(function (i) { return i.product_name; }).join(', ') + '</td></tr>'; }).join('') + '</table>' : '<p class="muted">없음</p>') + '</div></div>';
+  document.getElementById('body').innerHTML = h;
+  var b = document.getElementById('relabelBtn');
+  if (b) b.onclick = function () {
+    b.disabled = true;
+    try { var r = A.relabelDone(no); M.toast('라벨 교체 완료 — 문의 #' + r.closed_inquiry_ids.join(',') + ' 종료, 완료 답변 발송'); draw(); } catch (er) { M.toast(er.code + ': ' + er.message); }
+  };
+}
+draw();
+</script>
+</body>
+</html>

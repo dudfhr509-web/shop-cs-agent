@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주문 조회 · 새벽살림상점 CS</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<div id="page">
+  <div class="page-head">
+    <div><h1>주문 조회</h1><span class="muted">주문번호·고객명으로 찾습니다. 시나리오 주문 5건 + 배경 주문 일부.</span></div>
+  </div>
+  <div class="card">
+    <div class="row"><input type="text" id="q" placeholder="주문번호 또는 고객명 (예: 0044, 최하린)" style="max-width:340px"><button class="btn primary" id="go">검색</button></div>
+  </div>
+  <div class="card tight">
+    <table>
+      <thead><tr><th>주문번호</th><th>상태</th><th>고객</th><th>상품</th><th class="num">결제 금액</th><th>결제</th><th>발송</th><th>표시</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p class="hint">호출 API: <code>GET /api/orders?q=…&amp;status=…&amp;page=1&amp;size=20</code> · 고객명은 목록에서 마스킹</p>
+</div>
+<script src="common.js"></script>
+<script>
+Mock.mount('orders.html');
+var M = Mock;
+function draw() {
+  var r = M.API.listOrders(document.getElementById('q').value.trim() || null);
+  document.getElementById('rows').innerHTML = r.items.map(function (o) {
+    var linked = /^ORD-2026(1210-0087|1204-0031|1201-0012|1209-0044|1120-0058)$/.test(o.order_no);
+    return '<tr class="click" data-no="' + o.order_no + '" data-linked="' + linked + '"><td><b>' + o.order_no + '</b></td><td>' + M.badge('order', o.status) + '</td><td>' + M.mask(o.customer.name) + '</td><td>' + M.esc(o.items_summary) + '</td><td class="num">' + M.won(o.total_amount) + '</td><td>' + M.fmt(o.paid_at) + '</td><td>' + M.fmt(o.shipped_at) + '</td><td>' +
+      (o.relabel_required ? '<span class="badge b-red">라벨 교체 필요</span> ' : '') + (o.open_return_count ? '<span class="badge b-amber">반품 ' + o.open_return_count + '</span>' : '') + (linked ? '' : '<small class="muted">배경</small>') + '</td></tr>';
+  }).join('') || '<tr><td colspan="8" class="muted">결과 없음</td></tr>';
+  Array.prototype.forEach.call(document.querySelectorAll('#rows tr'), function (tr) { tr.onclick = function () { if (tr.dataset.linked === 'true') location.href = 'order-detail.html?no=' + tr.dataset.no; else M.toast('배경 주문은 시안에서 상세를 만들지 않았습니다.'); }; });
+}
+document.getElementById('go').onclick = draw;
+document.getElementById('q').onkeydown = function (e) { if (e.key === 'Enter') draw(); };
+draw();
+</script>
+</body>
+</html>
