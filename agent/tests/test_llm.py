@@ -188,3 +188,25 @@ def test_real_mode_accepts_openrouter_free():
 def test_real_mode_needs_key():
     with pytest.raises(ConfigError):
         _settings(fake=False, models=["a/b:free"]).validate()
+
+
+def test_routed_model_recorded_when_alias_requested():
+    """openrouter/free 같은 별칭을 보내면 응답의 model(실제 라우팅된 모델)을 기록한다."""
+    real = "google/gemma-4-31b-it:free"
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json=completion(real))
+
+    b = FakeBackend()
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+    llm = OpenRouterLLM(["openrouter/free"], "test-key", b, run_id=7, min_interval_sec=0, http_client=client)
+    turn = chat(llm)
+    assert turn.model == real and llm.models_used == [real]
+    assert b.llm_reservations == [(7, "openrouter/free")]      # 예약은 요청 별칭
+    assert b.llm_actual_models == {1: real}                      # 결과 보고에 실제 모델
+
+
+def test_same_model_as_requested_sends_no_model_field():
+    r, b = Router({M1: [200]}), FakeBackend()
+    chat(make_llm(r, b))
+    assert b.llm_actual_models == {}

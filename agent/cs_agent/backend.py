@@ -62,8 +62,11 @@ class BackendClient:
         body: dict[str, Any] = {"turn_id": turn_id, "model": model} if turn_id is not None else {"run_id": run_id, "model": model}
         return await self._req("POST", "/api/internal/llm-calls", json=body)
 
-    async def finish_llm_call(self, call_id: int, result: str) -> None:
-        await self._req("PATCH", f"/api/internal/llm-calls/{call_id}", json={"result": result})
+    async def finish_llm_call(self, call_id: int, result: str, model: str | None = None) -> None:
+        body: dict[str, Any] = {"result": result}
+        if model:
+            body["model"] = model  # 실제 라우팅된 모델(요청이 openrouter/free 별칭일 때). backend가 받아 저장
+        await self._req("PATCH", f"/api/internal/llm-calls/{call_id}", json=body)
 
     async def pause_agent(self, reason: str, detail: str, scope: str | None = None) -> None:
         body: dict[str, Any] = {"reason": reason, "detail": detail}

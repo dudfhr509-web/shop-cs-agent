@@ -54,6 +54,12 @@ def _parse_turn(resp: Any, model: str) -> LLMTurn:
     return LLMTurn(content=msg.content, tool_calls=calls, model=model)
 
 
+def _routed_model(resp: Any, requested: str) -> str:
+    """OpenRouter 응답의 model(실제 라우팅된 모델). openrouter/free처럼 별칭을 보내면 여기서 실제 모델을 안다."""
+    actual = getattr(resp, "model", None)
+    return actual if isinstance(actual, str) and actual else requested
+
+
 class OpenRouterLLM:
     """run 1개마다 만든다. 예비 모델로 넘어가면 그 run의 나머지 라운드도 그 모델을 쓴다."""
 
@@ -88,11 +94,11 @@ class OpenRouterLLM:
             raise LLMError("LLM_LIMIT", f"오늘 LLM 호출 한도 도달({r.get('reason')})")
         return r.get("call_id")
 
-    async def _finish(self, call_id: int | None, result: str) -> None:
+    async def _finish(self, call_id: int | None, result: str, model: str | None = None) -> None:
         if call_id is None:
             return
         try:
-            await self.backend.finish_llm_call(call_id, result)
+            await self.backend.finish_llm_call(call_id, result, model=model)
         except BackendError:
             log.warning("llm-calls 결과 보고 실패(call_id=%s)", call_id)
 
@@ -108,7 +114,8 @@ class OpenRouterLLM:
                     model=model, messages=messages, tools=tools or openai.NOT_GIVEN,
                     tool_choice="auto" if tools else openai.NOT_GIVEN,
                 )
-                turn = _parse_turn(resp, model)
+                actual = _routed_model(resp, model)
+                turn = _parse_turn(resp, actual)
             except openai.RateLimitError:
                 await self._finish(call_id, "rate_limited")
                 errors.append("rate_limited")
@@ -116,9 +123,9 @@ class OpenRouterLLM:
                 await self._finish(call_id, "error")
                 errors.append(f"error:{type(e).__name__}")
             else:
-                await self._finish(call_id, "ok")
-                if model not in self.models_used:
-                    self.models_used.append(model)
+                await self._finish(call_id, "ok", model=actual if actual != model else None)
+                if actual not in self.models_used:
+                    self.models_used.append(actual)
                 return turn
 
             # 실패: 예비 모델로 한 번만 넘긴다

@@ -73,6 +73,7 @@ class FakeBackend:
         self.patches: list[tuple[int, dict[str, Any]]] = []
         self.llm_reservations: list[tuple[int, str]] = []
         self.llm_results: list[tuple[int, str]] = []
+        self.llm_actual_models: dict[int, str] = {}
         self.paused: list[tuple[str, str]] = []
         self.allow_llm = True
 
@@ -91,8 +92,10 @@ class FakeBackend:
             return {"allowed": False, "reason": "daily_limit"}
         return {"allowed": True, "call_id": len(self.llm_reservations)}
 
-    async def finish_llm_call(self, call_id: int, result: str) -> None:
+    async def finish_llm_call(self, call_id: int, result: str, model: str | None = None) -> None:
         self.llm_results.append((call_id, result))
+        if model:
+            self.llm_actual_models[call_id] = model
 
     async def pause_agent(self, reason: str, detail: str, scope: str | None = None) -> None:
         self.paused.append((reason, detail) if scope is None else (reason, detail, scope))
