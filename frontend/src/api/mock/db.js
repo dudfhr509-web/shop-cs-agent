@@ -39,7 +39,7 @@ var L = {
   run: { queued: ['대기', 'b-gray'], running: ['실행 중', 'b-blue'], succeeded: ['성공', 'b-green'], failed: ['실패', 'b-red'], skipped: ['건너뜀', 'b-amber'] },
   severity: { info: ['정보', 'b-blue'], warn: ['주의', 'b-amber'], critical: ['긴급', 'b-red'] }
 };
-var CHANNEL = { talktalk: '네이버 톡톡', qna: 'Q&A·판매자센터', phone: '전화', sms: '문자' };
+var CHANNEL = { talktalk: '채팅', qna: 'Q&A·판매자센터', phone: '전화', sms: '문자' };
 var QTYPE = { 'Q-01': '배송조회', 'Q-02': '교환·반품', 'Q-03': '환불', 'Q-04': '상품문의', 'Q-05': '주소변경', 'Q-06': '취소', 'Q-07': '기타' };
 var APKIND = { 'AP-01': '불량 판정·배송비 부담', 'AP-02': '교환 승인', 'AP-03': '환불 실행', 'AP-04': '발송 후 취소→반품', 'AP-05': '발송 후 주소 변경', 'AP-06': '금액·일정 약속 답변' };
 var REASON = { change_of_mind: '단순 변심', defective: '불량', damaged: '파손', wrong_item: '오배송', unclear: '애매' };

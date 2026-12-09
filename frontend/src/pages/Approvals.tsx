@@ -146,7 +146,7 @@ function Card({ a }: { a: Approval }) {
       <div className="sec"><h3>고객</h3><dl className="kv">
         <dt>이름</dt><dd><b>{cu.name}</b>{cu.customer_code && <small className="muted"> {cu.customer_code}</small>}</dd>
         <dt>연락처</dt><dd>{cu.phone || '-'} <small className="muted">(마스킹)</small></dd>
-        <dt>문의 채널</dt><dd>{[cu.talktalk_id ? '네이버 톡톡' : null, cu.store_account_id ? 'Q&A·스토어 계정' : null].filter(Boolean).join(' · ') || '-'}</dd>
+        <dt>문의 채널</dt><dd>{[cu.talktalk_id ? '채팅' : null, cu.store_account_id ? 'Q&A·스토어 계정' : null].filter(Boolean).join(' · ') || '-'}</dd>
         <dt>주문 이력</dt><dd>{cu.order_count !== undefined ? cu.order_count + '건' : '-'}</dd>
         <dt>연결 문의</dt><dd>{inqId ? <Link to={'/inquiries?id=' + inqId}>문의 #{inqId}</Link> : <span className="muted">없음 (선제 안내)</span>}</dd>
       </dl></div>
