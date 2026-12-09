@@ -17,7 +17,7 @@
 | 저널 | `PRAGMA journal_mode = WAL` |
 | 개인정보 | 모두 가상. 전화번호는 `010-0000-NNNN` 형식만, 이름은 가상 |
 
-## 1. 테이블 목록 (21개)
+## 1. 테이블 목록 (24개)
 
 | 묶음 | 테이블 | 한 줄 설명 | 주로 쓰는 곳 |
 |---|---|---|---|
@@ -42,6 +42,11 @@
 | 에이전트 | `tool_calls` | 도구 호출 1회(입력·결과) | 문의 상세 "사용한 도구" |
 | 에이전트 | `llm_calls` | 실제 LLM 호출 수(하루 상한) | internal API, 사용량 화면 |
 | 설정 | `app_settings` | 키-값(자동 처리 중지일 등) | backend |
+| 셀러 비서 | `assistant_conversations` | A-04 대화(사용자별) | 채팅 패널 |
+| 셀러 비서 | `assistant_turns` | A-04 턴 1개(질문·맥락·역할·모드·답변) | 턴 API, internal API |
+| 셀러 비서 | `assistant_events` | 턴의 단계 이벤트(폴링용) | `GET /api/assistant/turns/{id}/events` |
+
+A-04 셀러 비서(에이전트-구성 7장)용 3개 테이블과 기존 테이블 컬럼 추가는 D-037. A-04 도구 호출은 별도 테이블 없이 `tool_calls`에 `turn_id`로 남긴다.
 
 ## 2. 관계
 
@@ -69,6 +74,12 @@ erDiagram
     approvals }o--o| return_requests : targets
     approvals }o--o| orders : targets
     users ||--o{ approvals : decides
+    users ||--o{ assistant_conversations : chats
+    assistant_conversations ||--|{ assistant_turns : has
+    assistant_turns ||--o{ assistant_events : emits
+    assistant_turns ||--o{ tool_calls : calls
+    assistant_turns ||--o{ llm_calls : uses
+    assistant_turns ||--o| approvals : "requests (origin assistant)"
 ```
 
 ## 3. 테이블 상세
@@ -228,7 +239,7 @@ erDiagram
 |---|---|---|
 | id | INTEGER PK | |
 | inquiry_id | INTEGER FK | |
-| actor | TEXT | `agent` / `seller` / `executor`(A-02) / `monitor`(A-03) / `system` |
+| actor | TEXT | `agent` / `seller` / `executor`(A-02) / `monitor`(A-03) / `system` / `assistant`(A-04가 이 문의에 카드를 연결했을 때) |
 | actor_name | TEXT NULL | 셀러 username 등 |
 | action | TEXT | `tool_call`, `status_change`, `note`, `message_sent`, `message_blocked`, `approval_created`, `approval_decided`, `executed`, `run_started`, `run_finished` |
 | tool_name | TEXT NULL | action=`tool_call`일 때 |
@@ -327,6 +338,10 @@ backend는 **모든 변경 도구 호출, 상태 변경, 메시지, 승인 결�
 | warnings_json | TEXT | `[]` 또는 `["injection_suspected","legal_threat","amount_exceeds_paid","policy_exception","state_changed"]` |
 | expected_state_json | TEXT | 생성 시점 상태 스냅샷 `{"order_status":"delivered","return_status":"pending_approval"}` (E-06 재검증) |
 | created_by | TEXT | `agent` / `system`(검수→AP-03, 답변 가드→AP-06) / `monitor` |
+| origin | TEXT | 카드를 만든 흐름: `agent`(A-01 문의 처리) / `assistant`(A-04 셀러 비서) / `system` / `monitor`. 기본 `agent`. A-04 카드는 `created_by='agent'`, `origin='assistant'` |
+| requested_by | INTEGER FK NULL | users.id. A-04 카드에서 요청한 셀러(owner/staff) |
+| request_text | TEXT NULL | A-04 턴의 셀러 메시지 원문 |
+| assistant_turn_id | INTEGER FK NULL | 카드를 만든 `assistant_turns.id` |
 | decision | TEXT NULL | `approve` / `reject` |
 | edits_json | TEXT NULL | "수정 후 승인" 값 |
 | reject_reason | TEXT NULL | api-spec 3-4 코드 |
@@ -346,7 +361,7 @@ backend는 **모든 변경 도구 호출, 상태 변경, 메시지, 승인 결�
 | `stale` | 상태 변경됨 | 승인 시 재검증 실패(E-06), 실행 안 함 |
 | `failed` | 실행 실패 | 실행 중 오류(트랜잭션 롤백, 다시 시도 불가 → 사람 처리) |
 
-멱등: 같은 `(inquiry_id, kind)`에 `pending` 카드는 하나만(부분 유니크 인덱스). 이미 있으면 `create_approval`은 기존 카드를 돌려준다.
+멱등: 같은 `(inquiry_id, kind)`에 `pending` 카드는 하나만(부분 유니크 인덱스). 문의 없는 카드(A-03·A-04)는 같은 `(order_id, kind)`에 `pending` 하나만(`inquiry_id IS NULL` 부분 유니크 인덱스). 이미 있으면 `create_approval`은 기존 카드를 돌려준다. A-04는 문의 연결 여부와 무관하게 같은 주문·kind의 `pending`을 먼저 찾는다(api-spec 6-1 ⑥).
 
 ### 3-11. `notifications`
 | 컬럼 | 타입 | 설명 |
@@ -394,12 +409,14 @@ backend는 **모든 변경 도구 호출, 상태 변경, 메시지, 승인 결�
 | error_message | TEXT NULL | |
 | created_at, started_at, finished_at | TEXT | |
 
-`tool_calls` (backend가 `/api/agent-tools/*` 요청마다 자동 기록)
+`tool_calls` (backend가 `/api/agent-tools/*` 요청마다 자동 기록, A-04 사전 조회 포함)
 | 컬럼 | 타입 | 설명 |
 |---|---|---|
 | id | INTEGER PK | |
 | run_id | INTEGER FK NULL | 헤더 `X-Run-Id` |
-| inquiry_id | INTEGER FK | 헤더 `X-Inquiry-Id` |
+| inquiry_id | INTEGER FK NULL | 헤더 `X-Inquiry-Id`(A-01). A-04 호출이면 NULL |
+| turn_id | INTEGER FK NULL | 헤더 `X-Assistant-Turn-Id`(A-04). `inquiry_id`와 둘 중 정확히 하나 |
+| source | TEXT | `agent`(LLM/가짜 LLM이 부른 도구) / `prefetch`(A-04 페이지 맥락·키워드 사전 조회, backend가 직접) |
 | tool_name | TEXT | mcp-도구-목록의 이름 |
 | args_json | TEXT | 입력 |
 | ok | INTEGER | |
@@ -412,26 +429,75 @@ backend는 **모든 변경 도구 호출, 상태 변경, 메시지, 승인 결�
 | 컬럼 | 타입 | 설명 |
 |---|---|---|
 | id | INTEGER PK | |
-| run_id | INTEGER FK | |
-| inquiry_id | INTEGER FK | |
+| agent | TEXT | `A-01` / `A-04` (몫 구분, D-037) |
+| is_reserve | INTEGER | A-01 수동 재처리(`run.trigger=reprocess`) 예비 몫이면 1 |
+| run_id | INTEGER FK NULL | A-01 |
+| inquiry_id | INTEGER FK NULL | A-01 |
+| turn_id | INTEGER FK NULL | A-04 |
+| user_id | INTEGER FK NULL | A-04 턴 사용자(직원 1인 몫 계산) |
 | model | TEXT | |
 | kst_date | TEXT | `YYYY-MM-DD` (하루 집계 키) |
 | result | TEXT | `reserved` / `ok` / `error` / `rate_limited` |
 | created_at, updated_at | TEXT | |
 
-하루 사용량 = 그날 `kst_date`의 행 수(결과와 무관, 예약도 1회로 셈). `LLM_DAILY_LIMIT` 이상이면 예약 거부.
+하루 사용량 = 그날 `kst_date`의 행 수(결과와 무관, 예약도 1회로 셈). 전체 `LLM_DAILY_LIMIT`, A-01 `AGENT_DAILY_LIMIT`, 예비(나머지), A-04 `ASSISTANT_DAILY_LIMIT`, 직원 1인 `ASSISTANT_STAFF_DAILY_LIMIT` — 검사 표는 api-spec 5장 `POST /api/internal/llm-calls`.
 
-`app_settings`: `key TEXT PK`, `value TEXT`, `updated_at`. 쓰는 키: `agent_paused_date`(`YYYY-MM-DD`, 그날 자동 처리 중지), `monitor_last_run_at`, `clock_offset_sec`(데모 가상 시계: 실제 시각에 더할 초. 없으면 0, 아키텍처 8장).
+`app_settings`: `key TEXT PK`, `value TEXT`, `updated_at`. 쓰는 키: `agent_paused_date`(`YYYY-MM-DD`, 그날 자동 처리 중지), `assistant_paused_date`(그날 A-04 규칙 모드, 2차), `monitor_last_run_at`, `clock_offset_sec`(데모 가상 시계: 실제 시각에 더할 초. 없으면 0, 아키텍처 8장).
 
 하루 LLM 사용량의 `kst_date`는 **실제 시각** 기준이다(무료 한도는 실제 날짜로 리셋되므로 가상 시계를 쓰지 않는다).
 
+### 3-13. `assistant_conversations`, `assistant_turns`, `assistant_events` (A-04 셀러 비서)
+
+`assistant_conversations`
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| id | INTEGER PK | API의 `conversation_id` |
+| user_id | INTEGER FK | 대화 주인(남의 대화는 404) |
+| created_at, last_turn_at | TEXT | |
+
+`assistant_turns`
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| id | INTEGER PK | API의 `turn_id`, MCP 헤더 `X-Assistant-Turn-Id` |
+| conversation_id | INTEGER FK | |
+| user_id | INTEGER FK | 보낸 셀러 |
+| role | TEXT | `owner` / `staff`. **턴 생성 시 JWT에서 복사**. 이후 권한·예산은 이 값만 쓴다(에이전트-구성 7-7 ④) |
+| message | TEXT | 셀러 메시지 원문(1~500자) |
+| page_context_json | TEXT NULL | 검증된 페이지 맥락(없는 ID는 버림). 칩을 끄면 NULL |
+| request_detected | INTEGER | 실행 요청 표현이 있으면 1 → `create_approval` 허용(api-spec 4-2) |
+| mode | TEXT | `llm` / `fake` / `rule` |
+| status | TEXT | `queued` / `running` / `succeeded` / `failed` |
+| llm_calls | INTEGER | 이 턴의 LLM 호출 수(가짜 포함, 예산 계산은 `llm_calls` 테이블) |
+| tool_call_count | INTEGER | 사전 조회 포함 |
+| models_used | TEXT NULL | 쉼표 구분 |
+| answer | TEXT NULL | 검사 후 답변(화면에 보인 그대로) |
+| raw_answer | TEXT NULL | agent가 보낸 원래 답변(감사용) |
+| actions_json | TEXT | 필터 후 버튼 `[]` |
+| risk_badge | INTEGER | |
+| approval_id | INTEGER FK NULL | 이번 턴에 새로 만든 카드(턴당 1장 검사) |
+| error_code | TEXT NULL | api-spec 4-2 턴 오류 코드 |
+| error_message | TEXT NULL | |
+| created_at, started_at, finished_at | TEXT | |
+
+`assistant_events` (폴링 전달용, D-036)
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| id | INTEGER PK | |
+| turn_id | INTEGER FK | |
+| seq | INTEGER | 턴 안에서 1부터 증가. `UNIQUE(turn_id, seq)` |
+| type | TEXT | `turn_started` / `step` / `approval_created` / `answer` / `actions` / `error` / `turn_done` |
+| data_json | TEXT | api-spec 4-2 이벤트 `data` |
+| created_at | TEXT | |
+
+턴 상태와 이벤트는 backend만 쓴다(agent는 `PATCH /api/internal/assistant-turns/{id}`로 보고). 오래된 이벤트 정리는 하지 않는다(데모 규모).
+
 ## 4. 인덱스
 
-DDL 7장에 포함: `orders(customer_id)`, `orders(status)`, `inquiries(status)`, `inquiries(customer_id)`, `inquiry_logs(inquiry_id)`, `messages(inquiry_id)`, `return_requests(order_id)`, `return_requests(status)`, `approvals(status)`, `approvals(inquiry_id, kind) WHERE status='pending'`(유니크), `notifications(is_read)`, `tool_calls(inquiry_id)`, `llm_calls(kst_date)`, `agent_runs(inquiry_id)`.
+DDL 7장에 포함: `orders(customer_id)`, `orders(status)`, `inquiries(status)`, `inquiries(customer_id)`, `inquiry_logs(inquiry_id)`, `messages(inquiry_id)`, `return_requests(order_id)`, `return_requests(status)`, `approvals(status)`, `approvals(inquiry_id, kind) WHERE status='pending'`(유니크), `notifications(is_read)`, `tool_calls(inquiry_id)`, `llm_calls(kst_date)`, `agent_runs(inquiry_id)`, `approvals(order_id, kind) WHERE status='pending' AND inquiry_id IS NULL`(유니크), `tool_calls(turn_id)`, `assistant_turns(user_id, status)`, `assistant_events(turn_id, seq)`(유니크).
 
 ## 5. 시드 데이터 (seed-data 기준)
 
-기준: **`docs/00-기획/시나리오.md` 8장 SD-01~SD-31이 필수 데이터**이고, 그 밖은 배경 데이터다. 고정 랜덤 시드(`random.seed(20261209)`).
+기준: **`docs/00-기획/시나리오.md` 8장 SD-01~SD-31 + SC-06용 SD-06~08·SD-33~37이 필수 데이터**이고, 그 밖은 배경 데이터다. 고정 랜덤 시드(`random.seed(20261209)`).
 날짜는 **절대 날짜**로 넣는다(기준 주간 2026-12-07(월)~12-14(월)). 데모에서는 가상 시계(아키텍처 8장)를 시나리오 접수 시각에 맞춘다.
 
 ### 5-1. SD 행 → 테이블 매핑
@@ -439,6 +505,7 @@ DDL 7장에 포함: `orders(customer_id)`, `orders(status)`, `inquiries(status)`
 | SD | 테이블 | 넣는 값(키 컬럼) |
 |---|---|---|
 | SD-01~05 | `customers` | `customer_code` `C-101`~`C-105`. 톡톡 고객(C-101·102·104)은 `talktalk_id`, C-103·C-105는 `store_account_id` |
+| SD-06~08 | `customers` | `C-106` 오세린, `C-107` 문하준, `C-108` 배지안. 모두 `talktalk_id`(`tt_c106`~`tt_c108`). **SD-01~05 바로 뒤에 넣는다**(id 6~8) |
 | SD-10~15 | `products`, `product_options` | SD-15 옵션 `화이트 L`(stock 0, `restock_note` 있음) / `그레이 L`(stock 14), `spec_json.care_notes`에 뚜껑 예외 |
 | SD-16 | `faqs` | `product_id` = SD-15 |
 | SD-20~24 | `orders`, `order_items` | `order_no` 그대로(`ORD-…`). SD-20 `shipped`, SD-21·22·24 `delivered`, SD-23 **`packed`**(배송비 3,000, `relabel_required` **0** — 데모 중 A-01이 1로, "라벨 교체 완료" 클릭 시 0) |
@@ -446,6 +513,11 @@ DDL 7장에 포함: `orders(customer_id)`, `orders(status)`, `inquiries(status)`
 | SD-26, SD-27 | `shipments` | `delivered`(12/07, 12/03) |
 | SD-28 | `shipments` | `HB-6120-4471-0144`, **`ready`**(송장 출력, 미집하) — `packed` 주문의 송장 |
 | SD-29 | `return_requests`+`return_items` | `RT-1204-0005`, SD-22의 SD-12 줄만, `change_of_mind`, `fee_payer=customer`, `return_shipping_fee=6000`, `status=picked_up`, `pickup_date` 2026-12-07, `picked_up_at` 2026-12-08T11:00:00+09:00(창고 도착 = 회수 완료, 시나리오 SC-03), `created_at` 12/04, 승인 카드 없음 |
+| SD-33 | `orders`, `order_items` | `ORD-20261204-0052`, C-107, SD-11 ×1 = 32,000원, `shipping_fee` 0, `paid_at` 2026-12-04T14:10:00+09:00, **`paid`**(미출고), `packed_at`·`shipped_at` NULL, 송장 없음. 12/09 기준 결제 후 3영업일 → `list_delayed_shipments` `unshipped` |
+| SD-34 | `orders`, `order_items` | `ORD-20261207-0071`, C-108, SD-14 ×2 = 22,000원 + `shipping_fee` 3,000 = 25,000원, `paid_at` 2026-12-07T10:05:00+09:00, `shipped_at` 2026-12-07T17:00:00+09:00, **`shipped`** |
+| SD-35 | `shipments`+`shipment_events` | SD-34의 `HB-6120-4471-0171`, `in_transit`, `current_location` 대전HUB, `last_event_at` 2026-12-08T09:30:00+09:00, `estimated_delivery_date` 2026-12-08. 이벤트: 12/07 17:00 경기광주 터미널 집하 → 12/08 09:30 대전HUB 간선 하차. 12/09 16:10 기준 30시간 40분 정체 → `stuck` |
+| SD-36 | `inquiries` + `messages` + `inquiry_logs` | **inquiries 첫 행(id 1)**. C-106, `talktalk`, 원문은 시나리오 8장 그대로, `received_at` 2026-12-09T09:40:00+09:00, `inquiry_type` `Q-07`, `status` `awaiting_approval`, `risk_flags_json` `[]`, `order_id` NULL. `messages` 1행: `reply`/`talktalk`/`answer`, `sent`, `sent_by` `agent`, 09:41, 본문 "오세린 고객님, 단체 구매 문의 감사합니다. 수량별 가격을 확인해 바로 안내드리겠습니다." `inquiry_logs` 2행: `message_sent`, `approval_created`(actor `agent`). `agent_runs`·`tool_calls`는 넣지 않음(LLM 호출 없음) |
+| SD-37 | `approvals` | **approvals 첫 행(id 1)**. `AP-06`, `pending`, `inquiry_id` = SD-36, `order_id`·`return_id` NULL, `title` "대량구매 견적 답변(금액 약속)", `summary` "아카시아 원목 도마 L 20개 단체 구매 문의. 고객 희망 할인 15%. 단가·합계는 대표 확인 필요.", `evidence_json` `{"product_name":"아카시아 원목 도마 L","unit_price":32000,"quantity":20,"requested_discount_pct":15}`, `action_json` `{"reply_body":"오세린 고객님, 아카시아 원목 도마 L 20개 단체 구매 견적 안내드립니다. 1개당 [단가]원, 합계 [합계]원(무료배송)입니다.","promises":[{"type":"amount","text":"1개당 [단가]원, 합계 [합계]원"}],"order_no":null}`, `draft_reply` = `reply_body`, `created_by` `agent`, `origin` `agent`, `created_at` 2026-12-09T09:41:00+09:00 |
 | SD-30 | (DB 아님) | backend `policy.py` 상수 |
 | SD-31 | `inquiries.has_attachment`, `attachment_note` | 데모 입력 시 값으로 들어감(파일 업로드 없음) |
 | SD-32 | (시드 아님) | 데모 중 `POST /api/inquiries`로 등록. seed-data는 `backend/seed/demo_inquiries.json`에 5건 원문·채널·고객·가상 시각을 적어 둔다 |
@@ -459,10 +531,11 @@ DDL 7장에 포함: `orders(customer_id)`, `orders(status)`, `inquiries(status)`
 | products / product_options | +18 / +45 | 4개 카테고리 고르게, 재고 0 옵션 2개 이상 |
 | faqs | +30 | 공통(배송·교환 정책) 10 + 상품별 |
 | orders | +100 | 2026-11-30~12-14 결제. delivered 50%, shipped 20%, packed 5%, preparing 10%, paid 10%, cancelled 5%. 무료배송·도서산간 섞기 |
-| shipments | 배경 shipped·delivered 주문마다 | A-03 데모용: 정체(마지막 이벤트 30시간 이상 전) 1건, 결제 후 3영업일 미출고 1건 |
+| shipments | 배경 shipped·delivered 주문마다 | 지연 건은 **넣지 않는다** — A-03·A-04 지연 데모는 SD-33·SD-35가 맡는다(SC-06-T3가 정확히 2건이어야 함). 배경 `paid`/`preparing` 주문은 시계 12/09 16:10 기준 2영업일 안, 배경 `shipped`는 마지막 이벤트 24시간 안 또는 `delivered` |
 | return_requests | +2 | 접수(`requested`)인데 회수 없음 1건(R3 데모), 완료 1건 |
 | inquiries | +8 | 과거 처리분(`answered`/`closed`), 목록 화면 채우기용 |
-| approvals, messages, logs, runs, llm_calls | 0 | 데모 중 생성 |
+| approvals, messages, logs, runs, llm_calls | 0 | 데모 중 생성(SD-36·37만 예외) |
+| assistant_* | 0 | 데모 중 생성 |
 
 9장 추가 데모 후보(취소·대량구매·인젝션)는 배경 고객 중 하나로 seed-data가 `demo_inquiries.json`에 후보 문의만 추가한다(발송 전 주문 1건 필요).
 
@@ -608,7 +681,7 @@ CREATE TABLE IF NOT EXISTS inquiries (
 CREATE TABLE IF NOT EXISTS inquiry_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   inquiry_id INTEGER NOT NULL REFERENCES inquiries(id),
-  actor TEXT NOT NULL CHECK (actor IN ('agent','seller','executor','monitor','system')),
+  actor TEXT NOT NULL CHECK (actor IN ('agent','seller','executor','monitor','system','assistant')),
   actor_name TEXT,
   action TEXT NOT NULL CHECK (action IN ('tool_call','status_change','note','message_sent','message_blocked','approval_created','approval_decided','executed','run_started','run_finished')),
   tool_name TEXT,
@@ -664,6 +737,10 @@ CREATE TABLE IF NOT EXISTS approvals (
   warnings_json TEXT NOT NULL DEFAULT '[]',
   expected_state_json TEXT NOT NULL DEFAULT '{}',
   created_by TEXT NOT NULL CHECK (created_by IN ('agent','system','monitor')),
+  origin TEXT NOT NULL DEFAULT 'agent' CHECK (origin IN ('agent','assistant','system','monitor')),
+  requested_by INTEGER REFERENCES users(id),
+  request_text TEXT,
+  assistant_turn_id INTEGER REFERENCES assistant_turns(id),
   decision TEXT CHECK (decision IN ('approve','reject')),
   edits_json TEXT,
   reject_reason TEXT,
@@ -737,20 +814,27 @@ CREATE TABLE IF NOT EXISTS agent_runs (
 CREATE TABLE IF NOT EXISTS tool_calls (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   run_id INTEGER REFERENCES agent_runs(id),
-  inquiry_id INTEGER NOT NULL REFERENCES inquiries(id),
+  inquiry_id INTEGER REFERENCES inquiries(id),
+  turn_id INTEGER REFERENCES assistant_turns(id),
+  source TEXT NOT NULL DEFAULT 'agent' CHECK (source IN ('agent','prefetch')),
   tool_name TEXT NOT NULL,
   args_json TEXT NOT NULL DEFAULT '{}',
   ok INTEGER NOT NULL,
   result_json TEXT NOT NULL DEFAULT '{}',
   error_code TEXT,
   duration_ms INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  CHECK ((inquiry_id IS NULL) <> (turn_id IS NULL))
 );
 
 CREATE TABLE IF NOT EXISTS llm_calls (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent TEXT NOT NULL DEFAULT 'A-01' CHECK (agent IN ('A-01','A-04')),
+  is_reserve INTEGER NOT NULL DEFAULT 0,
   run_id INTEGER REFERENCES agent_runs(id),
   inquiry_id INTEGER REFERENCES inquiries(id),
+  turn_id INTEGER REFERENCES assistant_turns(id),
+  user_id INTEGER REFERENCES users(id),
   model TEXT NOT NULL,
   kst_date TEXT NOT NULL,
   result TEXT NOT NULL DEFAULT 'reserved' CHECK (result IN ('reserved','ok','error','rate_limited')),
@@ -764,6 +848,48 @@ CREATE TABLE IF NOT EXISTS app_settings (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS assistant_conversations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  last_turn_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS assistant_turns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id INTEGER NOT NULL REFERENCES assistant_conversations(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  role TEXT NOT NULL CHECK (role IN ('owner','staff')),
+  message TEXT NOT NULL,
+  page_context_json TEXT,
+  request_detected INTEGER NOT NULL DEFAULT 0,
+  mode TEXT NOT NULL CHECK (mode IN ('llm','fake','rule')),
+  status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','succeeded','failed')),
+  llm_calls INTEGER NOT NULL DEFAULT 0,
+  tool_call_count INTEGER NOT NULL DEFAULT 0,
+  models_used TEXT,
+  answer TEXT,
+  raw_answer TEXT,
+  actions_json TEXT NOT NULL DEFAULT '[]',
+  risk_badge INTEGER NOT NULL DEFAULT 0,
+  approval_id INTEGER REFERENCES approvals(id),
+  error_code TEXT,
+  error_message TEXT,
+  created_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS assistant_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  turn_id INTEGER NOT NULL REFERENCES assistant_turns(id),
+  seq INTEGER NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('turn_started','step','approval_created','answer','actions','error','turn_done')),
+  data_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  UNIQUE (turn_id, seq)
+);
+
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_inquiries_status ON inquiries(status);
@@ -774,8 +900,11 @@ CREATE INDEX IF NOT EXISTS idx_returns_order ON return_requests(order_id);
 CREATE INDEX IF NOT EXISTS idx_returns_status ON return_requests(status);
 CREATE INDEX IF NOT EXISTS idx_approvals_status ON approvals(status);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals_pending ON approvals(inquiry_id, kind) WHERE status = 'pending';
+CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals_pending_order ON approvals(order_id, kind) WHERE status = 'pending' AND inquiry_id IS NULL;
 CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications(is_read);
 CREATE INDEX IF NOT EXISTS idx_tool_calls_inquiry ON tool_calls(inquiry_id);
 CREATE INDEX IF NOT EXISTS idx_llm_calls_date ON llm_calls(kst_date);
 CREATE INDEX IF NOT EXISTS idx_agent_runs_inquiry ON agent_runs(inquiry_id);
+CREATE INDEX IF NOT EXISTS idx_tool_calls_turn ON tool_calls(turn_id);
+CREATE INDEX IF NOT EXISTS idx_assistant_turns_user ON assistant_turns(user_id, status);
 ```

@@ -1,6 +1,6 @@
 # MCP 도구 목록
 
-> MCP 서버 `cs_mcp`(mcp-dev)가 A-01(LLM)에게 노출하는 도구 **18개**. 이름은 `에이전트-구성.md` 1-2 / 6장과 같다.
+> MCP 서버 `cs_mcp`(mcp-dev)가 노출하는 도구 **26개** — A-01(CS 처리)용 1~18번, A-04(셀러 비서) 신규 조회 19~26번. 어느 에이전트가 무엇을 보는지는 **프로필**(1-2)이 정한다. 이름은 `에이전트-구성.md` 1-2 / 6장 / 7-5와 같다.
 > 각 도구 = backend `POST /api/agent-tools/{도구 이름}` 1개(api-spec 6장). **이 문서의 입력·출력이 그 엔드포인트의 요청·응답 본문 기준이다.**
 > 읽는 사람: mcp-dev(전부), agent-dev(전부), backend-dev(전부 — 실제 로직은 backend), qa.
 
@@ -10,7 +10,7 @@
 
 ### 0-1. 범위 (LLM이 바꿀 수 없는 것)
 
-- 도구 입력에 **`inquiry_id`·`customer_id`가 없다.** cs_mcp는 환경변수 `CS_INQUIRY_ID`·`CS_RUN_ID`를 헤더 `X-Inquiry-Id`·`X-Run-Id`로 붙인다(아키텍처 3장). backend는 그 문의의 고객으로 범위를 제한한다.
+- 도구 입력에 **`inquiry_id`·`customer_id`·사용자·역할이 없다.** cs_mcp는 환경변수 `CS_INQUIRY_ID`·`CS_RUN_ID`를 헤더 `X-Inquiry-Id`·`X-Run-Id`로 붙인다(아키텍처 3장). backend는 그 문의의 고객으로 범위를 제한한다. A-04(`assistant` 프로필)는 `CS_ASSISTANT_TURN_ID` → `X-Assistant-Turn-Id`이고 범위 규칙은 api-spec 6-1.
 - 다른 고객의 주문·반품을 가리키면 403 `FORBIDDEN`(E-04, 인젝션 4-3 ②).
 - 문의 `risk_flags`가 비어 있지 않으면 **변경 도구**(아래 표 "변경" 열 O)는 403 `RISK_HOLD`. 조회·계산·`create_approval`·`notify_seller`·기록 도구는 허용(경고 카드를 만들 수 있게).
 
@@ -25,7 +25,8 @@
 - 연결 실패는 `{ "ok": false, "code": "BACKEND_UNAVAILABLE", "message": "..." }`.
 - `MCP_MOCK=1`이면 backend를 부르지 않고 이 문서의 출력 예시를 그대로 돌려준다.
 
-에러 코드(api-spec 0-2와 같음): `VALIDATION`, `FORBIDDEN`, `RISK_HOLD`, `NOT_FOUND`, `PRECONDITION`, `CONFLICT`, `INTERNAL` + cs_mcp 전용 `BACKEND_UNAVAILABLE`.
+에러 코드(api-spec 0-2와 같음): `VALIDATION`, `FORBIDDEN`, `RISK_HOLD`, `NOT_REQUESTED`(A-04 `create_approval`), `NOT_FOUND`, `PRECONDITION`, `CONFLICT`, `INTERNAL` + cs_mcp 전용 `BACKEND_UNAVAILABLE`.
+A-04 처리 기준(에이전트-구성 7-9): `VALIDATION`은 1회 재호출, `FORBIDDEN`·`NOT_REQUESTED`·`PRECONDITION`은 재시도 없이 이유를 답변.
 에이전트 처리 기준(E-03): `VALIDATION`은 인자를 고쳐 1회 재호출 가능, 같은 오류 2회면 `needs_human`. `PRECONDITION`은 `details.suggest_approval`이 있으면 그 카드로, 없으면 `needs_human`. `FORBIDDEN`·`RISK_HOLD`는 재시도 금지.
 
 ### 0-3. 멱등 (재처리해도 두 번 실행되지 않게, E-01)
@@ -36,7 +37,7 @@
 | `update_shipping_address` | 주소가 이미 같으면 성공 + `changed: false` |
 | `create_return_request` | 같은 주문 상품에 진행 중 반품이 있으면 그 건 반환 + `existing: true` |
 | `schedule_pickup` | 이미 `pickup_scheduled` 이후면 그 정보 반환 + `already_scheduled: true` |
-| `create_approval` | 같은 문의·같은 kind의 `pending` 카드가 있으면 그 카드 반환 + `existing: true` |
+| `create_approval` | 같은 문의·같은 kind의 `pending` 카드가 있으면 그 카드 반환 + `existing: true`. 문의 없는 카드(A-03·A-04)는 같은 주문·같은 kind 기준 |
 | `send_reply` | 같은 문의에 같은 본문이 이미 `sent`면 그 메시지 반환 + `duplicate: true` |
 | `send_sms` | 같은 문의·같은 템플릿·같은 주문이 이미 있으면 그 메시지 반환 + `duplicate: true` |
 
@@ -75,6 +76,14 @@
 | 16 | `notify_seller` | 알림 | — | — | `…/notify_seller` | SC-03, SC-04 |
 | 17 | `add_inquiry_log` | 기록 | — | — | `…/add_inquiry_log` | 전부 |
 | 18 | `set_inquiry_status` | 기록 | — | — | `…/set_inquiry_status` | 전부 |
+| 19 | `search_orders` | 조회(A-04) | — | — | `…/search_orders` | SC-06-T2 (1차) |
+| 20 | `list_pending_approvals` | 조회(A-04) | — | — | `…/list_pending_approvals` | SC-06-T1 (1차) |
+| 21 | `get_approval` | 조회(A-04) | — | — | `…/get_approval` | SC-06-T1 (1차) |
+| 22 | `list_delayed_shipments` | 조회(A-04) | — | — | `…/list_delayed_shipments` | SC-06-T3 (1차) |
+| 23 | `list_return_requests` | 조회(A-04) | — | — | `…/list_return_requests` | 2차 |
+| 24 | `list_inquiries` | 조회(A-04) | — | — | `…/list_inquiries` | 2차 |
+| 25 | `get_inquiry` | 조회(A-04) | — | — | `…/get_inquiry` | 2차 |
+| 26 | `get_today_summary` | 조회(A-04) | — | — | `…/get_today_summary` | 2차 |
 
 "변경" O = `RISK_HOLD` 대상. `send_reply`·`send_sms`도 고객에게 나가는 것이라 변경으로 본다(위험 문의는 답변이 차단되고 경고 카드로 간다 — 14번).
 
@@ -91,6 +100,20 @@ backend `services/executor.py`의 내부 함수. `POST /api/approvals/{id}/decis
 | `request_carrier_address_change` | AP-05 | `shipments.address_change_status = requested`, 배송 이벤트 추가(확정 아님) |
 
 A-02는 이 동작 뒤에 내부적으로 `schedule_pickup`·답변·문자 발송·이력 기록을 같은 트랜잭션에서 한다(api-spec 3장 표).
+
+### 1-2. 프로필 (cs_mcp 환경변수 `CS_MCP_PROFILE`, D-037)
+
+cs_mcp 하나가 프로필에 따라 **다른 도구 목록**을 노출한다. 프로필은 agent가 자식 프로세스를 띄울 때 정하고 LLM은 바꿀 수 없다. backend도 범위 헤더로 같은 목록을 다시 검사한다(api-spec 6장·6-1).
+
+| 프로필 | 쓰는 에이전트 | 범위 헤더(환경변수 → 헤더) | `tools/list` (전체 설계) | 1차 |
+|---|---|---|---|---|
+| `inquiry`(기본) | A-01 CS 처리 | `CS_INQUIRY_ID` → `X-Inquiry-Id`, `CS_RUN_ID` → `X-Run-Id` | 1~18번 (18개) | 13개(1차-범위 4장) |
+| `assistant` | A-04 셀러 비서 | `CS_ASSISTANT_TURN_ID` → `X-Assistant-Turn-Id` | 재사용 2·3·4·5·6·7·8·13번 + 신규 19~26번 (16개) | 재사용 8 + 신규 19~22 = **12개** |
+
+- `assistant` 프로필에 **없는 것**: `find_orders`(문의 고객 범위 전용), 변경 도구(9~12), `send_reply`, `send_sms`, `notify_seller`, `add_inquiry_log`, `set_inquiry_status`, 실행 동작 5개.
+- `CS_MCP_PROFILE=assistant`인데 `CS_ASSISTANT_TURN_ID`가 없거나, `inquiry`인데 `CS_INQUIRY_ID`가 없으면 시작 시 에러로 종료.
+- 같은 도구라도 `assistant` 범위에서는 고객 제한 없이 셀러 전체를 보고, 연락처·주소가 마스킹된다(api-spec 6-1). 입력 스키마는 같다. `create_approval`의 MCP `description`만 프로필별로 다르다(13번).
+- `MCP_MOCK=1`이면 신규 도구도 이 문서 출력 예시(SC-06 시드 값)를 돌려준다.
 
 ---
 
@@ -303,6 +326,7 @@ A-02는 이 동작 뒤에 내부적으로 `schedule_pickup`·답변·문자 발�
 - backend 자동 처리: `warnings`에 문의 `risk_flags`를 자동 추가(`injection` → `injection_suspected`, `legal_threat` → `legal_threat`), `expected_state_json` 저장, AP-01~05 `draft_reply`는 템플릿으로 렌더링(api-spec 8-1), 문의 상태 → `awaiting_approval`, 이력 `approval_created`.
 - `RISK_HOLD` 대상 아님(위험 문의도 경고 카드는 만든다).
 - 에러: 422(kind별 필수 필드), 409 `PRECONDITION`(사전조건), 403, 404.
+- **`assistant` 프로필(A-04)** 설명: "셀러가 이번 메시지에서 처리·답변을 시킨 경우에만, 그 변경을 대표 승인 카드 초안으로 만든다. 실행하거나 고객에게 보내지 않는다. 턴당 1장." 입력 스키마는 같고 추가 규칙은 api-spec 6-1(`NOT_REQUESTED`, 턴당 1장, `order_no` 필수, `origin: assistant`·`requested_by`·`request_text` 자동). 고객에게 보낼 말은 모두 AP-06. SC-06-T4 출력 예: `{ "approval_id": 7, "kind": "AP-06", "status": "pending", "title": "출고 지연 사과·출고일 안내", "return_no": null, "planned_steps": ["고객 답변 발송(셀러 확인 문장)"], "existing": false }`
 
 ### 14. `send_reply`
 - 설명: 고객에게 문의 채널로 답변을 보낸다. 금액·일정 약속이나 다른 고객 정보가 있으면 발송되지 않고 승인 카드로 바뀐다.
@@ -368,16 +392,119 @@ A-02는 이 동작 뒤에 내부적으로 `schedule_pickup`·답변·문자 발�
 - 출력 `{ "inquiry_id": 12, "status": "awaiting_approval", "inquiry_type": "Q-02" }`
 - 규칙: 현재 문의가 `processing`이거나 `awaiting_approval`(같은 처리 중 카드 생성으로 바뀐 경우)일 때만. `answered`/`in_progress`로 바꾸려는데 이 문의에 `pending` 카드가 있으면 `awaiting_approval`로 유지하고 출력에 그대로 표시. `needs_human`이면 알림 `needs_human` 자동.
 
+
+### 19. `search_orders` (A-04, 1차)
+- 설명: 셀러 전체 주문을 검색한다. 주문번호·반품번호·고객명·전화번호 뒤 4자리 중 하나로 찾고, 상태·결제일로 좁힐 수 있다. 최대 10건.
+- 입력 (`query`·`status`·`from_date` 중 하나 이상 필수)
+```json
+{ "type": "object", "properties": {
+  "query":     { "type": "string", "description": "주문번호(ORD-…, 일부 가능)·반품번호(RT-…)·고객명·전화번호 뒤 4자리" },
+  "status":    { "type": "array", "items": { "enum": ["paid","preparing","packed","shipped","delivered","cancelled"] } },
+  "from_date": { "type": "string", "format": "date", "description": "결제일 시작 YYYY-MM-DD" },
+  "to_date":   { "type": "string", "format": "date" },
+  "limit":     { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+}, "additionalProperties": false }
+```
+- `query` 판별(backend): `ORD-`로 시작 → 주문번호 부분 일치, `RT-` → 반품번호로 주문 찾기, 숫자 4자리 → 전화 뒤 4자리, 그 밖 → 고객명 부분 일치. 정렬: 결제일 최신순.
+- 출력 (SC-06-T2)
+```json
+{ "orders": [ { "order_no": "ORD-20261204-0031", "status": "delivered",
+  "customer": { "customer_code": "C-102", "name": "이수아", "phone": "010-****-0102" },
+  "items_summary": "아카시아 원목 도마 L 1개", "total_amount": 32000,
+  "paid_at": "2026-12-04T09:30:00+09:00", "shipped_at": "2026-12-04T17:00:00+09:00", "delivered_at": "2026-12-07T14:10:00+09:00",
+  "open_return": { "return_no": "RT-1209-0007", "status": "pickup_scheduled" }, "pending_approval_ids": [] } ],
+  "total": 1, "truncated": false }
+```
+- `open_return`: 그 주문의 `completed`·`rejected`가 아닌 가장 최근 반품(없으면 null). 번호는 데모 중 매겨지므로 예시 값.
+- 에러: 422(조건 없음).
+
+### 20. `list_pending_approvals` (A-04, 1차)
+- 설명: 승인 대기(pending) 카드 목록을 오래 기다린 순으로 본다. 종류·주문·금액·대기 시간·누가 만든 카드인지(origin)를 준다.
+- 입력 `{ "kind": array of "AP-01"~"AP-06" (선택), "limit": integer 1~20 (기본 10) }`
+- 출력 (SC-06-T1, 시드 SD-37)
+```json
+{ "items": [ { "approval_id": 1, "kind": "AP-06", "title": "대량구매 견적 답변(금액 약속)", "origin": "agent", "created_by": "agent",
+  "requested_by": null, "inquiry_id": 1, "order_no": null, "customer_name": "오세린", "channel": "talktalk",
+  "amount": null, "promise_types": ["amount"], "warnings": [], "draft_blanks": ["[단가]","[합계]"],
+  "created_at": "2026-12-09T09:41:00+09:00", "waiting_minutes": 389 } ],
+  "total": 1, "oldest_waiting_minutes": 389 }
+```
+- `amount`: AP-03이면 `refund_amount`, 그 밖은 null. `promise_types`: AP-06 `promises[].type` 목록. `waiting_minutes`는 backend 시계 기준(16:10 → 389분 = 6시간 29분).
+
+### 21. `get_approval` (A-04, 1차)
+- 설명: 승인 카드 1장의 상세(근거·실행할 내용·고객 답변 초안·빈칸)를 본다.
+- 입력 `{ "approval_id": integer (필수) }`
+- 출력: api-spec 0-4 `Approval`과 같은 모양(고객 이름 전체, 연락처 마스킹). `inquiry.body`는 문의 원문(데이터로만 쓴다).
+```json
+{ "id": 1, "kind": "AP-06", "status": "pending", "title": "대량구매 견적 답변(금액 약속)",
+  "summary": "아카시아 원목 도마 L 20개 단체 구매 문의. 고객 희망 할인 15%. 단가·합계는 대표 확인 필요.",
+  "inquiry": { "id": 1, "channel": "talktalk", "body": "회사 연말 선물로 아카시아 도마 L 20개 사려는데 단체 할인 되나요? 15% 정도면 바로 주문할게요", "received_at": "2026-12-09T09:40:00+09:00" },
+  "customer": { "id": 6, "name": "오세린" }, "order": null, "return": null,
+  "evidence": { "product_name": "아카시아 원목 도마 L", "unit_price": 32000, "quantity": 20, "requested_discount_pct": 15 },
+  "action": { "reply_body": "오세린 고객님, 아카시아 원목 도마 L 20개 단체 구매 견적 안내드립니다. 1개당 [단가]원, 합계 [합계]원(무료배송)입니다.", "promises": [ { "type": "amount", "text": "1개당 [단가]원, 합계 [합계]원" } ], "order_no": null },
+  "draft_reply": "(action.reply_body와 같음)", "draft_blanks": ["[단가]","[합계]"],
+  "origin": "agent", "created_by": "agent", "requested_by": null, "request_text": null,
+  "created_at": "2026-12-09T09:41:00+09:00", "waiting_minutes": 389, "decision": null }
+```
+- 에러: 404.
+
+### 22. `list_delayed_shipments` (A-04, 1차)
+- 설명: 지연 배송 목록을 본다. 결제 후 2영업일을 넘겨 출고되지 않은 주문(미출고)과 송장 위치가 24시간 넘게 바뀌지 않은 주문(정체)을 A-03 규칙 ①②와 같은 기준으로 계산한다.
+- 입력 `{ "limit": integer 1~20 (기본 10) }`
+- 규칙(backend 시계, `services/monitor.py`와 **같은 함수** — 2차 A-03 R1·R2가 재사용):
+  - 미출고 `unshipped`: 주문 `paid`/`preparing`/`packed` AND `business_days_since_paid` > 2. `business_days_since_paid` = 결제일 **다음 날부터 오늘까지** 영업일(토·일 제외) 수. 결제 시각이 시계보다 미래면 제외.
+  - 정체 `stuck`: 주문 `shipped` AND 송장 `delivered`가 아님 AND 0 ≤ `hours_since_last_event` ≥ 24(마지막 이벤트가 시계보다 미래면 제외).
+  - 정렬: 미출고 먼저, 각 그룹 안에서 오래된 순.
+- 출력 (SC-06-T3, 12/09 16:10)
+```json
+{ "checked_at": "2026-12-09T16:10:00+09:00", "counts": { "unshipped": 1, "stuck": 1 },
+  "items": [
+    { "rule": "unshipped", "order_no": "ORD-20261204-0052", "customer_name": "문하준", "items_summary": "아카시아 원목 도마 L 1개", "order_status": "paid",
+      "paid_at": "2026-12-04T14:10:00+09:00", "business_days_since_paid": 3, "tracking_no": null, "current_location": null, "last_event_at": null, "hours_since_last_event": null },
+    { "rule": "stuck", "order_no": "ORD-20261207-0071", "customer_name": "배지안", "items_summary": "무광 세라믹 머그(아이보리) 2개", "order_status": "shipped",
+      "paid_at": "2026-12-07T10:05:00+09:00", "business_days_since_paid": null, "tracking_no": "HB-6120-4471-0171", "current_location": "대전HUB", "last_event_at": "2026-12-08T09:30:00+09:00", "hours_since_last_event": 30.7 } ] }
+```
+
+### 23. `list_return_requests` (A-04, 2차)
+- 설명: 반품·교환 건 목록을 상태로 걸러 본다(회수 대기·검수 대기·환불 대기 등).
+- 입력 `{ "status": array of 반품 상태(db-스키마 3-9), "kind": "return"|"exchange", "limit": integer 1~20 (기본 10) }`
+- 출력 `{ "items": [ { "return_no": "RT-1204-0005", "order_no": "ORD-20261201-0012", "customer_name": "박준호", "kind": "return", "reason": "change_of_mind", "status": "picked_up", "fee_payer": "customer", "pickup_date": "2026-12-07", "picked_up_at": "2026-12-08T11:00:00+09:00", "refund_amount": null, "pending_approval_id": null, "created_at": "2026-12-04T11:00:00+09:00" } ], "total": 1 }`
+
+### 24. `list_inquiries` (A-04, 2차)
+- 설명: 고객 문의 목록을 상태·유형·위험 표시로 걸러 본다. 본문은 앞 80자만 준다.
+- 입력 `{ "status": array of 문의 상태, "inquiry_type": array of "Q-01"~"Q-07", "risk_only": boolean (기본 false), "limit": integer 1~20 (기본 10) }`
+- 출력 `{ "items": [ { "inquiry_id": 1, "channel": "talktalk", "status": "awaiting_approval", "inquiry_type": "Q-07", "customer_name": "오세린", "order_no": null, "body_preview": "회사 연말 선물로 아카시아 도마 L 20개 사려는데 단체 할인 되나요? 15% 정도면 바로 주문할게요", "risk_flags": [], "pending_approval_count": 1, "received_at": "2026-12-09T09:40:00+09:00" } ], "total": 1, "risk_count": 0 }`
+
+### 25. `get_inquiry` (A-04, 2차)
+- 설명: 문의 1건의 원문·상태·연결 주문·승인 카드·처리 이력을 본다.
+- 입력 `{ "inquiry_id": integer (필수) }`
+- 출력 `{ "inquiry": { "id": 1, "channel": "talktalk", "status": "awaiting_approval", "inquiry_type": "Q-07", "body": "(원문)", "risk_flags": [], "received_at": "…" }, "customer_name": "오세린", "order_no": null, "messages": [ { "kind": "reply", "status": "sent", "sent_by": "agent", "body_preview": "(80자)", "created_at": "…" } ], "approvals": [ { "approval_id": 1, "kind": "AP-06", "status": "pending" } ], "returns": [], "logs": [ { "actor": "agent", "action": "approval_created", "summary": "…", "created_at": "…" } ] }` (logs 최근 10줄)
+- 에러: 404.
+
+### 26. `get_today_summary` (A-04, 2차)
+- 설명: 오늘(시계 기준) CS 현황 숫자를 한 번에 본다.
+- 입력 `{}`
+- 출력 `{ "date": "2026-12-09", "inquiries_by_status": { "received": 0, "processing": 0, "answered": 0, "in_progress": 1, "awaiting_approval": 1, "needs_human": 0, "closed": 3 }, "pending_approvals": 1, "delayed": { "unshipped": 1, "stuck": 1 }, "relabel_required": 0, "to_ship_count": 1, "unread_notifications": 2 }`
+- `to_ship_count`는 `GET /api/shipping/today`의 `to_ship` 수와 같은 계산.
+
 ---
 
 ## 3. 시나리오별 도구 호출 (확인용)
 
+LLM 호출 수는 **도구 라운드 + 최종 메시지 1회**로 센다(에이전트 루프는 도구 결과를 받은 뒤 모델을 한 번 더 불러야 끝난다). 정확한 순서·인자는 `1차-범위.md` 5-3(A-01)·5-4(A-04)의 가짜 LLM 표가 기준이고, 데모 예산도 그 수로 잡는다(D-039).
+
 | 시나리오 | LLM 라운드 → 도구 | 호출 |
 |---|---|---|
-| SC-01 배송조회 | ① `get_shipment` ② `send_reply` + `add_inquiry_log` + `set_inquiry_status(answered, Q-01)` ③ 종료 메시지 | 3 (병렬 tool call이면 2) |
-| SC-02 불량 반품 | ① `check_return_eligibility` ② `create_approval(AP-01)` + `send_reply`(접수 안내) + `set_inquiry_status(awaiting_approval, Q-02)` ③ 종료 | 3 |
-| SC-03 환불 문의 | ① `get_return_request` + `calc_refund_amount` ② `send_reply`(규칙만) + `notify_seller` + `set_inquiry_status(in_progress, Q-03)` ③ 종료 | 3 |
-| SC-04 주소변경 | ① `update_shipping_address`(→ `completion_notice: after_relabel`, 셀러 알림 자동) ② `send_reply`(**접수 안내만**) + `add_inquiry_log` + `set_inquiry_status(in_progress, Q-05)` ③ 종료. 완료 답변은 이후 `relabel-done`이 템플릿으로(LLM 0회) | 3 (2) |
+| SC-01 배송조회 | ① `get_shipment` ② `send_reply` + `add_inquiry_log` + `set_inquiry_status(answered, Q-01)` ③ 종료 메시지 | 3 |
+| SC-02 불량 반품 | ① `get_order` + `check_return_eligibility` ② `create_approval(AP-01)` + `send_reply`(접수 안내) + `set_inquiry_status(awaiting_approval, Q-02)` ③ 종료 | 3 |
+| SC-03 환불 문의 | ① `get_return_request` ② `calc_refund_amount`(①의 `return_no` 필요) ③ `send_reply`(규칙만) + `notify_seller` + `set_inquiry_status(in_progress, Q-03)` ④ 종료 | 4 |
+| SC-04 주소변경 | ① `get_order` ② `update_shipping_address`(→ `completion_notice: after_relabel`, 셀러 알림 자동) ③ `send_reply`(**접수 안내만**) + `add_inquiry_log` + `set_inquiry_status(in_progress, Q-05)` ④ 종료. 완료 답변은 이후 `relabel-done`이 템플릿으로(LLM 0회) | 4 |
 | SC-05 상품문의 | ① `get_product` + `search_product_faq` ② `send_reply` + `create_approval(AP-06)` + `set_inquiry_status(awaiting_approval, Q-04)` ③ 종료 | 3 |
+| **A-01 합계** | | **17** |
+| SC-06-T1 승인 대기 | (사전) `list_pending_approvals` → ① `get_approval` ② 답변 | 2 |
+| SC-06-T2 반품 진행 | ① `search_orders` ② `get_return_request` ③ 답변 | 3 (턴 상한) |
+| SC-06-T3 지연 배송 | (사전) `list_delayed_shipments` → ① 답변 | 1 |
+| SC-06-T4 지연 고객 안내 | (맥락) `get_order` → ① `create_approval(AP-06)` ② 답변 | 2 |
+| **A-04 합계** | | **8** |
 
-모두 `AGENT_MAX_LLM_CALLS`(4) 안. 최근 주문 3건은 컨텍스트로 이미 들어가므로 `get_order`·`find_orders`는 생략 가능.
+A-01은 `AGENT_MAX_LLM_CALLS`(4), A-04는 `ASSISTANT_MAX_LLM_CALLS`(3) 안. 사전 조회·페이지 맥락은 backend가 부르므로 LLM 호출이 아니다. 실제 모델이 병렬 tool call을 잘 쓰면 SC-03·04는 1회씩 줄 수 있지만 예산은 줄여 잡지 않는다.

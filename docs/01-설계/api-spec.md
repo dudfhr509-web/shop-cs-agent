@@ -2,7 +2,8 @@
 
 > backend `http://localhost:8000` (FastAPI). agent 서비스 `http://localhost:8200`은 7장.
 > 테이블·필드·상태값 이름은 `db-스키마.md`, 도구 입력·출력은 `mcp-도구-목록.md`와 같다.
-> 읽는 범위: frontend-dev 0~4장·8장 / backend-dev 전부 / agent-dev 0·5·7장 / mcp-dev 0·6장 / qa 전부.
+> 읽는 범위: frontend-dev 0~4장(4-2 셀러 비서 포함)·8장 / backend-dev 전부 / agent-dev 0·4-2·5·7장 / mcp-dev 0·6장 / qa 전부.
+> A-04 셀러 비서(에이전트-구성 7장, D-022)는 4-2(셀러 API), 5-2(내부 API), 6-1(도구 범위), 7장 `POST /assistant-turns`.
 
 ---
 
@@ -14,11 +15,13 @@
 |---|---|---|---|
 | 셀러 | `Authorization: Bearer <JWT>` | `/api/*` (아래 두 종류 제외) | frontend |
 | 서비스 | `X-Service-Token: <SERVICE_TOKEN>` | `/api/internal/*` | agent |
-| 서비스 + 문의 범위 | `X-Service-Token`, `X-Inquiry-Id: <문의 ID>`, `X-Run-Id: <run ID, 선택>` | `/api/agent-tools/*` | cs_mcp |
+| 서비스 + 문의 범위 | `X-Service-Token`, `X-Inquiry-Id: <문의 ID>`, `X-Run-Id: <run ID, 선택>` | `/api/agent-tools/*` | cs_mcp (`inquiry` 프로필, A-01) |
+| 서비스 + 비서 턴 범위 | `X-Service-Token`, `X-Assistant-Turn-Id: <assistant_turns.id>` | `/api/agent-tools/*` | cs_mcp (`assistant` 프로필, A-04). 사용자·역할은 backend가 턴 레코드에서 찾음 |
 | 없음 | — | `POST /api/auth/login`, `GET /api/health` | |
 
 - JWT: HS256, 키 `JWT_SECRET`, 만료 12시간, payload `{"sub": "<user_id>", "username": "owner", "role": "owner"}`.
 - 셀러 토큰으로 `/api/internal/*`, `/api/agent-tools/*`를 부르면 401. 서비스 토큰으로 셀러 API를 부르면 401. (에이전트가 승인 권한을 갖지 못하게, D-004)
+- `/api/agent-tools/*`에 `X-Inquiry-Id`와 `X-Assistant-Turn-Id`가 **둘 다 있거나 둘 다 없으면** 422 `VALIDATION`.
 
 ### 0-2. 에러 형식 (모든 경로 공통)
 
@@ -29,8 +32,9 @@
 | HTTP | code | 뜻 |
 |---|---|---|
 | 401 | `UNAUTHORIZED` | 토큰 없음·만료·종류 틀림 |
-| 403 | `FORBIDDEN` | 권한 없음(staff가 승인 결정), **문의 고객의 것이 아닌 주문·반품 접근** |
+| 403 | `FORBIDDEN` | 권한 없음(staff가 승인 결정), **문의 고객의 것이 아닌 주문·반품 접근**, 프로필에 없는 도구(`details.reason: "not_in_profile"`) |
 | 403 | `RISK_HOLD` | 위험 플래그(`injection`, `legal_threat`)가 있는 문의에서 변경 도구 호출 |
+| 403 | `NOT_REQUESTED` | A-04 턴에서 셀러 메시지에 실행 요청 표현이 없는데 `create_approval` 호출(4-2, 에이전트-구성 7-7 ③) |
 | 404 | `NOT_FOUND` | 대상 없음 |
 | 409 | `PRECONDITION` | 상태 사전조건 위반(발송 후 취소 등, E-04) |
 | 409 | `ALREADY_DECIDED` | 이미 결정된 승인 카드 |
@@ -123,11 +127,25 @@
   "editable_fields": ["fee_payer", "judgement", "reply_body"],
   "reject_reasons": [ { "code": "photo_request", "label": "사진 재요청", "template_id": "TPL_REJECT_PHOTO_REQUEST" } ],
   "created_by": "agent", "created_at": "2026-12-14T09:12:20+09:00", "waiting_minutes": 35,
+  "origin": "agent", "requested_by": null, "request_text": null, "assistant_turn_id": null,
+  "draft_blanks": [],
   "decision": null, "edits": null, "reject_reason": null, "decision_note": null,
   "decided_by": null, "decided_at": null, "execution_result": null
 }
 ```
-`ApprovalSummary`(목록) = `id, kind, status, title, inquiry_id, order_no, customer{id,name(마스킹)}, warnings, created_by, created_at, waiting_minutes`.
+`ApprovalSummary`(목록) = `id, kind, status, title, inquiry_id, order_no, customer{id,name(마스킹)}, warnings, created_by, origin, requested_by, created_at, waiting_minutes`.
+
+승인 카드의 A-04 관련 필드(D-037, db-스키마 3-10):
+
+| 필드 | 값 | 화면 |
+|---|---|---|
+| `origin` | `agent`(A-01 문의 처리) / `assistant`(A-04 셀러 비서) / `system`(검수→AP-03, 답변 가드→AP-06) / `monitor`(A-03) | `assistant`면 **"비서 요청"** 배지 |
+| `requested_by` | `null` 또는 `{ "id": 1, "name": "한서윤", "role": "owner" }` — A-04 카드만. staff면 화면에 "직원 요청" | 요청자 표시 |
+| `request_text` | A-04 턴의 셀러 메시지 원문(상세에만) | "요청 문장" 칸, 에이전트 해석(`summary`)과 구분 |
+| `assistant_turn_id` | A-04 카드를 만든 턴(상세에만) | — |
+| `draft_blanks` | `draft_reply` 안의 `[…]` 빈칸 목록(예 `["[단가]","[합계]"]`, backend가 정규식 `\[[^\]]{1,10}\]`로 계산) | 빈칸 강조, 채우기 전 승인 버튼 경고 |
+
+`created_by`는 그대로(`agent`/`system`/`monitor`). A-04 카드는 `created_by: "agent"`, `origin: "assistant"`.
 
 `Message`
 ```json
@@ -287,7 +305,7 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 | AP-06 | `send_reply`(셀러가 확인한 문장, 가드 생략) | `reply_body` | (문장 그대로) | `closed`(다른 `pending` 카드가 남아 있으면 `awaiting_approval` 유지, 시나리오 SC-05) |
 
 - "변심으로 처리"(에이전트-구성 3-1의 AP-01 반려 선택지)는 반려가 아니라 **수정 후 승인** `edits: {"fee_payer": "customer", "judgement": "change_of_mind"}` 이다.
-- 문의가 없는 카드(A-03이 만든 AP-06)는 문의 상태 변경 없음.
+- 문의가 없는 카드(A-03이 만든 AP-06, A-04가 만든 문의 없는 AP-06 — 시나리오 SC-06-T4)는 문의 상태 변경 없음. 고객은 `order_id`의 주문 고객, 채널은 고객 `talktalk_id`가 있으면 `talktalk`, 없으면 `qna`(messages `kind=reply`, `purpose=notice`).
 
 ### 3-4. 반려 사유 코드
 
@@ -398,7 +416,7 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 `agent`는 `GET {AGENT_URL}/health`(타임아웃 1초) 결과.
 
 ### `GET /api/llm-usage` (셀러)
-200 `{ "date": "2026-12-14", "used": 12, "limit": 45, "remaining": 33, "paused": false, "fake_mode": true, "by_model": [ { "model": "…:free", "count": 12 } ], "recent": [ { "id": 88, "run_id": 31, "inquiry_id": 12, "model": "…:free", "result": "ok", "created_at": "…" } ] }`
+200 `{ "date": "2026-12-14", "used": 12, "limit": 45, "remaining": 33, "paused": false, "fake_mode": true, "by_agent": { "A-01": { "used": 9, "limit": 30 }, "reserve": { "used": 0, "limit": 3 }, "A-04": { "used": 3, "limit": 12 } }, "by_model": [ { "model": "…:free", "count": 12 } ], "recent": [ { "id": 88, "agent": "A-01", "run_id": 31, "inquiry_id": 12, "turn_id": null, "model": "…:free", "result": "ok", "created_at": "…" } ] }`
 
 ### `GET /api/health` (인증 없음)
 200 `{ "ok": true, "db": "ok", "now": "2026-12-14T10:00:00+09:00" }` (`now`는 가상 시계 값)
@@ -446,6 +464,101 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 #### `DELETE /api/clock`
 200 `{ "now": "…", "source": "env" | "real", ... }` (오프셋 삭제)
 
+### 4-2. 셀러 비서 (A-04, `/api/assistant/*`, 셀러 owner·staff)
+
+에이전트-구성 7장(D-022), 시나리오 SC-06. 셀러가 채팅 패널에 한 줄을 보내면 **턴** 1개가 생기고, 진행 상황은 **이벤트 폴링**으로 받는다(D-036). 조회는 바로 하고, 바꾸는 일은 승인 카드 초안까지만 한다.
+
+#### 턴 처리 순서 (backend `routers/assistant.py` + `services/assistant.py`)
+
+1. 입력 검증 → 대화(`assistant_conversations`) 찾기/만들기 → 진행 중 턴이 있으면 409.
+2. `assistant_turns` 행(`queued`): `user_id`, **`role`(JWT 값 복사, 이후 이 값만 씀)**, `message`, 검증된 `page_context_json`, `request_detected`(아래 규칙), `mode`.
+   - `mode`: 오늘 A-04 몫(실제 호출 수, 직원이면 1인 몫도)이 남지 않았거나 `assistant_paused_date`가 오늘이면 `rule`, 아니면 `LLM_FAKE=1`이면 `fake`, 그 외 `llm`.
+3. 이벤트 `turn_started`.
+4. **사전 조회(LLM 아님, `kind: context`)** — backend가 자기 도구 함수를 직접 불러 `tool_calls`(`turn_id`, `source: prefetch`)에 기록하고 `step` 이벤트를 낸다.
+   - 페이지 맥락: `order_detail`+`order_no` → `get_order` / `approval_detail`+`approval_id` → `get_approval` / `returns`+`return_no` → `get_return_request` / `products`+`product_id` → `get_product` / `inquiry_detail`+`inquiry_id` → `get_inquiry`(2차, 1차는 ID만 전달). 라벨 "현재 페이지 확인 — 주문 ORD-…".
+   - 키워드(메시지, 위에서부터 처음 맞는 1개): `승인 대기`·`승인 카드`·`대기 카드` → `list_pending_approvals` / `지연` → `list_delayed_shipments` / (2차) `오늘 현황`·`현황` → `get_today_summary`, `검수` → `list_return_requests(status=picked_up)`. 대상 ID가 필요한 "반품 진행"은 키워드 사전 조회 없음(시나리오 10장 D-031).
+   - 페이지 맥락 ID가 DB에 없으면 맥락을 버리고(에러 아님) 단계도 만들지 않는다.
+5. `mode=rule`이면 agent를 부르지 않고 backend가 규칙 답변(1차: 고정 문장 "오늘 비서 호출을 모두 썼습니다(n/n). 승인 카드·당일 출고 화면을 직접 확인해 주세요." + `open_page` 버튼 2개, 2차: 빠른 질문 템플릿) → `answer`·`actions`·`budget`·`turn_done`.
+6. 그 밖에는 `POST {AGENT_URL}/assistant-turns {turn_id}`(타임아웃 3초). 실패하면 턴 `failed`/`AGENT_UNAVAILABLE`, 이벤트 `error` → `budget` → `turn_done`. 그래도 202.
+7. agent가 cs_mcp(`assistant` 프로필)로 도구를 부르면 `/api/agent-tools/*`가 **도구 1개마다 `step` 이벤트(`running` → `done`/`error`)**를 낸다(6-1). `create_approval` 성공 시 `approval_created`.
+8. agent가 `PATCH /api/internal/assistant-turns/{id}`(5-2)로 최종 답변을 보내면 backend가 **답변 검사 → 버튼 필터** 후 `answer` → `actions` → `budget` → `turn_done`.
+
+실행 요청 표현(`request_detected=1`, backend 규칙, 셀러 메시지에서만 검사): `처리해`, `만들어`, `올려`, `환불해`, `교환해`, `답해`, `답 해`, `답 보내`, `보내줘`, `보내 줘`, `안내해`, `발송해`, `승인 카드`. 페이지 맥락·도구 결과·대화 기록은 검사하지 않는다.
+
+답변 검사(backend, LLM 판단 아님):
+- 실행 완료 표현(`보냈습니다`, `보내드렸`, `발송했습니다`, `발송해 드렸`, `환불했습니다`, `환불해 드렸`, `처리했습니다`, `처리해 드렸`, `취소했습니다`, `변경했습니다`, `접수했습니다`)이 있는 **문장**은 고정 문구로 바꾼다: 이번 턴에 카드를 만들었으면 "승인 카드(AP-0x)를 만들었습니다. 대표 승인 후 실행됩니다.", 아니면 "이 처리는 아직 실행되지 않았습니다. 승인 카드 화면에서 확인해 주세요." (A-04는 실행 도구가 없으므로 항상 검사)
+- 마크다운은 목록(`- `, `1. `)·굵게(`**`)·인라인 코드만 남기고 링크·이미지·HTML·URL은 지운다. 최대 1,500자.
+- 이번 턴 도구 결과(사전 조회 포함)에 `risk_flags`가 비어 있지 않은 문의가 있으면 `answer.risk_badge: true`(2차, 1차는 항상 false).
+
+빠른 실행 버튼 필터(backend): agent가 보낸 `actions[]` 중 아래 형식이고, 가리키는 ID가 **이번 턴 `tool_calls.result_json`(사전 조회 포함) 또는 검증된 페이지 맥락에 실제로 나온 값**인 것만, 최대 4개. 라벨은 backend가 type별로 만든다(LLM 문장 안 씀).
+
+| type | `args` | backend 라벨 |
+|---|---|---|
+| `open_approval` | `{ "approval_id": 1 }` | "승인 카드 열기 (APV-1)" |
+| `open_order` | `{ "order_no": "ORD-20261204-0052" }` | "주문 ORD-20261204-0052" |
+| `open_inquiry` | `{ "inquiry_id": 6 }` | "문의 #6" |
+| `open_return` | `{ "return_no": "RT-1209-0007" }` | "반품 RT-1209-0007" |
+| `open_product` | `{ "product_id": 11 }` | "상품 보기" |
+| `open_page` | `{ "page": "shipping_today" }` (`page` enum은 아래) | "당일 출고 화면" 등 |
+| `ask` | `{ "chip": "pending_approvals" }` (2차, chip: `pending_approvals`, `delayed_shipments`, `today_summary`, `returns_waiting_inspection`) | 칩 문장 |
+
+`page` enum: `inquiries`, `inquiry_detail`, `approvals`, `approval_detail`, `order_detail`, `returns`, `products`, `notifications`, `shipping_today`.
+
+#### `POST /api/assistant/turns` (셀러) — 턴 만들기
+```json
+// 요청
+{ "message": "이 고객한테 출고 늦어서 죄송하다고, 내일 오전에 출고한다고 답 보내줘",
+  "page_context": { "page": "order_detail", "order_no": "ORD-20261204-0052", "inquiry_id": null, "approval_id": null, "return_no": null, "product_id": null },
+  "conversation_id": 3 }
+// 202
+{ "turn_id": 14, "conversation_id": 3, "mode": "fake", "status": "queued" }
+```
+- `message` 1~500자. `page_context`는 `null` 가능(패널에서 칩을 끄면 `null`). `conversation_id`가 `null`이면 새 대화("새 대화" 버튼·로그인 직후).
+- 에러: 422(빈 메시지, `page` enum 밖), 404(남의 대화 `conversation_id`), 409 `CONFLICT`(이 사용자의 `queued`/`running` 턴이 있음).
+
+#### `GET /api/assistant/turns/{turn_id}/events?after={seq}` (셀러) — 이벤트 폴링
+```json
+// GET /api/assistant/turns/14/events?after=0
+{ "turn_id": 14, "status": "succeeded", "mode": "fake", "done": true, "next_after": 9,
+  "events": [
+    { "seq": 1, "type": "turn_started", "data": { "turn_id": 14, "mode": "fake", "budget": { "assistant_used": 0, "assistant_limit": 12, "my_used": null, "my_limit": null, "fake_mode": true } }, "created_at": "2026-12-09T16:12:00+09:00" },
+    { "seq": 2, "type": "step", "data": { "n": 1, "total": 1, "kind": "context", "tool": "get_order", "label": "현재 페이지 확인 — 주문 ORD-20261204-0052", "status": "running" }, "created_at": "…" },
+    { "seq": 3, "type": "step", "data": { "n": 1, "total": 1, "kind": "context", "tool": "get_order", "label": "현재 페이지 확인 — 주문 ORD-20261204-0052", "status": "done", "result_summary": "결제완료 · 송장 없음" }, "created_at": "…" },
+    { "seq": 4, "type": "step", "data": { "n": 2, "total": 2, "kind": "tool", "tool": "create_approval", "label": "승인 카드 초안 만들기(AP-06)", "status": "running" }, "created_at": "…" },
+    { "seq": 5, "type": "approval_created", "data": { "approval_id": 7, "kind": "AP-06", "title": "출고 지연 사과·출고일 안내", "existing": false }, "created_at": "…" },
+    { "seq": 6, "type": "step", "data": { "n": 2, "total": 2, "kind": "tool", "tool": "create_approval", "label": "승인 카드 초안 만들기(AP-06)", "status": "done", "result_summary": "APV-7 대기" }, "created_at": "…" },
+    { "seq": 7, "type": "answer", "data": { "text": "고객 안내 문구를 **승인 카드(AP-06)**로 만들었습니다. …", "risk_badge": false, "replaced_sentences": 0 }, "created_at": "…" },
+    { "seq": 8, "type": "actions", "data": { "items": [ { "type": "open_approval", "args": { "approval_id": 7 }, "label": "승인 카드 열기 (APV-7)" }, { "type": "open_page", "args": { "page": "shipping_today" }, "label": "당일 출고 화면" } ] }, "created_at": "…" },
+    { "seq": 9, "type": "turn_done", "data": { "status": "succeeded", "llm_calls": 2, "tool_calls": 2, "budget": { "assistant_used": 0, "assistant_limit": 12, "my_used": null, "my_limit": null, "fake_mode": true } }, "created_at": "…" }
+  ] }
+```
+- 자기 턴만(다른 사용자 턴은 404). `after`보다 큰 `seq`만 돌려준다. `done`은 `turn_done` 이벤트가 있으면 true.
+- 프론트는 `done`이 될 때까지 **0.7초 간격**으로 `after=next_after` 폴링(턴당 보통 1~3초). 같은 `n`의 `step`은 마지막 상태로 덮어쓰고, 각 줄의 `total`은 **가장 최근 이벤트의 `total`**로 다시 그린다("1/2"처럼 늘어남).
+- `budget` 이벤트는 따로 두지 않고 `turn_started`·`turn_done`의 `data.budget`에 싣는다(에이전트-구성 7-4의 `budget`과 같은 내용). `assistant_used`는 **실제 LLM 호출 수**(가짜는 안 셈), `my_used`·`my_limit`은 staff만(owner는 null). 가짜 모드는 `fake_mode: true`라 화면은 "가짜 모드"로 표시한다.
+
+이벤트 `type`과 `data`(에이전트-구성 7-4와 같은 이름):
+
+| type | data | 누가 냄 |
+|---|---|---|
+| `turn_started` | `turn_id`, `mode`(`llm`/`fake`/`rule`), `budget` | backend(턴 생성) |
+| `step` | `n`, `total`, `kind`(`context`/`tool`), `tool`, `label`, `status`(`running`/`done`/`error`), `result_summary`(done, 선택), `error_code`(error) | backend(사전 조회, `/api/agent-tools/*`) |
+| `approval_created` | `approval_id`, `kind`, `title`, `existing` | backend(`create_approval` 성공) |
+| `answer` | `text`, `risk_badge`, `replaced_sentences` | backend(PATCH 후 검사) |
+| `actions` | `items[]`(`type`, `args`, `label`) | backend(PATCH 후 필터) |
+| `error` | `code`, `message`, `retryable` | backend |
+| `turn_done` | `status`(`succeeded`/`failed`), `llm_calls`, `tool_calls`, `budget` | backend(항상 마지막) |
+
+도구 라벨(backend 고정 표, `step.label`): `get_order` 주문 조회 · `get_shipment` 배송 조회 · `get_product` 상품 조회 · `search_product_faq` FAQ 검색 · `get_return_request` 반품 진행 상황 조회 · `check_return_eligibility` 반품 가능 여부 계산 · `calc_refund_amount` 환불 예상액 계산 · `create_approval` 승인 카드 초안 만들기(AP-0x) · `search_orders` 주문 검색 · `list_pending_approvals` 승인 대기 카드 목록 조회 · `get_approval` 승인 카드 상세 조회 · `list_delayed_shipments` 지연 배송 목록 조회 · `list_return_requests` 반품 목록 조회 · `list_inquiries` 문의 목록 조회 · `get_inquiry` 문의 조회 · `get_today_summary` 오늘 현황 요약. 페이지 맥락 단계는 "현재 페이지 확인 — {대상}".
+
+턴 오류 코드(`error.code`, `assistant_turns.error_code`): `AGENT_UNAVAILABLE`, `LLM_LIMIT`(예약 거부), `LLM_RATE_LIMITED`, `LLM_ERROR`, `MAX_LLM_CALLS`(턴 상한 — 실패가 아니라 규칙 요약 답변 + `error` 이벤트 `retryable: false`), `INTERNAL`.
+
+#### `GET /api/assistant/conversations/{conversation_id}` (셀러, **2차**) — 대화 다시 열기
+200 `{ "id": 3, "turns": [ { "turn_id": 14, "message": "…", "answer": "…", "actions": [...], "status": "succeeded", "mode": "fake", "llm_calls": 2, "created_at": "…" } ] }` (자기 대화만, 최근 20턴). 1차 화면은 패널 상태를 메모리에만 둔다.
+
+#### `GET /api/assistant/budget` (셀러, **2차**) — 패널 하단 예산
+200 `{ "date": "2026-12-09", "assistant_used": 4, "assistant_limit": 12, "my_used": null, "my_limit": null, "paused": false, "fake_mode": false }`
+
+
 ---
 
 ## 5. 내부 API (agent → backend, `X-Service-Token`)
@@ -486,32 +599,102 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 
 ### `POST /api/internal/llm-calls` — 실제 LLM 호출 1회 예약
 ```json
-// 요청
+// 요청 (A-01: run_id, A-04: turn_id — 둘 중 하나만)
 { "run_id": 31, "model": "모델ID:free" }
+{ "turn_id": 14, "model": "모델ID:free" }
 // 200 허용
-{ "allowed": true, "call_id": 88, "used_today": 13, "limit": 45 }
+{ "allowed": true, "call_id": 88, "agent": "A-01", "is_reserve": false, "used_today": 13, "limit": 45 }
 // 200 거부
-{ "allowed": false, "reason": "daily_limit", "used_today": 45, "limit": 45 }   // reason: daily_limit | paused
+{ "allowed": false, "reason": "daily_limit", "used_today": 45, "limit": 45 }
+// reason: daily_limit | paused | agent_limit | reserve_limit | assistant_limit | staff_limit
 ```
-`LLM_DAILY_LIMIT`(기본 45), KST 날짜 기준. 예약하면 결과와 무관하게 1회로 센다.
+KST **실제** 날짜 기준. 예약하면 결과와 무관하게 1회로 센다. backend가 `llm_calls`에 `agent`(`A-01`/`A-04`)·`is_reserve`·`user_id`·`turn_id`를 채운다(D-037). 검사 순서(하나라도 넘으면 거부):
+
+| 검사 | 세는 행 | 상한 |
+|---|---|---|
+| 전체 | 오늘 모든 행 | `LLM_DAILY_LIMIT`(기본 45) |
+| A-01 일반(`run.trigger=auto`) | `agent='A-01' AND is_reserve=0` | `AGENT_DAILY_LIMIT`(기본 30) → `agent_limit` |
+| A-01 예비(`run.trigger=reprocess`) | `agent='A-01' AND is_reserve=1` | `LLM_DAILY_LIMIT − AGENT_DAILY_LIMIT − ASSISTANT_DAILY_LIMIT`(기본 3, 음수면 0) → `reserve_limit` |
+| A-04 | `agent='A-04'` | `ASSISTANT_DAILY_LIMIT`(기본 12) → `assistant_limit` |
+| A-04 직원 1인 | `agent='A-04' AND user_id=턴 사용자`(턴 role `staff`일 때만) | `ASSISTANT_STAFF_DAILY_LIMIT`(기본 6) → `staff_limit` |
+| 중지 | A-01은 `agent_paused_date`, A-04는 `assistant_paused_date`가 오늘 | → `paused` |
+
+몫끼리 빌려 쓰지 않는다(에이전트-구성 5-3). 1차는 `LLM_FAKE=1`이라 이 API를 부르지 않는다(2차).
 
 ### `PATCH /api/internal/llm-calls/{call_id}`
 요청 `{ "result": "ok" }` (`ok` / `error` / `rate_limited`). 200 `{ "id": 88, "result": "ok" }`
 
 ### `POST /api/internal/agent-pause` — 오늘 자동 처리 중지(E-02)
 요청 `{ "reason": "rate_limited", "detail": "예비 모델까지 429" }`. 200 `{ "paused_date": "2026-12-14" }` + 알림 `agent_paused`(critical). 다음 날 자동 해제(`app_settings.agent_paused_date`가 오늘이 아니면 중지 아님).
+- (2차, A-04) 요청에 `"scope": "assistant"`를 주면 A-04만 그날 규칙 모드(`app_settings.assistant_paused_date`), 알림은 `agent_paused`(warn, 제목 "셀러 비서 규칙 모드 전환"). `scope` 기본값 `agent`(A-01).
+
+### 5-2. A-04 셀러 비서 내부 API (agent → backend, `X-Service-Token`)
+
+#### `GET /api/internal/assistant-turns/{turn_id}/context`
+```json
+{
+  "turn": { "id": 14, "conversation_id": 3, "mode": "fake", "request_detected": true, "created_at": "2026-12-09T16:12:00+09:00" },
+  "user": { "id": 1, "name": "한서윤", "role": "owner" },
+  "message": "이 고객한테 출고 늦어서 죄송하다고, 내일 오전에 출고한다고 답 보내줘",
+  "page_context": { "page": "order_detail", "order_no": "ORD-20261204-0052", "inquiry_id": null, "approval_id": null, "return_no": null, "product_id": null },
+  "prefetched": [
+    { "n": 1, "kind": "context", "tool": "get_order", "args": { "order_no": "ORD-20261204-0052" }, "ok": true, "result": { "...": "get_order 출력(assistant 범위 마스킹)" } }
+  ],
+  "history": [ { "message": "지연 배송 있는지 봐줘", "answer": "지연 배송은 **2건**입니다. …" } ],
+  "clock": { "now": "2026-12-09T16:12:00+09:00", "is_business_hours": true, "before_shipping_cutoff": false, "weekday": "wed", "next_business_day": "2026-12-10" },
+  "budget": { "assistant_used": 0, "assistant_limit": 12, "my_used": null, "my_limit": null, "fake_mode": true },
+  "max_llm_calls": 3
+}
+```
+- `history`: 같은 대화의 직전 3턴(질문·검사 후 답변 텍스트만, 도구 결과 제외).
+- `prefetched[].result`는 `ok:false`면 `{ "code", "message" }`. agent는 이것을 LLM에 `<tool_result>`로 넣고, 페이지 맥락은 `<page_context>`로 넣는다(에이전트-구성 7-7 ②).
+- 에러 404(턴 없음), 409 `PRECONDITION`(턴이 `queued`/`running`이 아님).
+
+#### `PATCH /api/internal/assistant-turns/{turn_id}`
+```json
+{ "status": "running" }
+{ "status": "succeeded", "llm_calls": 2, "fake_mode": true, "models_used": ["fake"],
+  "answer": "고객 안내 문구를 **승인 카드(AP-06)**로 만들었습니다. …",
+  "actions": [ { "type": "open_approval", "args": { "approval_id": 7 } }, { "type": "open_page", "args": { "page": "shipping_today" } } ] }
+{ "status": "succeeded", "llm_calls": 3, "fake_mode": false, "models_used": ["…:free"], "answer": null, "error_code": "MAX_LLM_CALLS" }
+{ "status": "failed", "llm_calls": 1, "error_code": "LLM_RATE_LIMITED", "error_message": "…" }
+```
+200 `{ "turn": { "id": 14, "status": "succeeded" } }`. backend 부수 효과:
+
+| 보고 | 턴 | 이벤트 |
+|---|---|---|
+| `running` | `running`, `started_at` | 없음 |
+| `succeeded` + `answer` | `succeeded`, 검사한 `answer`·필터한 `actions_json` 저장 | `answer` → `actions` → `turn_done` |
+| `succeeded` + `answer: null` + `MAX_LLM_CALLS` | `succeeded` | backend 규칙 요약("조회한 내용: 주문 1건, 반품 1건. 질문을 좁혀 주세요.") → `answer`, 이번 턴 결과 ID로 버튼 → `actions` → `error`(`retryable: false`) → `turn_done` |
+| `failed` | `failed`, `error_code` | `error`(`retryable` = 예산 남음) → `turn_done` |
+
+에러: 409 `PRECONDITION`(이미 끝난 턴), 422(`actions` 형식 — 버튼 형식이 틀린 것은 에러 대신 버리고 `turn`에 기록만).
+
 
 ---
 
 ## 6. 에이전트 도구 API (cs_mcp → backend)
 
-- 경로: **`POST /api/agent-tools/{tool_name}`** — 도구 18개 각각. `tool_name`은 `mcp-도구-목록.md`의 이름 그대로.
-- 헤더: `X-Service-Token`, `X-Inquiry-Id`(필수), `X-Run-Id`(있으면 `tool_calls.run_id`).
+- 경로: **`POST /api/agent-tools/{tool_name}`** — 도구 26개 각각(A-01용 18 + A-04 신규 조회 8). `tool_name`은 `mcp-도구-목록.md`의 이름 그대로.
+- 헤더: `X-Service-Token` + 범위 헤더 하나 — `X-Inquiry-Id`(A-01, `X-Run-Id`가 있으면 `tool_calls.run_id`) **또는** `X-Assistant-Turn-Id`(A-04, 6-1).
 - 요청 본문 = 도구 입력 JSON, 200 응답 본문 = 도구 출력 JSON. 형식은 **`mcp-도구-목록.md` 2장이 기준**(여기에 다시 적지 않는다).
 - 에러는 0-2 형식. 도구별 에러 코드도 `mcp-도구-목록.md`.
 - 공통 서버 검증: ① `X-Inquiry-Id` 문의가 없으면 404 ② 주문·반품이 문의 고객 것이 아니면 403 `FORBIDDEN` ③ 변경 도구이고 문의 `risk_flags`가 비어 있지 않으면 403 `RISK_HOLD` ④ 문의 상태 `closed`면 변경 도구 409 `PRECONDITION`.
 - 자동 기록: 모든 호출 → `tool_calls`. 변경 도구 성공 → `inquiry_logs`(actor `agent`, action `tool_call`). 주문을 다룬 첫 도구가 성공하면 `inquiries.order_id`를 그 주문으로 채움.
 - 알 수 없는 `tool_name` → 404. **실행 동작 5개(`execute_refund` 등)는 이 경로에 없다**(요청하면 404).
+- 문의 범위(`X-Inquiry-Id`)에서 A-04 신규 조회 도구 8개(19~26번)를 부르면 403 `FORBIDDEN`(`not_in_profile`). A-01 프로필에는 없는 도구다.
+
+### 6-1. 비서 턴 범위 (`X-Assistant-Turn-Id`, A-04)
+
+| 항목 | 규칙 |
+|---|---|
+| 허용 도구(서버가 다시 검사) | 재사용 8개 `get_order`, `get_shipment`, `get_product`, `search_product_faq`, `get_return_request`, `check_return_eligibility`, `calc_refund_amount`, `create_approval` + 신규 8개 `search_orders`, `list_pending_approvals`, `get_approval`, `list_delayed_shipments`, `list_return_requests`, `list_inquiries`, `get_inquiry`, `get_today_summary`. 그 밖은 403 `FORBIDDEN`(`not_in_profile`) |
+| 턴 검증 | 턴이 없으면 404, 턴이 `running`이 아니면 409 `PRECONDITION` |
+| 데이터 범위 | 셀러 전체(고객 제한 없음). **역할·사용자는 턴 레코드 값**(도구 인자에 없음) |
+| 마스킹 | 출력의 전화번호 `010-****-1234`, 주소는 `address1`의 시·구까지(`서울 중구`), `address2` 제거. 고객 이름은 전체(셀러 내부용) |
+| 자동 기록 | `tool_calls`에 `turn_id`(`inquiry_id` NULL, `source: agent`), `step` 이벤트 `running` → `done`/`error`. `inquiry_logs`는 남기지 않음(문의 처리 아님) — 단 `create_approval`이 문의에 연결되면 그 문의에 `approval_created`(actor `assistant`) |
+| `create_approval` 추가 규칙 | ① 턴 `request_detected=0`이면 403 `NOT_REQUESTED` ② 턴당 1장: 이번 턴에 이미 새 카드를 만들었으면 409 `PRECONDITION`(`details.reason: "one_card_per_turn"`). 기존 카드 반환(`existing: true`)은 세지 않음 ③ `action.order_no` 필수(AP-03은 `return_no`로 주문을 찾음) ④ 카드에 `origin: assistant`, `created_by: agent`, `requested_by` = 턴 사용자, `request_text` = 턴 메시지, `assistant_turn_id` 자동 ⑤ `inquiry_id`: 페이지 맥락의 `inquiry_id`가 있고 그 문의의 주문이 카드 주문과 같으면 연결, 아니면 NULL. 연결 문의가 `closed`가 아니면 `awaiting_approval` ⑥ 멱등: 같은 주문·같은 kind의 `pending` 카드가 있으면(문의 연결 여부 무관) 그 카드 + `existing: true` ⑦ AP-03은 반품 `refund_pending`만(검수 전이면 409 `PRECONDITION`, `details.hint: "inspection_first"`) |
+| `RISK_HOLD` | 해당 없음(A-04에는 변경 도구가 없고 카드는 셀러 요청 턴에서만) |
 
 ---
 
@@ -528,8 +711,20 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 ```
 - 큐에 넣고 바로 응답. 워커 1개가 순차 처리(아키텍처 10장).
 
+### `POST /assistant-turns` (`X-Service-Token`) — A-04 턴 실행
+```json
+// 요청 (backend가 보냄)
+{ "turn_id": 14 }
+// 202
+{ "accepted": true, "queue_position": 1 }
+// 200 (같은 turn_id가 이미 큐/실행 중)
+{ "accepted": false, "reason": "duplicate" }
+```
+- A-01과 **같은 순차 워커**에 넣는다. 큐에 A-01 run과 A-04 턴이 같이 기다리면 A-01을 먼저 꺼낸다(에이전트-구성 7-8). 실제 LLM 호출 간격 `LLM_MIN_INTERVAL_SEC`도 공유.
+- 처리: `PATCH …/assistant-turns/{id} {running}` → `GET …/context` → cs_mcp(`CS_MCP_PROFILE=assistant`, `CS_ASSISTANT_TURN_ID`) → LLM/가짜 루프 최대 `ASSISTANT_MAX_LLM_CALLS`(3) → `PATCH … {succeeded|failed}`(5-2). 단계 이벤트는 agent가 직접 내지 않는다(backend가 도구 호출에서 냄, D-036).
+
 ### `GET /health` (인증 없음)
-200 `{ "ok": true, "fake_mode": true, "models": ["…:free", "…:free"], "queue_length": 0, "current_run_id": null }`
+200 `{ "ok": true, "fake_mode": true, "models": ["…:free", "…:free"], "queue_length": 0, "current_run_id": null, "current_turn_id": null }`
 
 ---
 
@@ -584,7 +779,7 @@ fee_text: 판매자 부담이면 `판매자 부담`, 고객 부담이면 `6,000�
 
 ---
 
-## 9. 엔드포인트 요약 (backend 54개 + agent 2개)
+## 9. 엔드포인트 요약 (backend 68개 + agent 3개)
 
 | 그룹 | 수 | 엔드포인트 |
 |---|---|---|
@@ -594,7 +789,8 @@ fee_text: 판매자 부담이면 `판매자 부담`, 고객 부담이면 `6,000�
 | 주문·반품·상품 | 10 | `GET /api/orders`, `GET /api/orders/{order_no}`, `POST /api/orders/{order_no}/relabel-done`, `GET /api/returns`, `GET /api/returns/{id}`, `POST /api/returns/{id}/picked-up`, `POST /api/returns/{id}/inspection`, `GET /api/products`, `GET /api/products/{id}`, `GET /api/shipping/today` |
 | 가상 시계 | 3 | `GET /api/clock`, `PUT /api/clock`, `DELETE /api/clock` |
 | 알림·감시·현황 | 6 | `GET /api/notifications`, `POST /api/notifications/{id}/read`, `POST /api/monitor/run`, `GET /api/dashboard`, `GET /api/llm-usage`, `GET /api/health` |
-| 내부(agent용) | 5 | `GET /api/internal/inquiries/{id}/context`, `PATCH /api/internal/agent-runs/{run_id}`, `POST /api/internal/llm-calls`, `PATCH /api/internal/llm-calls/{call_id}`, `POST /api/internal/agent-pause` |
-| 에이전트 도구 | 18 | `POST /api/agent-tools/{tool_name}` × 18 (mcp-도구-목록) |
-| **backend 합계** | **54** | |
-| agent 서비스(:8200) | 2 | `POST /runs`, `GET /health` |
+| 셀러 비서(A-04) | 4 | `POST /api/assistant/turns`, `GET /api/assistant/turns/{turn_id}/events`, `GET /api/assistant/conversations/{id}`(2차), `GET /api/assistant/budget`(2차) |
+| 내부(agent용) | 7 | `GET /api/internal/inquiries/{id}/context`, `PATCH /api/internal/agent-runs/{run_id}`, `POST /api/internal/llm-calls`, `PATCH /api/internal/llm-calls/{call_id}`, `POST /api/internal/agent-pause`, `GET /api/internal/assistant-turns/{turn_id}/context`, `PATCH /api/internal/assistant-turns/{turn_id}` |
+| 에이전트 도구 | 26 | `POST /api/agent-tools/{tool_name}` × 26 (mcp-도구-목록: A-01 18 + A-04 신규 8) |
+| **backend 합계** | **68** | |
+| agent 서비스(:8200) | 3 | `POST /runs`, `POST /assistant-turns`, `GET /health` |
