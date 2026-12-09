@@ -55,7 +55,7 @@ src/
 | 반품·검수 | `/returns?no=` | `GET /returns`, `POST /returns/{id}/picked-up`, `POST /returns/{id}/inspection` |
 | 상품 상세 | `/products?id=` | `GET /products`, `GET /products/{id}` |
 | 데모: 시각 설정 | `/clock` | `GET/PUT/DELETE /clock` |
-| 고객 사이트 `/shop`(관리자와 별개 레이아웃·세션. `shop_customer` localStorage) | `/shop/login`, `/shop/orders`, `/shop/inquiry` | `GET /customer/customers`, `GET /customer/customers/{id}/orders`, `POST /customer/messages`(`order_no` 선택), `GET /customer/conversations/{id}/messages?after=`(1초 폴링). 시나리오 SC-01~05·데모 시각은 오른쪽 아래 '데모' 버튼에서만. mock 은 `src/api/mock/customer.ts`. `/customer`·`/simulator` 는 `/shop` 으로 이동 |
+| 고객센터 `/customer`(관리자와 별개 레이아웃·세션 `customer_session`) | `/customer` 한 화면 | 로그인(고객 선택) 후 2단: 왼쪽 내 주문(`GET /customer/customers/{id}/orders`, '이 주문 문의'), 오른쪽 문의 채팅(`POST /customer/messages` + `order_no`, `GET /customer/conversations/{id}/messages?after=` 1초 폴링, 답변 아래 주문 카드). 위쪽 '데모' 영역(접힘)에 SC-01~05·데모 시각. mock 은 `src/api/mock/customer.ts`. `/shop`·`/simulator` 는 `/customer` 로 이동 |
 | 셀러 비서 패널(모든 화면) | — | `POST /assistant/turns`, `GET /assistant/turns/{id}/events?after=` |
 
 ## 셀러 비서 패널 (api-spec 4-2)
