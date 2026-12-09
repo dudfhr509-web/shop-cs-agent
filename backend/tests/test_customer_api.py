@@ -37,8 +37,9 @@ def test_customer_window_sc01(client):
     ag.start()
     conv = client.get(f"/api/customer/conversations/{cust['id']}/messages").json()
     assert [i["sent_by"] for i in conv["items"]] == ["customer"] and conv["inquiry_status"] == "processing"
-    assert set(conv["items"][0]) == {"id", "inquiry_id", "sent_by", "body", "created_at", "has_attachment", "attachment_note"}
+    assert set(conv["items"][0]) == {"id", "inquiry_id", "sent_by", "body", "created_at", "has_attachment", "attachment_note", "order"}
 
+    assert conv["items"][0]["order"] is None  # 아직 주문 연결 전
     # 에이전트 답변(SC-01 흐름)
     ctx = ag.context()
     order_no, name = ctx["recent_orders"][0]["order_no"], ctx["customer"]["name"]
@@ -50,12 +51,15 @@ def test_customer_window_sc01(client):
     conv = client.get(f"/api/customer/conversations/{cust['id']}/messages").json()
     assert [(i["id"], i["sent_by"]) for i in conv["items"]] == [(1, "customer"), (2, "agent")]
     assert "12/12" in conv["items"][1]["body"] and conv["inquiry_status"] == "answered"
+    for it in conv["items"]:  # 문의에 연결된 주문 요약(고객에게 보이는 정보만)
+        assert it["order"] == {"order_no": order_no, "items_summary": it["order"]["items_summary"], "status": "shipped",
+                               "status_label": "발송", "tracking_no": sh["tracking_no"], "expected_arrival": "2026-12-12"}
     # after: 이미 본 것은 빠짐
     assert [i["id"] for i in client.get(f"/api/customer/conversations/{cust['id']}/messages?after=1").json()["items"]] == [2]
     assert client.get(f"/api/customer/conversations/{cust['id']}/messages?after=2").json()["items"] == []
     # 전화번호·초안·로그는 어디에도 없음
     raw = json.dumps(conv, ensure_ascii=False)
-    assert "010-" not in raw and "draft" not in raw and "tool_calls" not in raw
+    assert "010-" not in raw and "recipient" not in raw and "draft" not in raw and "tool_calls" not in raw
 
 
 def test_customer_window_hides_unsent(client):

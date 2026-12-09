@@ -8,7 +8,9 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import db
+from ..common import items_summary
 from ..errors import not_found
+from ..services.assistant import ORDER_STATUS_KO
 from . import clock_api, inquiries
 
 router = APIRouter(prefix="/api/customer", tags=["customer-window"])
@@ -49,6 +51,21 @@ def _timeline(conn, customer_id: int) -> list[dict]:
     return items
 
 
+def _order_card(conn, order_id, cache: dict):
+    """고객에게 이미 보이는 주문 정보만(전화번호·메모 제외). 없으면 None."""
+    if not order_id:
+        return None
+    if order_id not in cache:
+        o = db.one(conn, "SELECT id, order_no, status FROM orders WHERE id = ?", (order_id,))
+        sh = db.one(conn, "SELECT tracking_no, estimated_delivery_date FROM shipments WHERE order_id = ?", (order_id,))
+        cache[order_id] = None if not o else {
+            "order_no": o["order_no"], "items_summary": items_summary(conn, o["id"]), "status": o["status"],
+            "status_label": ORDER_STATUS_KO.get(o["status"], o["status"]),
+            "tracking_no": sh["tracking_no"] if sh else None,
+            "expected_arrival": sh["estimated_delivery_date"] if sh else None}
+    return cache[order_id]
+
+
 def _clean(i: dict) -> dict:
     return {k: v for k, v in i.items() if not k.startswith("_")}
 
@@ -76,5 +93,9 @@ def conversation(customer_id: int, after: int = Query(0, ge=0)):
         if not db.one(conn, "SELECT id FROM customers WHERE id = ?", (customer_id,)):
             raise not_found("고객을 찾을 수 없습니다.", {"customer_id": customer_id})
         items = _timeline(conn, customer_id)
+        order_of = {r["id"]: r["order_id"] for r in db.all_(conn, "SELECT id, order_id FROM inquiries WHERE customer_id = ?", (customer_id,))}
+        cache: dict = {}
+        for i in items:
+            i["order"] = _order_card(conn, order_of.get(i["inquiry_id"]), cache)
         last = db.one(conn, "SELECT status FROM inquiries WHERE customer_id = ? ORDER BY id DESC LIMIT 1", (customer_id,))
     return {"items": [_clean(i) for i in items if i["id"] > after], "inquiry_status": last["status"] if last else None}
