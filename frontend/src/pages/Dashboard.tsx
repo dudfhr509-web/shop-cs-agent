@@ -27,7 +27,7 @@ export default function Dashboard() {
         <button className="btn" onClick={async () => { setMon(await api.monitorRun()); bump(); }}>A-03 지금 점검</button>
       </div>
       {mon && <div className={'alert ' + (total ? 'warn' : 'info')}>{fmt(mon.ran_at)} 점검 완료 — 규칙 {mon.results.length}개, 새 알림 {total}건. {mon.results.map((x: any) => <span key={x.rule}><code>{x.rule}</code> {x.notifications} · </span>)}
-        {!total && <><br /><small>12/09 15:30 이후면 출고 마감 요약, 16:30 이후 라벨 미교체면 긴급 재알림이 생깁니다. <Link to="/clock">가상 시계</Link>에서 시각을 바꿔 보세요.</small></>}</div>}
+        {!total && <><br /><small>12/09 15:30 이후면 출고 마감 요약, 16:30 이후 라벨 미교체면 긴급 재알림이 생깁니다. <Link to="/clock">데모: 시각 설정</Link>에서 시각을 바꿔 보세요.</small></>}</div>}
       <div className="grid4">
         <Stat label="승인 대기 카드" ico="check" val={d.pending_approvals} sub="되돌리기 어려운 처리" to={['/approvals', '승인 대기 열기']} />
         <Stat label="사람 손이 남은 문의" ico="inbox" val={open} sub={`승인 대기 ${by.awaiting_approval} · 진행 ${by.in_progress} · 사람 ${by.needs_human}`} to={['/inquiries', '문의함 열기']} />

@@ -54,8 +54,8 @@ src/
 | 당일 출고 | `/shipping-today` | `GET /shipping/today` |
 | 반품·검수 | `/returns?no=` | `GET /returns`, `POST /returns/{id}/picked-up`, `POST /returns/{id}/inspection` |
 | 상품 상세 | `/products?id=` | `GET /products`, `GET /products/{id}` |
-| 가상 문의 넣기 | `/simulator` | `GET /customers`, `POST /inquiries` |
-| 가상 시계 | `/clock` | `GET/PUT/DELETE /clock` |
+| 데모: 시각 설정 | `/clock` | `GET/PUT/DELETE /clock` |
+| 고객 창(로그인 없음, 관리자 레이아웃 없음) | `/customer` | `GET /customer/customers`, `POST /customer/messages`, `GET /customer/conversations/{id}/messages?after=`(1초 폴링). 시나리오 SC-01~05 원문 버튼, 고르면 입력창에 채워짐. mock 은 `src/api/mock/customer.ts`(2.5초 뒤 예시 답변) |
 | 셀러 비서 패널(모든 화면) | — | `POST /assistant/turns`, `GET /assistant/turns/{id}/events?after=` |
 
 ## 셀러 비서 패널 (api-spec 4-2)

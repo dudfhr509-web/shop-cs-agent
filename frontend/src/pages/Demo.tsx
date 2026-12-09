@@ -1,67 +1,8 @@
-// 데모 도구: 가상 고객 문의 넣기(POST /api/inquiries) · 가상 시계(/api/clock)
+// 데모: 시각 설정(/api/clock). 고객 문의 넣기는 /customer 고객 창으로 옮겼다.
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { api, MODE, PHASE2 } from '../api';
-import { Badge, fmt } from '../lib/format';
+import { api, PHASE2 } from '../api';
+import { fmt } from '../lib/format';
 import { useLoad, useStore } from '../store';
-import { PRESETS } from './presets';
-
-export function Simulator() {
-  const { bump, toast } = useStore();
-  const nav = useNavigate();
-  const { data: customers } = useLoad(() => api.listCustomers(), []);
-  const [cur, setCur] = useState<(typeof PRESETS)[number] | null>(null);
-  const [cust, setCust] = useState(0);
-  const [ch, setCh] = useState('talktalk');
-  const [body, setBody] = useState('');
-  const [att, setAtt] = useState(false);
-  const [attNote, setAttNote] = useState('');
-  const [auto, setAuto] = useState(true);
-  const [out, setOut] = useState<any>(null);
-  useEffect(() => { if (!cust && customers?.items.length) setCust(customers.items[0].id); }, [customers, cust]);
-
-  // 프리셋 고객은 고객 코드(C-101 …)로 찾는다. 목 id(101)와 실제 시드 id(1)가 달라서.
-  const custIdOf = (p: (typeof PRESETS)[number]) => (customers?.items || []).find((c) => c.customer_code === 'C-' + p.cust)?.id ?? p.cust;
-  function choose(p: (typeof PRESETS)[number]) { setCur(p); setCust(custIdOf(p)); setCh(p.ch); setBody(p.body); setAtt(!!p.att); setAttNote(p.att || ''); }
-  async function send() {
-    if (!body.trim()) { toast('문의 원문을 입력하세요 (422 VALIDATION)'); return; }
-    try {
-      // 프리셋을 고른 그대로 보내면 시계를 프리셋 시각으로 먼저 맞춘다(1차-범위 6-1 #2)
-      if (cur && body.trim() === cur.body) { await api.putClock(cur.at); }
-      const r = await api.createInquiry({ customer_id: cust, channel: ch, body: body.trim(), has_attachment: att, attachment_note: att ? attNote : null, parent_inquiry_id: null, auto_process: auto });
-      setOut(r); bump();
-    } catch (e: any) { toast(e.code + ': ' + e.message); }
-  }
-  return (
-    <>
-      <div className="page-head"><div><h1>가상 고객 문의 넣기</h1><span className="muted">데모용 시뮬레이터. 고객이 톡톡·Q&amp;A로 문의를 보낸 것처럼 등록하면 에이전트(A-01)가 바로 처리합니다.</span></div></div>
-      <div className="grid2">
-        <div className="card"><h2>시나리오 프리셋</h2>
-          <p className="hint" style={{ marginTop: 0 }}>누르면 고객·채널·원문이 채워집니다. 그대로 등록하면 시계를 그 시나리오 접수 시각으로 먼저 맞춥니다.</p>
-          <div className="stack">{PRESETS.map((p) => (
-            <div key={p.sc} className="row" style={{ justifyContent: 'space-between', border: '1px solid #e5e7eb', borderRadius: 6, padding: '8px 10px' }}>
-              <span><b>{p.sc}</b> {p.label}<br /><small className="muted">접수 {fmt(p.at)}</small></span>
-              <button className="btn sm" onClick={() => choose(p)}>채우기</button>
-            </div>))}</div>
-        </div>
-        <div className="card"><h2>문의 내용</h2>
-          <label className="f">고객</label>
-          <select value={cust} onChange={(e) => setCust(Number(e.target.value))}>{(customers?.items || []).map((c) => <option key={c.id} value={c.id}>{c.customer_code} {c.name}{c.talktalk_id ? ' · 톡톡' : ''}{c.store_account_id ? ' · 스토어' : ''}</option>)}</select>
-          <label className="f">채널</label>
-          <select value={ch} onChange={(e) => setCh(e.target.value)}><option value="talktalk">네이버 톡톡</option><option value="qna">Q&amp;A·판매자센터</option><option value="phone">전화(메모)</option></select>
-          <label className="f">문의 원문</label><textarea value={body} onChange={(e) => setBody(e.target.value)} style={{ minHeight: 120 }} />
-          <div className="row" style={{ marginTop: 8 }}><label><input type="checkbox" checked={att} onChange={(e) => setAtt(e.target.checked)} /> 사진 첨부</label><input type="text" value={attNote} onChange={(e) => setAttNote(e.target.value)} placeholder="첨부 설명" style={{ flex: 1 }} /></div>
-          <div className="row" style={{ marginTop: 8 }}><label><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> 등록 즉시 에이전트 자동 처리</label></div>
-          <div className="row" style={{ marginTop: 12 }}><button className="btn primary" onClick={send}>문의 등록</button>
-            {cur && <button className="btn sm" onClick={async () => { await api.putClock(cur.at); bump(); toast('시계를 ' + fmt(cur.at) + '로 맞췄습니다.'); }}>시계를 {fmt(cur.at)}로 맞추기</button>}</div>
-          {out && <div className="alert ok" style={{ marginTop: 12 }}>등록됨 — 접수 {fmt(out.inquiry.received_at)}, 상태 <Badge map="inquiry" v={out.inquiry.status} />{out.run && <>, 에이전트 실행 <Badge map="run" v={out.run.status} /></>}{out.agent_error && <> · <span className="badge b-red">{out.agent_error}</span></>}<br />
-            {MODE === 'mock' && cur ? <>목 모드에서는 미리 처리해 둔 <Link to={'/inquiries?id=' + cur.inq}>문의 #{cur.inq} ({cur.sc})</Link>에서 "처리 과정 재생"으로 상태 변화를 봅니다.</>
-              : <a href="#" onClick={(e) => { e.preventDefault(); nav('/inquiries?id=' + out.inquiry.id); }}>문의 #{out.inquiry.id} 보기 →</a>}</div>}
-        </div>
-      </div>
-    </>
-  );
-}
 
 const PRE: [string, string, string][] = [
   ['SC-05', '2026-12-07T13:40:00+09:00', '월요일 포장 시간대(13~16시) 상품문의'],
@@ -86,11 +27,11 @@ export function ClockPage() {
   async function put(iso: string) { try { await api.putClock(iso); bump(); toast(fmt(iso) + '로 설정'); } catch (e: any) { toast(e.code + ': ' + e.message); } }
   return (
     <>
-      <div className="page-head"><div><h1>가상 시계</h1><span className="muted">데모에서 "금요일 밤 22:40", "출고 마감 20분 전"을 재현하려고 backend의 현재 시각을 옮깁니다. 설정한 시각부터 시계는 계속 흐릅니다.</span></div></div>
+      <div className="page-head"><div><h1>데모: 시각 설정</h1><span className="muted">데모에서 "금요일 밤 22:40", "출고 마감 20분 전"을 재현하려고 backend의 현재 시각을 옮깁니다. 설정한 시각부터 시계는 계속 흐릅니다.</span></div></div>
       <div className="grid2">
         <div className="card"><h2>현재 상태</h2>
           {c && <dl className="kv">
-            <dt>현재(가상)</dt><dd><b style={{ fontSize: 18 }}>{fmt(c.now, true)}</b></dd>
+            <dt>현재(데모 기준)</dt><dd><b style={{ fontSize: 18 }}>{fmt(c.now, true)}</b></dd>
             <dt>출처</dt><dd><code>{c.source}</code> {c.source === 'api' ? '(PUT으로 설정)' : c.source === 'env' ? '(.env APP_NOW)' : '(실제 시각)'}</dd>
             <dt>실제 시각</dt><dd>{fmt(c.real_now, true)}</dd><dt>차이</dt><dd>{c.offset_sec}초</dd>
             <dt>영업시간</dt><dd>{c.is_business_hours ? <span className="badge b-green">영업시간</span> : <span className="badge b-red">영업시간 외</span>} <small className="muted">평일 10~17시, 점심 12~13시 제외</small></dd>

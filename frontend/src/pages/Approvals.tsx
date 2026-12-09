@@ -122,7 +122,7 @@ function Card({ a }: { a: Approval }) {
         <div className="sec"><h3>고객 문의 원문 <small className="muted">— 고객이 쓴 그대로 (에이전트 해석 아님)</small></h3>
           <div className="quote">{iq.body}</div>
           <small className="muted">{CHANNEL[iq.channel]} · 접수 {fmt(iq.received_at)} · <Link to={'/inquiries?id=' + iq.id}>문의 #{iq.id} 처리 내역 보기</Link></small>
-          {iq.has_attachment && <div className="row" style={{ marginTop: 8 }}><div className="photo">첨부 사진<br />{iq.attachment_note}<br />(가상 이미지)</div></div>}
+          {iq.has_attachment && <div className="row" style={{ marginTop: 8 }}><div className="photo">첨부 사진<br />{iq.attachment_note}<br />(예시 이미지)</div></div>}
         </div>
       )}
 

@@ -12,7 +12,7 @@ const GROUPS: { key: string; label: string; icon: string; title: string; desc: s
   { key: 'home', label: '현황', icon: 'home', title: '현황', desc: '오늘 처리할 일 · 알림', items: [['/dashboard', '현황', 'home']] },
   { key: 'cs', label: 'CS', icon: 'inbox', title: 'CS 처리', desc: '문의 · 에이전트 결과 · 승인', items: [['/inquiries', '문의함', 'inbox', 'inq'], ['/approvals', '승인 대기', 'check', 'apv']] },
   { key: 'order', label: '주문', icon: 'box', title: '주문·출고', desc: '주문 · 당일 출고 · 반품', items: [['/orders', '주문 조회', 'list'], ['/shipping-today', '당일 출고', 'truck', 'ship'], ['/returns', '반품·검수', 'undo'], ['/products', '상품 상세', 'tag']] },
-  { key: 'demo', label: '데모', icon: 'flask', title: '데모 도구', desc: '시연용 가상 입력 · 시계', items: [['/simulator', '가상 문의 넣기', 'msg'], ['/clock', '가상 시계', 'clock']] },
+  { key: 'demo', label: '데모', icon: 'flask', title: '데모 도구', desc: '시연용 시각 설정', items: [['/clock', '데모: 시각 설정', 'clock']] },
 ];
 const UI_KEY = 'shopcs_ui';
 function loadUi(): { menuOff?: boolean; asstOff?: boolean } { try { return JSON.parse(localStorage.getItem(UI_KEY) || '{}'); } catch { return {}; } }
@@ -56,12 +56,13 @@ export default function Layout({ children }: { children: ReactNode }) {
         <label className="tb-search"><Icon n="search" />
           <input placeholder="주문번호, 고객명으로 주문 찾기" onKeyDown={(e) => { if (e.key === 'Enter') nav('/orders?q=' + encodeURIComponent((e.target as HTMLInputElement).value.trim())); }} />
           <kbd>Enter</kbd></label>
-        <div className="tb-clock"><b>{clock ? fmt(clock.now) + (clock.source === 'api' ? ' (가상 시각)' : '') : ''}</b>
+        <div className="tb-clock"><b>{clock ? fmt(clock.now) : ''}</b>
           {clock && <span className="row">
+            {clock.source !== 'real' && <span className="badge b-purple" title="데모용으로 시각을 바꿔 둔 상태입니다">데모 모드</span>}
             {clock.is_business_hours ? <span className="badge b-green">영업시간</span> : <span className="badge b-red">영업시간 외</span>}
             {clock.before_shipping_cutoff ? <span className="badge b-blue">출고 마감 전</span> : <span className="badge b-gray">출고 마감 후</span>}
           </span>}</div>
-        <Link className="tb-icon" to="/clock" title="가상 시계"><Icon n="clock" /></Link>
+        <Link className="tb-icon" to="/clock" title="데모: 시각 설정"><Icon n="clock" /></Link>
         <Link className="tb-icon" to="/dashboard" title={`알림 ${dash?.unread_notifications || 0}건 안 읽음`}><Icon n="bell" />{dash?.unread_notifications ? <span className="dot" /> : null}</Link>
         <button className={'tb-asst' + (asstOff ? '' : ' on')} onClick={() => setUi({ asstOff: !asstOff })} title="셀러 비서 패널 열기/닫기"><Icon n="spark" />셀러 비서</button>
         <div className="tb-user"><span className={'avatar ' + user.role}>{user.name[0]}</span><div><b>{user.name}</b><small>{user.role === 'owner' ? '대표 · 승인 권한' : '파트타임 · 승인 불가'}</small></div></div>

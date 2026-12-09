@@ -3,6 +3,7 @@ import { http, qs, TOKEN_KEY } from './client';
 // @ts-ignore 목 데이터는 JS(시안에서 옮김)
 import * as DB from './mock/db.js';
 import * as MA from './mock/assistant';
+import * as MC from './mock/customer';
 import type {
   Approval, ApprovalSummary, Clock, Customer, Inquiry, InquirySummary, Order, Page, PageContext, Return,
   TurnCreated, TurnEvents, User,
@@ -98,7 +99,14 @@ export const api = {
   monitorRun: (): Promise<any> => (MODE === 'real' ? http('POST', '/monitor/run', {}) : m(() => MOCK.monitorRun())),
   dashboard: (): Promise<any> => (MODE === 'real' ? composeDashboard() : m(() => MOCK.dashboard())),
 
-  // 4-1. 가상 시계
+  // 고객 창(로그인 없음, D-048). mock 은 ./mock/customer.ts 의 가짜 응답
+  customerList: (): Promise<{ items: any[] }> => (MODE === 'real' ? http('GET', '/customer/customers') : m(() => MC.customers(MOCK.listCustomers().items))),
+  customerSend: (b: { customer_id: number; body: string; has_attachment: boolean; attachment_note: string | null; demo_at: string | null }): Promise<{ inquiry_id: number; message_id: number }> =>
+    (MODE === 'real' ? http('POST', '/customer/messages', b) : m(() => MC.send(b))),
+  customerMessages: (cid: number, after: number): Promise<{ items: any[]; inquiry_status: string | null }> =>
+    (MODE === 'real' ? http('GET', `/customer/conversations/${cid}/messages?after=${after}`) : m(() => MC.messages(cid, after))),
+
+  // 4-1. 시각 설정(데모)
   getClock: (): Promise<Clock> => (MODE === 'real' ? http('GET', '/clock') : m(() => MOCK.getClock())),
   putClock: (now: string): Promise<Clock> => (MODE === 'real' ? http('PUT', '/clock', { now }) : m(() => MOCK.putClock(now))),
   deleteClock: (): Promise<Clock> => (MODE === 'real' ? http('DELETE', '/clock') : m(() => MOCK.deleteClock())),

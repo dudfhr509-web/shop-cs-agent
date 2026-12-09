@@ -57,7 +57,7 @@ export function Returns() {
   }
   return (
     <>
-      <div className="page-head"><div><h1>반품·검수</h1><span className="muted">회수 완료 처리(가상 택배)와 검수 결과 입력. 반품 검수에 "이상 없음/불량 확인"을 넣으면 AP-03 환불 카드가 자동으로 생깁니다.</span></div></div>
+      <div className="page-head"><div><h1>반품·검수</h1><span className="muted">회수 완료 처리와 검수 결과 입력. 반품 검수에 "이상 없음/불량 확인"을 넣으면 AP-03 환불 카드가 자동으로 생깁니다.</span></div></div>
       <div className="card tight"><table>
         <thead><tr><th>반품번호</th><th>주문</th><th>상품</th><th>사유</th><th>상태</th><th>부담</th><th>회수</th><th>처리</th></tr></thead>
         <tbody>{(data?.items || []).map((r) => {

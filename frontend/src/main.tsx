@@ -4,7 +4,8 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import Layout from './components/Layout';
 import Approvals from './pages/Approvals';
 import Dashboard from './pages/Dashboard';
-import { ClockPage, Simulator } from './pages/Demo';
+import Customer from './pages/Customer';
+import { ClockPage } from './pages/Demo';
 import Inquiries from './pages/Inquiries';
 import Login from './pages/Login';
 import { Products, Returns, ShippingToday } from './pages/Ops';
@@ -25,6 +26,8 @@ createRoot(document.getElementById('root')!).render(
       <StoreProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/customer" element={<Customer />} />
+          <Route path="/simulator" element={<Navigate to="/customer" replace />} />
           <Route element={<Private />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/inquiries" element={<Inquiries />} />
@@ -34,7 +37,6 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/shipping-today" element={<ShippingToday />} />
             <Route path="/returns" element={<Returns />} />
             <Route path="/products" element={<Products />} />
-            <Route path="/simulator" element={<Simulator />} />
             <Route path="/clock" element={<ClockPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

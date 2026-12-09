@@ -25,11 +25,11 @@ export default function Login() {
         <h1>문의는 에이전트가 처리하고,<br />결정은 대표가 승인합니다</h1>
         <p>배송조회·반품·주소 변경은 바로 처리하고, 환불·약속은 승인 카드로 올라옵니다.</p>
         <div className="hero-mock">
-          <div className="p">승인 대기<b>2건</b></div>
+          <div className="p">승인 대기<b>3건</b></div>
           <div className="p chatp"><i>셀러 비서</i><i className="me">승인 대기 요약해줘</i><i>도구 실행 2/2 단계 ✓</i><i>대기 카드 3건이에요.</i></div>
           <div className="p">오늘 자동 답변<b>3건</b></div>
         </div>
-        <div className="copy">가상 셀러 데모 · 실제 쇼핑몰과 연결되지 않습니다.</div>
+        <div className="copy">데모 환경 · 실제 쇼핑몰과 연결되지 않습니다.</div>
       </section>
       <section className="login-form">
         <div className="login-box">
