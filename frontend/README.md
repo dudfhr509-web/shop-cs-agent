@@ -11,7 +11,7 @@ npm run dev        # http://localhost:5173
 npm run build      # 타입 검사 + 빌드 (dist/)
 ```
 
-- 목 모드(기본)는 backend 없이 돈다. 로그인 화면에서 owner/staff를 고르고 비밀번호는 아무 값이나 넣으면 된다.
+- 목 모드(기본)는 backend 없이 돈다. 목 데이터의 ID는 실제 시드·시나리오 순서와 같다(문의 #1·APV-1 = 시드 SD-36·37 견적, 이후 SC-01→04→05→02→03 순으로 문의 #2~6, APV-2 AP-06·APV-3 AP-01·APV-4 AP-03). 로그인 화면에서 owner/staff를 고르고 비밀번호는 아무 값이나 넣으면 된다.
 - 실제 모드는 루트 `.env`에 `VITE_API_MODE=real`을 넣고 backend(:8000)를 먼저 띄운다. 비밀번호는 `.env`의 `SEED_PASSWORD`이다(코드에 없음).
 
 ## API 모드 전환 (환경변수 하나)
@@ -65,12 +65,13 @@ src/
   - 주문 상세 `order_detail+order_no`, 승인 카드 `approval_detail+approval_id`, 문의 상세 `inquiry_detail+inquiry_id(+order_no)`, 반품 `returns+return_no`, 상품 `products+product_id`, 당일 출고 `shipping_today`, 현황 `notifications`.
 - `step`은 같은 `n`을 마지막 상태로 덮어쓰고, 줄마다 `n/total`(가장 최근 `total`)로 그린다. `kind: context`는 "사전 조회 · LLM 아님" 표시.
 - 답변(`answer.text`)은 목록·굵게·인라인 코드만 그린다. 버튼은 `actions[]`(backend가 걸러 준 것)만 그리고, 누르면 해당 화면으로 이동만 한다.
+- 비서가 만든 카드는 `origin === 'assistant'`로 판별(`created_by` 아님)하고 `requested_by`·`request_text`를 보여 준다.
 - `approval_created`가 오면 메뉴 건수를 다시 읽고 알림을 띄운다. 대화는 메모리에만 둔다(1차, 대화 다시 열기는 2차).
 - 남은 호출은 `turn_started`·`turn_done`의 `budget`. 가짜 모드는 `assistant_used`를 세지 않는다(4-2).
 
 ## 완료 기준 확인 (목 모드)
 
-1. 로그인(owner) → 승인 대기 → APV-1 AP-01 **승인** → 실행 결과 4단계 표시, 문의 #2 후속 진행 중.
+1. 로그인(owner) → 승인 대기 → APV-3 AP-01 **승인** → 실행 결과 4단계 표시, 문의 #5 후속 진행 중.
 2. 주문 `ORD-20261204-0052` 상세 → 셀러 비서 T4 예시 → 단계 2/2 → APV-101 카드 생성 → 버튼으로 승인 카드 이동(비서 요청·요청 문장 표시).
-3. APV-7 AP-06은 `[단가 입력]` 같은 빈칸을 채워야 승인 버튼이 켜진다.
+3. APV-1 AP-06(시드 SD-37 견적 카드)은 `[단가]`·`[합계]` 빈칸을 채워야 승인 버튼이 켜진다.
 4. staff 로그인은 승인·반려 버튼이 꺼진다.

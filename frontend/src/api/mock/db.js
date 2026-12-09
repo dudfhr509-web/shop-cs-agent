@@ -2,7 +2,7 @@
 // 시안(docs/02-화면/common.js) 10~680행을 그대로 옮긴 목 데이터·목 API. api-spec 응답 모양 그대로.
 // 화면 코드는 여기를 직접 부르지 않고 src/api/index.ts 를 거친다.
 // ---------- 저장소 ----------
-var KEY = 'shopcs_mock_v1';
+var KEY = 'shopcs_mock_v2'; // v2: ID를 시드 순서(SD-37=APV-1, SD-36=문의 #1)로 맞춤
 var mem = {};
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return mem; } }
 function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { mem = s; } }
@@ -217,11 +217,11 @@ function build() {
     { id: 5, return_no: 'RT-1204-0005', order_no: 'ORD-20261201-0012', inquiry_id: null, kind: 'return', reason: 'change_of_mind', status: 'picked_up', fee_payer: 'customer', return_shipping_fee: 6000,
       items: [{ order_item_id: 221, product_name: '모던 사각 밀폐용기 5종 세트', option_name: '기본', unit_price: 19000, quantity: 1 }], exchange_option: null,
       pickup_date: '2026-12-07', pickup_tracking_no: 'HB-R-1204-0005', picked_up_at: T('2026-12-08T14:00:00'), inspection_result: null, inspection_note: null, inspected_at: null, refund_amount: null,
-      created_by: 'agent', created_at: T('2026-12-04T11:00:00'), updated_at: T('2026-12-08T14:00:00'), _inquiry_for_ap03: 3 },
-    { id: 9, return_no: 'RT-1209-0002', order_no: 'ORD-20261204-0031', inquiry_id: 2, kind: 'return', reason: 'defective', status: 'pending_approval', fee_payer: null, return_shipping_fee: 0,
+      created_by: 'agent', created_at: T('2026-12-04T11:00:00'), updated_at: T('2026-12-08T14:00:00'), _inquiry_for_ap03: 6 },
+    { id: 9, return_no: 'RT-1209-0002', order_no: 'ORD-20261204-0031', inquiry_id: 5, kind: 'return', reason: 'defective', status: 'pending_approval', fee_payer: null, return_shipping_fee: 0,
       items: [{ order_item_id: 311, product_name: '아카시아 원목 도마 L', option_name: 'L', unit_price: 32000, quantity: 1 }], exchange_option: null,
       pickup_date: null, pickup_tracking_no: null, picked_up_at: null, inspection_result: null, inspection_note: null, inspected_at: null, refund_amount: null,
-      created_by: 'agent', created_at: T('2026-12-09T10:20:40'), updated_at: T('2026-12-09T10:20:40'), _inquiry_for_ap03: 2 }
+      created_by: 'agent', created_at: T('2026-12-09T10:20:40'), updated_at: T('2026-12-09T10:20:40'), _inquiry_for_ap03: 5 }
   ];
   var retBy = {}; returns.forEach(function (r) { retBy[r.return_no] = r; });
 
@@ -253,7 +253,7 @@ function build() {
   function finishRun(q, at) { addLog(q, 'system', 'run_finished', '에이전트 처리 종료', at); }
 
   // SC-01
-  var q1 = inq(1, { channel: 'talktalk', status: 'answered', inquiry_type: 'Q-01', customer: cref(101), order_no: 'ORD-20261210-0087',
+  var q1 = inq(2, { channel: 'talktalk', status: 'answered', inquiry_type: 'Q-01', customer: cref(101), order_no: 'ORD-20261210-0087',
     body: '안녕하세요 그제 주문한 식기세트 언제 오나요?? 일요일에 집들이라 토요일엔 꼭 받아야 되는데ㅠㅠ 아직 배송중으로만 떠서요',
     has_attachment: false, attachment_note: null, received_at: T('2026-12-11T22:40:00'), updated_at: T('2026-12-11T22:41:02'), scenario: 'SC-01' });
   run(q1, 51, T('2026-12-11T22:40:03'), '배송 위치와 예상 도착일(12/12)을 안내했습니다.', 2);
@@ -263,30 +263,30 @@ function build() {
   addMsg(q1, { kind: 'reply', body: r1, sent_by: 'agent', created_at: T('2026-12-11T22:40:58') });
   addTool(q1, 51, 'add_inquiry_log', { note: '배송조회 – 예상 도착 안내' }, { log_id: 931 }, T('2026-12-11T22:40:59'), 6);
   addLog(q1, 'agent', 'note', '배송조회 – 예상 도착 안내', T('2026-12-11T22:40:59'));
-  addTool(q1, 51, 'set_inquiry_status', { status: 'answered', inquiry_type: 'Q-01' }, { inquiry_id: 1, status: 'answered', inquiry_type: 'Q-01' }, T('2026-12-11T22:41:00'), 5);
+  addTool(q1, 51, 'set_inquiry_status', { status: 'answered', inquiry_type: 'Q-01' }, { inquiry_id: 2, status: 'answered', inquiry_type: 'Q-01' }, T('2026-12-11T22:41:00'), 5);
   addLog(q1, 'agent', 'status_change', '상태 → 답변 완료(answered), 유형 Q-01', T('2026-12-11T22:41:00'));
   finishRun(q1, T('2026-12-11T22:41:02'));
 
   // SC-02
   var o31 = ord['ORD-20261204-0031'];
-  var q2 = inq(2, { channel: 'talktalk', status: 'awaiting_approval', inquiry_type: 'Q-02', customer: cref(102), order_no: o31.order_no,
+  var q2 = inq(5, { channel: 'talktalk', status: 'awaiting_approval', inquiry_type: 'Q-02', customer: cref(102), order_no: o31.order_no,
     body: '도마 받아서 두 번 썼는데 옆에 금이 쭉 갔어요 사진 보냅니다. 반품하고 환불받고 싶은데 이거 배송비 제가 내야 되나요? 제가 뭘 잘못 쓴 것도 아닌데...',
     has_attachment: true, attachment_note: '도마 가장자리 갈라짐 사진 1장 (SD-31)', received_at: T('2026-12-09T10:20:00'), updated_at: T('2026-12-09T10:21:05'), scenario: 'SC-02' });
   run(q2, 52, T('2026-12-09T10:20:03'), '불량 주장이라 AP-01 승인 카드를 만들고 접수 안내를 보냈습니다.', 3);
   var elig = { order_no: o31.order_no, order_status: 'delivered', delivered_at: o31.delivered_at, days_since_delivery: 2, within_7_days: true, reason: 'defective', kind: 'return', default_fee_payer: 'seller', auto_confirmable: false, required_approval: 'AP-01', notes: ['불량 주장은 대표 판정 필요'] };
   addTool(q2, 52, 'check_return_eligibility', { order_no: o31.order_no, reason: 'defective' }, elig, T('2026-12-09T10:20:18'), 14);
   addTool(q2, 52, 'create_approval', { kind: 'AP-01', summary: '수령 후 2일, 7일 이내. 사용 중 가장자리 갈라짐 사진 첨부. 불량 주장이며 기본 부담은 판매자.', action: { order_no: o31.order_no, items: [{ order_item_id: 311, quantity: 1 }], reason: 'defective', judgement: 'defective', fee_payer: 'seller' }, evidence: { days_since_delivery: 2, within_7_days: true } },
-    { approval_id: 1, kind: 'AP-01', status: 'pending', title: '불량 반품 판정 · 반품 배송비 부담 결정', return_no: 'RT-1209-0002', planned_steps: ['반품 확정(배송비 판매자 부담)', '회수 접수', '고객 답변 발송', '회수 안내 문자 발송'], existing: false }, T('2026-12-09T10:20:40'), 31);
-  addLog(q2, 'system', 'approval_created', '승인 카드 APV-1(AP-01) 생성, 반품 RT-1209-0002 승인 대기', T('2026-12-09T10:20:40'));
+    { approval_id: 3, kind: 'AP-01', status: 'pending', title: '불량 반품 판정 · 반품 배송비 부담 결정', return_no: 'RT-1209-0002', planned_steps: ['반품 확정(배송비 판매자 부담)', '회수 접수', '고객 답변 발송', '회수 안내 문자 발송'], existing: false }, T('2026-12-09T10:20:40'), 31);
+  addLog(q2, 'system', 'approval_created', '승인 카드 APV-3(AP-01) 생성, 반품 RT-1209-0002 승인 대기', T('2026-12-09T10:20:40'));
   var r2a = '이수아 고객님, 불편을 드려 죄송합니다. 보내주신 사진과 주문(아카시아 원목 도마 L) 확인했고, 반품 접수를 위해 담당자가 확인 중입니다. 배송비 부담 여부와 회수 일정은 확인되는 대로 바로 안내드리겠습니다.';
   addTool(q2, 52, 'send_reply', { body: r2a, purpose: 'answer' }, { message_id: msgId + 1, sent: true, blocked: false, reasons: [], approval_id: null, duplicate: false }, T('2026-12-09T10:21:00'), 22);
   addMsg(q2, { kind: 'reply', body: r2a, sent_by: 'agent', created_at: T('2026-12-09T10:21:00') });
-  addTool(q2, 52, 'set_inquiry_status', { status: 'awaiting_approval', inquiry_type: 'Q-02' }, { inquiry_id: 2, status: 'awaiting_approval', inquiry_type: 'Q-02' }, T('2026-12-09T10:21:02'), 5);
+  addTool(q2, 52, 'set_inquiry_status', { status: 'awaiting_approval', inquiry_type: 'Q-02' }, { inquiry_id: 5, status: 'awaiting_approval', inquiry_type: 'Q-02' }, T('2026-12-09T10:21:02'), 5);
   addLog(q2, 'agent', 'status_change', '상태 → 승인 대기(awaiting_approval), 유형 Q-02', T('2026-12-09T10:21:02'));
   finishRun(q2, T('2026-12-09T10:21:05'));
 
   var rt2 = retBy['RT-1209-0002'];
-  var a1 = mkApproval({ id: 1, kind: 'AP-01', title: '불량 반품 판정 · 반품 배송비 부담 결정',
+  var a1 = mkApproval({ id: 3, kind: 'AP-01', title: '불량 반품 판정 · 반품 배송비 부담 결정',
     summary: '수령 후 2일, 7일 이내. 고객이 "두 번 사용 후 옆에 금이 감" 사진 첨부. 불량으로 보이며 기본 부담은 판매자. 변심이 아니라 자동 확정 불가.',
     inquiry: { id: 2, channel: 'talktalk', body: q2.body, received_at: q2.received_at, has_attachment: true, attachment_note: q2.attachment_note },
     customer: { id: 102, name: mask('이수아') }, order: orderBrief(o31), return: null,
@@ -296,25 +296,25 @@ function build() {
     draft_reply: tplReturnConfirmed('이수아', 'seller', '2026-12-10'), warnings: [],
     editable_fields: ['fee_payer', 'judgement', 'reply_body'],
     reject_reasons: [{ code: 'photo_request', label: '사진 재요청', template_id: 'TPL_REJECT_PHOTO_REQUEST' }, { code: 'period_expired', label: '기간 초과 불가', template_id: 'TPL_REJECT_PERIOD_EXPIRED' }, { code: 'manual', label: '사람이 직접 처리', template_id: null }],
-    created_by: 'agent', created_at: T('2026-12-09T10:20:40'), inquiry_id: 2, order_no: o31.order_no });
+    created_by: 'agent', created_at: T('2026-12-09T10:20:40'), inquiry_id: 5, order_no: o31.order_no });
   if (a1.status === 'approved') {
     var payer = (a1.edits && a1.edits.fee_payer) || 'seller';
     rt2.status = 'pickup_scheduled'; rt2.fee_payer = payer; rt2.return_shipping_fee = payer === 'customer' ? 6000 : 0; rt2.pickup_date = '2026-12-10'; rt2.pickup_tracking_no = 'HB-R-1209-0002'; rt2.updated_at = a1.decided_at;
     if (a1.edits && a1.edits.judgement) rt2.reason = a1.edits.judgement;
     q2.status = 'in_progress'; q2.updated_at = a1.decided_at;
-    addLog(q2, 'seller', 'approval_decided', 'APV-1 ' + (a1.edits ? '수정 후 승인' : '승인') + ' (부담: ' + PAYER[payer] + ')', a1.decided_at, null, a1.decided_by);
+    addLog(q2, 'seller', 'approval_decided', 'APV-3 ' + (a1.edits ? '수정 후 승인' : '승인') + ' (부담: ' + PAYER[payer] + ')', a1.decided_at, null, a1.decided_by);
     addLog(q2, 'executor', 'executed', 'confirm_return → schedule_pickup(12/10) 실행', a1.decided_at);
-    addMsg(q2, { kind: 'reply', body: (a1.edits && a1.edits.reply_body) || tplReturnConfirmed('이수아', payer, '2026-12-10'), sent_by: 'executor', template_id: (a1.edits && a1.edits.reply_body) ? null : 'TPL_RETURN_CONFIRMED', approval_id: 1, created_at: a1.decided_at });
-    addMsg(q2, { kind: 'sms', body: '[새벽살림상점] 주문 ORD-20261204-0031의 반품 회수가 12/10(목) 예정입니다. 받으신 박스에 담아 문 앞에 두세요.', sent_by: 'executor', template_id: 'SMS_PICKUP_SCHEDULED', purpose: 'notice', approval_id: 1, created_at: a1.decided_at });
+    addMsg(q2, { kind: 'reply', body: (a1.edits && a1.edits.reply_body) || tplReturnConfirmed('이수아', payer, '2026-12-10'), sent_by: 'executor', template_id: (a1.edits && a1.edits.reply_body) ? null : 'TPL_RETURN_CONFIRMED', approval_id: 3, created_at: a1.decided_at });
+    addMsg(q2, { kind: 'sms', body: '[새벽살림상점] 주문 ORD-20261204-0031의 반품 회수가 12/10(목) 예정입니다. 받으신 박스에 담아 문 앞에 두세요.', sent_by: 'executor', template_id: 'SMS_PICKUP_SCHEDULED', purpose: 'notice', approval_id: 3, created_at: a1.decided_at });
     addLog(q2, 'executor', 'status_change', '상태 → 후속 진행 중(in_progress)', a1.decided_at);
   } else if (a1.status === 'rejected') {
     rt2.status = 'rejected'; rt2.updated_at = a1.decided_at;
-    addLog(q2, 'seller', 'approval_decided', 'APV-1 반려 (' + a1.reject_reason + ')', a1.decided_at, null, a1.decided_by);
+    addLog(q2, 'seller', 'approval_decided', 'APV-3 반려 (' + a1.reject_reason + ')', a1.decided_at, null, a1.decided_by);
     if (a1.reject_reason === 'manual') { q2.status = 'needs_human'; }
     else {
       q2.status = 'answered';
       var rb = (a1.execution_result && a1.execution_result.reply_body) || (a1.reject_reason === 'photo_request' ? tplRejectPhoto('이수아', o31.order_no) : tplRejectPeriod('이수아'));
-      addMsg(q2, { kind: 'reply', body: rb, sent_by: 'executor', template_id: a1.reject_reason === 'photo_request' ? 'TPL_REJECT_PHOTO_REQUEST' : 'TPL_REJECT_PERIOD_EXPIRED', approval_id: 1, created_at: a1.decided_at });
+      addMsg(q2, { kind: 'reply', body: rb, sent_by: 'executor', template_id: a1.reject_reason === 'photo_request' ? 'TPL_REJECT_PHOTO_REQUEST' : 'TPL_REJECT_PERIOD_EXPIRED', approval_id: 3, created_at: a1.decided_at });
     }
     q2.updated_at = a1.decided_at;
   }
@@ -322,7 +322,7 @@ function build() {
 
   // SC-03
   var o12 = ord['ORD-20261201-0012'];
-  var q3 = inq(3, { channel: 'qna', status: 'in_progress', inquiry_type: 'Q-03', customer: cref(103), order_no: o12.order_no,
+  var q3 = inq(6, { channel: 'qna', status: 'in_progress', inquiry_type: 'Q-03', customer: cref(103), order_no: o12.order_no,
     body: '반품한 거 어제 들어갔다고 뜨던데 환불은 언제 돼요? 그리고 얼마 돌려받는지도 알려주세요. 19000원 짜리였는데 다 들어오는 거 맞죠?',
     has_attachment: false, attachment_note: null, received_at: T('2026-12-09T11:30:00'), updated_at: T('2026-12-09T11:31:04'), scenario: 'SC-03' });
   run(q3, 53, T('2026-12-09T11:30:03'), '검수 대기 상태와 차감 규칙을 안내하고 셀러에게 알렸습니다.', 3);
@@ -335,12 +335,12 @@ function build() {
   addMsg(q3, { kind: 'reply', body: r3a, sent_by: 'agent', created_at: T('2026-12-09T11:30:58') });
   addTool(q3, 53, 'notify_seller', { title: 'RT-1204-0005 회수 완료, 검수 대기', body: '고객 환불 문의 있음. 예상 환불 10,000원(승인 전 미확정)', severity: 'warn', order_no: o12.order_no }, { notification_id: 11 }, T('2026-12-09T11:31:00'), 7);
   addLog(q3, 'agent', 'tool_call', '셀러 알림 (notify_seller)', T('2026-12-09T11:31:00'), 'notify_seller');
-  addTool(q3, 53, 'set_inquiry_status', { status: 'in_progress', inquiry_type: 'Q-03' }, { inquiry_id: 3, status: 'in_progress', inquiry_type: 'Q-03' }, T('2026-12-09T11:31:02'), 5);
+  addTool(q3, 53, 'set_inquiry_status', { status: 'in_progress', inquiry_type: 'Q-03' }, { inquiry_id: 6, status: 'in_progress', inquiry_type: 'Q-03' }, T('2026-12-09T11:31:02'), 5);
   addLog(q3, 'agent', 'status_change', '상태 → 후속 진행 중(in_progress), 유형 Q-03', T('2026-12-09T11:31:02'));
   finishRun(q3, T('2026-12-09T11:31:04'));
 
   // 반품 상태 변화(회수 완료·검수) → AP-03 카드
-  var nextApId = 3;
+  var nextApId = 6;
   [rt5, rt2].forEach(function (r) {
     var x = rs[r.return_no] || {};
     if (x.picked_up_at && r.status === 'pickup_scheduled') { r.status = 'picked_up'; r.picked_up_at = x.picked_up_at; r.updated_at = x.picked_up_at; }
@@ -351,7 +351,7 @@ function build() {
       if (x.inspection.result === 'customer_damage') { r.status = 'inspected'; return; }
       r.status = 'refund_pending';
       var o = ord[r.order_no]; var bd = calcRefund(o, r);
-      var apId = r.return_no === 'RT-1204-0005' ? 3 : 4;
+      var apId = r.return_no === 'RT-1204-0005' ? 4 : 5;
       var nm = qq.customer.name;
       var a3 = mkApproval({ id: apId, kind: 'AP-03', title: '환불 ' + won(bd.refund_amount) + ' 실행',
         summary: '반품 ' + r.return_no + ' 검수 "' + ({ ok: '이상 없음', defect_confirmed: '불량 확인' })[x.inspection.result] + '". 규칙 계산 결과 환불 ' + won(bd.refund_amount) + '. ' + (bd.notes[0] || ''),
@@ -385,7 +385,7 @@ function build() {
 
   // SC-04
   var o44 = ord['ORD-20261209-0044'];
-  var q4 = inq(4, { channel: 'talktalk', status: 'in_progress', inquiry_type: 'Q-05', customer: cref(104), order_no: o44.order_no,
+  var q4 = inq(3, { channel: 'talktalk', status: 'in_progress', inquiry_type: 'Q-05', customer: cref(104), order_no: o44.order_no,
     body: '헉 주소를 회사로 해놨어요ㅠㅠ 오늘 연차라 집으로 받아야 해요. 경기도 ○○시 ○○로 12, 101동 1203호로 바꿔주실 수 있나요? 아직 안 보내셨죠??',
     has_attachment: false, attachment_note: null, received_at: T('2026-12-09T15:40:00'), updated_at: T('2026-12-09T15:41:03'), scenario: 'SC-04' });
   run(q4, 54, T('2026-12-09T15:40:03'), '포장완료 주문의 배송지를 바꾸고 접수 안내만 보냈습니다. 라벨 교체 완료 후 완료 안내가 나갑니다.', 2);
@@ -397,7 +397,7 @@ function build() {
   addMsg(q4, { kind: 'reply', body: r4a, sent_by: 'agent', created_at: T('2026-12-09T15:40:58') });
   addTool(q4, 54, 'add_inquiry_log', { note: '포장완료 건 주소 변경 – 라벨 교체 대기, 완료 안내는 relabel-done 후' }, { log_id: 941 }, T('2026-12-09T15:40:59'), 6);
   addLog(q4, 'agent', 'note', '포장완료 건 주소 변경 – 라벨 교체 대기, 완료 안내는 relabel-done 후', T('2026-12-09T15:40:59'));
-  addTool(q4, 54, 'set_inquiry_status', { status: 'in_progress', inquiry_type: 'Q-05' }, { inquiry_id: 4, status: 'in_progress', inquiry_type: 'Q-05' }, T('2026-12-09T15:41:00'), 5);
+  addTool(q4, 54, 'set_inquiry_status', { status: 'in_progress', inquiry_type: 'Q-05' }, { inquiry_id: 3, status: 'in_progress', inquiry_type: 'Q-05' }, T('2026-12-09T15:41:00'), 5);
   addLog(q4, 'agent', 'status_change', '상태 → 후속 진행 중(in_progress), 유형 Q-05', T('2026-12-09T15:41:00'));
   finishRun(q4, T('2026-12-09T15:41:03'));
   o44.address_history = [{ at: T('2026-12-09T09:12:00'), by: '고객 주문', address: OLD_ADDR_0044 }, { at: T('2026-12-09T15:40:19'), by: 'A-01 에이전트 (update_shipping_address)', address: NEW_ADDR_0044 }];
@@ -411,7 +411,7 @@ function build() {
   }
 
   // SC-05
-  var q5 = inq(5, { channel: 'qna', status: 'awaiting_approval', inquiry_type: 'Q-04', customer: cref(105), order_no: null,
+  var q5 = inq(4, { channel: 'qna', status: 'awaiting_approval', inquiry_type: 'Q-04', customer: cref(105), order_no: null,
     body: '지난번에 산 거 잘 쓰고 있어요~ 이 밀폐용기 식세기 돌려도 되나요? 뚜껑도요? 그리고 화이트 L 품절이던데 언제 다시 들어와요? 3개 더 사려고요',
     has_attachment: false, attachment_note: null, received_at: T('2026-12-07T13:40:00'), updated_at: T('2026-12-07T13:41:05'), scenario: 'SC-05' });
   run(q5, 50, T('2026-12-07T13:40:03'), '스펙은 바로 답하고, 재입고 일정은 AP-06 승인 카드로 넘겼습니다.', 3);
@@ -424,7 +424,7 @@ function build() {
   addTool(q5, 50, 'create_approval', { kind: 'AP-06', summary: '화이트 L 재입고 일정 문의. 내부 메모는 "12월 말 입고 예정(미확정)"이라 날짜 약속은 대표 확인 필요.', action: { reply_body: d5, promises: [{ type: 'date', text: '재입고 날짜' }], order_no: null } },
     { approval_id: 2, kind: 'AP-06', status: 'pending', title: '재입고 일정 답변 확인', return_no: null, planned_steps: ['확인한 문장으로 고객 답변 발송'], existing: false }, T('2026-12-07T13:41:00'), 28);
   addLog(q5, 'system', 'approval_created', '승인 카드 APV-2(AP-06) 생성', T('2026-12-07T13:41:00'));
-  addTool(q5, 50, 'set_inquiry_status', { status: 'awaiting_approval', inquiry_type: 'Q-04' }, { inquiry_id: 5, status: 'awaiting_approval', inquiry_type: 'Q-04' }, T('2026-12-07T13:41:02'), 5);
+  addTool(q5, 50, 'set_inquiry_status', { status: 'awaiting_approval', inquiry_type: 'Q-04' }, { inquiry_id: 4, status: 'awaiting_approval', inquiry_type: 'Q-04' }, T('2026-12-07T13:41:02'), 5);
   addLog(q5, 'agent', 'status_change', '상태 → 승인 대기(awaiting_approval), 유형 Q-04', T('2026-12-07T13:41:02'));
   finishRun(q5, T('2026-12-07T13:41:05'));
   var a2 = mkApproval({ id: 2, kind: 'AP-06', title: '재입고 일정 답변 확인 (화이트 L)',
@@ -436,7 +436,7 @@ function build() {
     planned_steps: ['확인한 문장으로 고객 답변 발송(send_reply, 가드 생략)', '문의 종료'],
     draft_reply: d5, warnings: [], editable_fields: ['reply_body'],
     reject_reasons: [{ code: 'manual', label: '사람이 직접 처리', template_id: null }],
-    created_by: 'agent', created_at: T('2026-12-07T13:41:00'), inquiry_id: 5, order_no: null });
+    created_by: 'agent', created_at: T('2026-12-07T13:41:00'), inquiry_id: 4, order_no: null });
   if (a2.status === 'approved') {
     addLog(q5, 'seller', 'approval_decided', 'APV-2 ' + (a2.edits ? '수정 후 승인' : '승인'), a2.decided_at, null, a2.decided_by);
     addMsg(q5, { kind: 'reply', body: (a2.edits && a2.edits.reply_body) || d5, sent_by: 'executor', approval_id: 2, created_at: a2.decided_at });
@@ -448,18 +448,18 @@ function build() {
   }
 
   // SC-06 배경 시드: 오세린 단체 견적 문의(SD-36) + AP-06 견적 카드(SD-37). 단가·합계 칸이 비어 있어 대표가 채워야 발송
-  var q6 = inq(6, { channel: 'talktalk', status: 'awaiting_approval', inquiry_type: 'Q-07', customer: cref(106), order_no: null,
+  var q6 = inq(1, { channel: 'talktalk', status: 'awaiting_approval', inquiry_type: 'Q-07', customer: cref(106), order_no: null,
     body: '안녕하세요, 회사 송년회 선물로 아카시아 원목 도마 L 20개 단체 주문하려고 하는데요 15% 정도 할인 가능할까요? 견적 부탁드려요',
     has_attachment: false, attachment_note: null, received_at: T('2026-12-09T09:40:00'), updated_at: T('2026-12-09T09:41:10'), scenario: 'SC-06' });
   run(q6, 56, T('2026-12-09T09:40:03'), '대량구매 견적은 금액 약속이라 AP-06 카드를 만들었습니다.', 2);
   addTool(q6, 56, 'get_product', { product_id: 11 }, { id: 11, name: '아카시아 원목 도마 L', price: 32000, stock: 17 }, T('2026-12-09T09:40:20'), 11);
-  var d6 = '오세린 고객님, 단체 주문 문의 감사합니다. 아카시아 원목 도마 L 20개는 개당 [단가 입력], 합계 [합계 입력]으로 안내드립니다. 주문 방법은 확정 후 다시 안내드리겠습니다.';
+  var d6 = '오세린 고객님, 단체 주문 문의 감사합니다. 아카시아 원목 도마 L 20개는 개당 [단가], 합계 [합계]으로 안내드립니다. 주문 방법은 확정 후 다시 안내드리겠습니다.';
   addTool(q6, 56, 'create_approval', { kind: 'AP-06', summary: '도마 L 20개 단체 견적, 고객 희망 할인 15%', action: { reply_body: d6, promises: [{ type: 'amount', text: '단가·합계' }], order_no: null } },
-    { approval_id: 7, kind: 'AP-06', status: 'pending', title: '대량구매 견적 답변', existing: false }, T('2026-12-09T09:41:00'), 27);
-  addLog(q6, 'system', 'approval_created', '승인 카드 APV-7(AP-06) 생성', T('2026-12-09T09:41:00'));
-  addTool(q6, 56, 'set_inquiry_status', { status: 'awaiting_approval', inquiry_type: 'Q-07' }, { inquiry_id: 6, status: 'awaiting_approval', inquiry_type: 'Q-07' }, T('2026-12-09T09:41:05'), 5);
+    { approval_id: 1, kind: 'AP-06', status: 'pending', title: '대량구매 견적 답변', existing: false }, T('2026-12-09T09:41:00'), 27);
+  addLog(q6, 'system', 'approval_created', '승인 카드 APV-1(AP-06) 생성', T('2026-12-09T09:41:00'));
+  addTool(q6, 56, 'set_inquiry_status', { status: 'awaiting_approval', inquiry_type: 'Q-07' }, { inquiry_id: 1, status: 'awaiting_approval', inquiry_type: 'Q-07' }, T('2026-12-09T09:41:05'), 5);
   finishRun(q6, T('2026-12-09T09:41:10'));
-  var a7 = mkApproval({ id: 7, kind: 'AP-06', title: '대량구매 견적 답변 (도마 L 20개)',
+  var a7 = mkApproval({ id: 1, kind: 'AP-06', title: '대량구매 견적 답변 (도마 L 20개)',
     summary: '아카시아 원목 도마 L 20개 단체 주문 견적. 고객 희망 할인 15%. 금액 약속이라 단가·합계는 대표가 정해야 합니다(정가 32,000원, 재고 17개 — 3개 부족).',
     inquiry: { id: 6, channel: 'talktalk', body: q6.body, received_at: q6.received_at, has_attachment: false, attachment_note: null },
     customer: { id: 106, name: mask('오세린') }, order: null, return: null,
@@ -468,10 +468,10 @@ function build() {
     planned_steps: ['확인한 문장으로 고객 답변 발송(send_reply, 가드 생략)', '문의 종료'],
     draft_reply: d6, warnings: [], editable_fields: ['reply_body'],
     reject_reasons: [{ code: 'manual', label: '사람이 직접 처리', template_id: null }],
-    created_by: 'agent', origin: 'agent', created_at: T('2026-12-09T09:41:00'), inquiry_id: 6, order_no: null });
+    created_by: 'agent', origin: 'agent', created_at: T('2026-12-09T09:41:00'), inquiry_id: 1, order_no: null });
   if (a7.status === 'approved') {
-    addLog(q6, 'seller', 'approval_decided', 'APV-7 ' + (a7.edits ? '수정 후 승인' : '승인'), a7.decided_at, null, a7.decided_by);
-    addMsg(q6, { kind: 'reply', body: (a7.edits && a7.edits.reply_body) || d6, sent_by: 'executor', approval_id: 7, created_at: a7.decided_at });
+    addLog(q6, 'seller', 'approval_decided', 'APV-1 ' + (a7.edits ? '수정 후 승인' : '승인'), a7.decided_at, null, a7.decided_by);
+    addMsg(q6, { kind: 'reply', body: (a7.edits && a7.edits.reply_body) || d6, sent_by: 'executor', approval_id: 1, created_at: a7.decided_at });
     q6.status = 'closed'; q6.closed_at = a7.decided_at; q6.updated_at = a7.decided_at;
   } else if (a7.status === 'rejected') { q6.status = 'needs_human'; q6.updated_at = a7.decided_at; }
 
@@ -503,8 +503,8 @@ function build() {
 
   // 알림
   var noti = [
-    { id: 11, kind: 'seller_alert', severity: 'warn', title: 'RT-1204-0005 회수 완료, 검수 대기', body: '고객 환불 문의 있음. 예상 환불 10,000원(승인 전 미확정). 반품·검수 화면에서 검수 결과를 입력해 주세요.', inquiry_id: 3, order_no: 'ORD-20261201-0012', approval_id: null, return_id: 5, created_by: 'agent', created_at: T('2026-12-09T11:31:00') },
-    { id: 12, kind: 'relabel_required', severity: 'warn', title: '[라벨 교체] ORD-20261209-0044 주소 변경됨', body: "17:00 집하 전 라벨 재출력·교체 후 '라벨 교체 완료'를 눌러 주세요.", inquiry_id: 4, order_no: 'ORD-20261209-0044', approval_id: null, return_id: null, created_by: 'system', created_at: T('2026-12-09T15:40:19') }
+    { id: 11, kind: 'seller_alert', severity: 'warn', title: 'RT-1204-0005 회수 완료, 검수 대기', body: '고객 환불 문의 있음. 예상 환불 10,000원(승인 전 미확정). 반품·검수 화면에서 검수 결과를 입력해 주세요.', inquiry_id: 6, order_no: 'ORD-20261201-0012', approval_id: null, return_id: 5, created_by: 'agent', created_at: T('2026-12-09T11:31:00') },
+    { id: 12, kind: 'relabel_required', severity: 'warn', title: '[라벨 교체] ORD-20261209-0044 주소 변경됨', body: "17:00 집하 전 라벨 재출력·교체 후 '라벨 교체 완료'를 눌러 주세요.", inquiry_id: 3, order_no: 'ORD-20261209-0044', approval_id: null, return_id: null, created_by: 'system', created_at: T('2026-12-09T15:40:19') }
   ];
   (s.extraNoti || []).forEach(function (n) { noti.push(n); });
   var read = s.readNoti || [];
@@ -579,7 +579,7 @@ var API = {
     var at = nowIso(); var steps = [];
     if (req.decision === 'approve') {
       if (a.kind === 'AP-03' && req.edits && req.edits.refund_amount !== undefined && req.edits.refund_amount !== a.action.refund_amount && !req.edits.edit_reason) throw { code: 'VALIDATION', message: '금액을 바꾸면 사유를 입력해야 합니다.' };
-      if (a.kind === 'AP-06') { var body = (req.edits && req.edits.reply_body) || a.draft_reply; if (/\[[^\]]*입력\]/.test(body)) throw { code: 'VALIDATION', message: '약속 항목([ ] 칸)을 채워야 발송할 수 있습니다.' }; }
+      if (a.kind === 'AP-06') { var body = (req.edits && req.edits.reply_body) || a.draft_reply; if (/\[[^\]]{1,10}\]/.test(body)) throw { code: 'VALIDATION', message: '약속 항목([ ] 칸)을 채워야 발송할 수 있습니다.' }; }
       if (a.kind === 'AP-01') { var p = (req.edits && req.edits.fee_payer) || 'seller'; steps = [{ action: 'confirm_return', ok: true, detail: { return_no: a.action.return_no, fee_payer: p } }, { action: 'schedule_pickup', ok: true, detail: { pickup_date: '2026-12-10' } }, { action: 'send_reply', ok: true, detail: { template_id: (req.edits && req.edits.reply_body) ? null : 'TPL_RETURN_CONFIRMED' } }, { action: 'send_sms', ok: true, detail: { template_id: 'SMS_PICKUP_SCHEDULED' } }]; }
       if (a.kind === 'AP-03') { var amt = (req.edits && req.edits.refund_amount !== undefined) ? req.edits.refund_amount : a.action.refund_amount; steps = [{ action: 'execute_refund', ok: true, detail: { return_no: a.action.return_no, refund_amount: amt } }, { action: 'send_reply', ok: true, detail: { template_id: 'TPL_REFUND_DONE' } }, { action: 'send_sms', ok: true, detail: { template_id: 'SMS_REFUND_DONE' } }]; }
       if (a.kind === 'AP-06') steps = [{ action: 'send_reply', ok: true, detail: { reply_body_edited: !!(req.edits && req.edits.reply_body) } }];
@@ -612,7 +612,7 @@ var API = {
     if (!o) throw { code: 'NOT_FOUND', message: '주문이 없습니다.' };
     if (!o.relabel_required || o.status !== 'packed') throw { code: 'PRECONDITION', message: '라벨 교체가 필요한 주문이 아닙니다.' };
     var u = user(); setSt({ relabelDone: { at: nowIso(), by: u ? u.username : 'staff' } });
-    return { order_no: no, relabel_required: false, closed_inquiry_ids: [4], messages: [{ inquiry_id: 4, message_id: 0, template_id: 'TPL_ADDRESS_CHANGED' }] };
+    return { order_no: no, relabel_required: false, closed_inquiry_ids: [3], messages: [{ inquiry_id: 3, message_id: 0, template_id: 'TPL_ADDRESS_CHANGED' }] };
   },
   listReturns: function () { var db = build(); return { items: db.returns, total: db.returns.length, page: 1, size: 20 }; },
   pickedUp: function (returnNo) {
@@ -644,7 +644,7 @@ var API = {
     var o = API.getOrder('ORD-20261209-0044'); var s = st(); var extra = s.extraNoti || []; var made = 0;
     var isDemoDay = c.now.slice(0, 10) === '2026-12-09';
     if (isDemoDay && hm >= 990 && o.relabel_required && !extra.some(function (n) { return n.dedupe_key === 'relabel_late:ORD-20261209-0044'; })) {
-      extra.push({ id: 20, kind: 'cutoff_summary', severity: 'critical', title: '[재알림] 라벨 교체 미완료 – ORD-20261209-0044', body: '16:30이 지났는데 라벨 교체 완료가 없습니다. 17:00 집하 전에 교체해 주세요. 고객에게는 아직 완료 안내가 나가지 않았습니다.', inquiry_id: 4, order_no: 'ORD-20261209-0044', approval_id: null, return_id: null, created_by: 'monitor', created_at: c.now, dedupe_key: 'relabel_late:ORD-20261209-0044' });
+      extra.push({ id: 20, kind: 'cutoff_summary', severity: 'critical', title: '[재알림] 라벨 교체 미완료 – ORD-20261209-0044', body: '16:30이 지났는데 라벨 교체 완료가 없습니다. 17:00 집하 전에 교체해 주세요. 고객에게는 아직 완료 안내가 나가지 않았습니다.', inquiry_id: 3, order_no: 'ORD-20261209-0044', approval_id: null, return_id: null, created_by: 'monitor', created_at: c.now, dedupe_key: 'relabel_late:ORD-20261209-0044' });
       made = 1;
     }
     var summary = 0;

@@ -44,11 +44,11 @@ function hApprovals(cx: PageContext | null): Plan {
   if (!items.length) return { llm: 1, steps, text: '지금 승인 대기 카드는 **없어요**.', actions: [{ type: 'open_page', args: { page: 'approvals' } }] };
   const top = items[0];
   const full = A.getApproval(top.id);
-  const hole = /\[[^\]]*입력\]/.test(full.draft_reply);
+  const hole = /\[[^\]]{1,10}\]/.test(full.draft_reply);
   steps.push({ kind: 'tool', tool: 'get_approval', label: TOOL_LABEL.get_approval, res: 'APV-' + top.id + (hole ? ' · 초안에 빈칸 있음' : '') });
   const lines = items.map((a: any, i: number) => {
     let extra = '';
-    if (i === 0 && a.id === 7) extra = ' — 도마 L **20개** 단체 주문, 15% 할인 희망. 답변 초안의 **단가·합계 칸이 비어 있어** 금액을 넣어야 발송돼요.';
+    if (i === 0 && a.id === 1) extra = ' — 도마 L **20개** 단체 주문, 15% 할인 희망. 답변 초안의 **단가·합계 칸이 비어 있어** 금액을 넣어야 발송돼요.';
     else if (i === 0 && hole) extra = ' — 답변 초안에 비어 있는 칸이 있어요.';
     return `- **${a.kind} ${a.title}** · ${a.customer.name}${a.origin === 'assistant' ? ' (비서 요청)' : ''}${extra} · **${wait(a.waiting_minutes)}**째 대기`;
   });
@@ -69,7 +69,7 @@ function hReturn(cx: PageContext | null): Plan {
   if (r.status === 'pending_approval') {
     text = `이수아 고객 주문 **${no}**(아카시아 원목 도마 L) 반품은 **대표 승인 대기**예요.\n- 불량 주장(사진 첨부) · 수령 후 2일\n- AP-01 카드가 **${wait(ap?.waiting_minutes || 0)}**째 대기 중 (기본 부담: 판매자)\n- 고객에게는 접수 안내만 나갔어요.`;
   } else if (r.status === 'rejected') {
-    text = '이수아 고객 반품은 대표님이 **반려**했어요. 문의 #2는 사람 처리로 넘어갔어요.';
+    text = '이수아 고객 반품은 대표님이 **반려**했어요. 문의 #5는 사람 처리로 넘어갔어요.';
   } else {
     text = `이수아 고객 주문 **${no}** 반품은 **${lab('ret', r.status)}**예요.\n` +
       (r.fee_payer ? `- ${M.REASON[r.reason]} 반품 확정, 반품 배송비 ${M.PAYER[r.fee_payer]} 부담\n` : '') +
