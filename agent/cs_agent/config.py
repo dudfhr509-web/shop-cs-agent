@@ -1,0 +1,103 @@
+"""루트 .env 로드와 agent 설정값.
+
+비밀값(OPENROUTER_KEY, SERVICE_TOKEN)은 기본값을 두지 않는다. 값은 절대 로그에 찍지 않는다.
+"""
+from __future__ import annotations
+
+import logging
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+AGENT_DIR = Path(__file__).resolve().parent.parent  # agent/
+ROOT_DIR = AGENT_DIR.parent  # 레포 루트
+MCP_DIR = ROOT_DIR / "mcp"
+
+# 이미 설정된 환경변수(테스트 등)가 .env보다 우선
+load_dotenv(ROOT_DIR / ".env", override=False)
+
+log = logging.getLogger("cs_agent")
+
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+def _int(name: str, default: int) -> int:
+    raw = (os.getenv(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError as e:
+        raise ConfigError(f"{name}는 정수여야 합니다.") from e
+
+
+def _float(name: str, default: float) -> float:
+    raw = (os.getenv(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return float(raw)
+    except ValueError as e:
+        raise ConfigError(f"{name}는 숫자여야 합니다.") from e
+
+
+def parse_models(raw: str | None) -> list[str]:
+    return [m.strip() for m in (raw or "").split(",") if m.strip()]
+
+
+def check_free_models(models: list[str]) -> list[str]:
+    """`:free`로 끝나지 않는 모델 ID 목록을 돌려준다(CLAUDE.md 6번)."""
+    return [m for m in models if not m.endswith(":free")]
+
+
+@dataclass
+class Settings:
+    fake: bool = True
+    models: list[str] = field(default_factory=list)
+    openrouter_key: str = ""
+    service_token: str = ""
+    backend_url: str = "http://localhost:8000"
+    max_llm_calls: int = 4
+    min_interval_sec: float = 3.0
+    mcp_mock: str = ""
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        fake_raw = (os.getenv("LLM_FAKE") or "1").strip()
+        s = cls(
+            fake=fake_raw != "0",
+            models=parse_models(os.getenv("LLM_MODELS")),
+            openrouter_key=(os.getenv("OPENROUTER_KEY") or "").strip(),
+            service_token=(os.getenv("SERVICE_TOKEN") or "").strip(),
+            backend_url=((os.getenv("BACKEND_URL") or "").strip() or "http://localhost:8000").rstrip("/"),
+            max_llm_calls=_int("AGENT_MAX_LLM_CALLS", 4),
+            min_interval_sec=_float("LLM_MIN_INTERVAL_SEC", 3.0),
+            mcp_mock=(os.getenv("MCP_MOCK") or "").strip(),
+        )
+        return s
+
+    def validate(self) -> None:
+        """시작 시 검사. 문제가 있으면 ConfigError."""
+        if not self.service_token:
+            raise ConfigError("SERVICE_TOKEN이 비어 있습니다(.env).")
+        if self.max_llm_calls < 1:
+            raise ConfigError("AGENT_MAX_LLM_CALLS는 1 이상이어야 합니다.")
+        bad = check_free_models(self.models)
+        if self.fake:
+            # 가짜 모드에서는 모델을 부르지 않으므로 경고만 하고, 무료 아닌 모델은 목록에서 뺀다.
+            if bad:
+                log.warning("LLM_MODELS에 ':free'로 끝나지 않는 모델 %d개가 있어 제외합니다(가짜 모드라 계속 진행).", len(bad))
+                self.models = [m for m in self.models if m not in bad]
+            return
+        if bad:
+            raise ConfigError(f"LLM_MODELS에는 ':free' 모델만 쓸 수 있습니다. 무료가 아닌 모델 {len(bad)}개: {bad}")
+        if not self.models:
+            raise ConfigError("LLM_FAKE=0인데 LLM_MODELS가 비어 있습니다.")
+        if not self.openrouter_key:
+            raise ConfigError("LLM_FAKE=0인데 OPENROUTER_KEY가 비어 있습니다(.env).")
