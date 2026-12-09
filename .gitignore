@@ -1,0 +1,22 @@
+# 비밀값
+.env
+*.key
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+
+# Node
+node_modules/
+dist/
+
+# DB (가상 데이터는 시드 스크립트로 재생성)
+*.db
+*.db-shm
+*.db-wal
+
+# OS / 에디터
+.DS_Store
+Thumbs.db
+.vscode/
