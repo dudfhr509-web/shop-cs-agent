@@ -1,6 +1,6 @@
 """OpenRouter 클라이언트 (LLM_FAKE=0일 때만, 아키텍처 10장).
 
-- `:free` 모델만(config에서 시작 시 검사, 여기서도 한 번 더 막는다).
+- `:free` 모델과 `openrouter/free`만(D-021, config에서 시작 시 검사, 여기서도 한 번 더 막는다).
 - 호출 전 backend `POST /api/internal/llm-calls`로 예약 → allowed=false면 호출하지 않는다.
   예약 API가 없거나 실패해도 호출하지 않는다(무료 한도 보호가 먼저).
 - 실패·429 → `LLM_MODELS` 다음 모델로 **1회만** 넘긴다. 또 실패하면 LLMError로 멈춘다(재시도 반복 금지).
@@ -16,7 +16,6 @@ import logging
 import time
 from typing import Any, Callable
 
-import httpx
 import openai
 
 from .backend import BackendClient, BackendError
@@ -59,10 +58,11 @@ class OpenRouterLLM:
     """run 1개마다 만든다. 예비 모델로 넘어가면 그 run의 나머지 라운드도 그 모델을 쓴다."""
 
     def __init__(self, models: list[str], api_key: str, backend: BackendClient, run_id: int,
-                 min_interval_sec: float = 3.0, http_client: httpx.AsyncClient | None = None):
+                 min_interval_sec: float = 3.0, http_client: Any = None):
+        # http_client: openai SDK가 쓰는 HTTP 클라이언트(openai 3.x는 httpx2.AsyncClient). 테스트에서 MockTransport를 넣는다.
         bad = check_free_models(models)
         if bad or not models:
-            raise LLMError("LLM_CONFIG", "':free' 모델만 사용할 수 있습니다.")
+            raise LLMError("LLM_CONFIG", "':free' 모델과 openrouter/free만 사용할 수 있습니다.")
         if not api_key:
             raise LLMError("LLM_CONFIG", "OPENROUTER_KEY가 비어 있습니다.")
         self.models = models[:2]  # 기본 1개 + 예비 1개(한 번만 넘긴다)

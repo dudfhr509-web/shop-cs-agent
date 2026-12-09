@@ -51,9 +51,17 @@ def parse_models(raw: str | None) -> list[str]:
     return [m.strip() for m in (raw or "").split(",") if m.strip()]
 
 
+# OpenRouter 공식 무료 라우터(D-021). 이름이 `:free`로 끝나지 않지만 무료로 인정한다.
+FREE_ROUTER_IDS = frozenset({"openrouter/free"})
+
+
+def is_free_model(model: str) -> bool:
+    return model.endswith(":free") or model in FREE_ROUTER_IDS
+
+
 def check_free_models(models: list[str]) -> list[str]:
-    """`:free`로 끝나지 않는 모델 ID 목록을 돌려준다(CLAUDE.md 6번)."""
-    return [m for m in models if not m.endswith(":free")]
+    """무료가 아닌 모델 ID 목록을 돌려준다(CLAUDE.md 6번: `:free`로 끝나거나 `openrouter/free`)."""
+    return [m for m in models if not is_free_model(m)]
 
 
 @dataclass
@@ -92,11 +100,11 @@ class Settings:
         if self.fake:
             # 가짜 모드에서는 모델을 부르지 않으므로 경고만 하고, 무료 아닌 모델은 목록에서 뺀다.
             if bad:
-                log.warning("LLM_MODELS에 ':free'로 끝나지 않는 모델 %d개가 있어 제외합니다(가짜 모드라 계속 진행).", len(bad))
+                log.warning("LLM_MODELS에 무료가 아닌(':free'·openrouter/free 외) 모델 %d개가 있어 제외합니다(가짜 모드라 계속 진행).", len(bad))
                 self.models = [m for m in self.models if m not in bad]
             return
         if bad:
-            raise ConfigError(f"LLM_MODELS에는 ':free' 모델만 쓸 수 있습니다. 무료가 아닌 모델 {len(bad)}개: {bad}")
+            raise ConfigError(f"LLM_MODELS에는 ':free' 모델과 openrouter/free만 쓸 수 있습니다. 무료가 아닌 모델 {len(bad)}개: {bad}")
         if not self.models:
             raise ConfigError("LLM_FAKE=0인데 LLM_MODELS가 비어 있습니다.")
         if not self.openrouter_key:

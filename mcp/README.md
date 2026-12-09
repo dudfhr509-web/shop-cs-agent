@@ -74,7 +74,7 @@ agent에서 띄울 때: `StdioServerParameters(command=<python>, args=["-m", "cs
 - `check_return_eligibility`, `calc_refund_amount`(SC-03 → 10,000원), `update_shipping_address`(`packed` → `after_relabel`, 발송 후 → 409 `PRECONDITION` + `suggest_approval: AP-05`)는 문서 규칙대로 계산한다.
 - `send_reply`는 가드를 흉내 내지 않고 항상 `sent: true`. 가드는 backend에서 확인한다.
 - 입력은 목 모드에서만 JSON Schema로 검증(`VALIDATION`, `details.fields`). 실제 모드는 backend가 검증한다.
-- 정수 ID(`order_item_id` 등)는 문서 예시(상품 15, 옵션 41/42, FAQ 16, 주문 상품 221)에 맞췄고 나머지는 목용 값이라 실제 seed와 다를 수 있다.
+- ID·주소·시각·스펙은 `backend/seed/seed.py` 시드 값과 같다(D-024). 목은 상태를 저장하지 않고, 목 `send_reply`는 가드를 흉내 내지 않는다(항상 sent).
 
 ## 파일
 
