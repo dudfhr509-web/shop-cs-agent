@@ -324,6 +324,31 @@ def set_status(conn, inquiry_id, status, now_iso, actor="system", actor_name=Non
     summary = f"상태 {q['status']} → {status}" + (f" ({reason})" if reason else "")
     add_log(conn, inquiry_id, actor, "status_change", summary, now_iso, actor_name=actor_name,
             detail={"from": q["status"], "to": status, "reason": reason, "inquiry_type": new_type})
+    if status == "needs_human":
+        send_handoff_ack(conn, inquiry_id, now_iso)
+
+
+def send_handoff_ack(conn, inquiry_id, now_iso):
+    """사람 확인(needs_human)으로 넘어가는 모든 경로에서 고객에게 접수 안내를 한 번만(정해진 문구, LLM·가드 무관).
+    이미 고객에게 발송된 답변이 이 문의에 있으면(접수 안내 포함) 보내지 않는다."""
+    from . import clock, templates
+
+    if one(conn, "SELECT 1 FROM messages WHERE inquiry_id = ? AND status = 'sent' AND kind = 'reply'", (inquiry_id,)):
+        return None
+    q = one(conn, "SELECT customer_id FROM inquiries WHERE id = ?", (inquiry_id,))
+    now_dt = clock.parse(now_iso)
+    if clock.is_business_hours(now_dt):
+        contact = "영업시간(평일 10~17시) 내에 연락드립니다."
+    else:
+        nb = clock.next_business_day(now_dt.date())
+        contact = f"접수 시각이 영업시간 밖이라 다음 영업일({clock.ko_date(nb)})에 연락드립니다."
+    body = templates.render("TPL_HANDOFF_ACK", contact_text=contact)
+    mid = add_message(conn, inquiry_id=inquiry_id, customer_id=q["customer_id"], kind="reply",
+                      channel=reply_channel(conn, inquiry_id, q["customer_id"]), body=body, now_iso=now_iso,
+                      purpose="notice", template_id="TPL_HANDOFF_ACK", sent_by="executor")
+    add_log(conn, inquiry_id, "system", "message_sent", "사람 확인 전 접수 안내 자동 발송(TPL_HANDOFF_ACK)", now_iso,
+            detail={"message_id": mid, "template_id": "TPL_HANDOFF_ACK"})
+    return mid
 
 
 def add_notification(conn, kind, title, now_iso, body="", severity="info", created_by="system",

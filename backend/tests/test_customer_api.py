@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from .conftest import Agent, login
+from .conftest import Agent, login, svc
 
 SC01 = next(d for d in json.loads((Path(__file__).resolve().parents[1] / "seed" / "demo_inquiries.json")
                                   .read_text(encoding="utf-8")) if d["scenario"] == "SC-01")
@@ -92,3 +92,50 @@ def test_customer_orders_and_order_link(client):
     assert client.get(f"/api/inquiries/{r.json()['inquiry_id']}", headers=h).json()["order"]["order_no"] == mine
     it = client.get(f"/api/customer/conversations/{c102['id']}/messages").json()["items"][0]
     assert it["order"]["order_no"] == mine
+
+
+def _ask(client, code, body, demo_at):
+    c = next(c for c in client.get("/api/customer/customers").json()["items"] if c["customer_code"] == code)
+    r = client.post("/api/customer/messages", json={"customer_id": c["id"], "body": body, "demo_at": demo_at})
+    assert r.status_code == 201, r.text
+    return c["id"], r.json()["inquiry_id"], client.agent_calls[-1]
+
+
+def test_handoff_ack_on_needs_human(client):
+    """시나리오에 없는 문장 → needs_human이어도 고객에게 접수 안내 1건(TPL_HANDOFF_ACK), 중복 없음."""
+    from app import db
+    from app.common import send_handoff_ack
+
+    cid, iid, run_id = _ask(client, "C-104", "언제오나요", "2026-12-09T11:00:00+09:00")  # 영업시간 안
+    ag = Agent(client, iid, run_id)
+    ag.start()
+    ag.tool("set_inquiry_status", {"status": "needs_human", "reason": "의도 불명"})
+    ag.finish(1)
+    conv = client.get(f"/api/customer/conversations/{cid}/messages").json()
+    assert conv["inquiry_status"] == "needs_human"
+    assert [i["sent_by"] for i in conv["items"]] == ["customer", "executor"]
+    assert conv["items"][1]["body"] == ("문의 남겨 주셔서 감사합니다. 확인 후 답변드릴게요. 영업시간(평일 10~17시) 내에 연락드립니다.")
+    h = login(client)
+    logs = client.get(f"/api/inquiries/{iid}", headers=h).json()["logs"]
+    assert [l["action"] for l in logs].count("message_sent") == 1
+    with db.session(write=True) as conn:  # 다시 needs_human 경로를 타도 중복 없음
+        assert send_handoff_ack(conn, iid, "2026-12-09T11:05:00+09:00") is None
+    assert len(client.get(f"/api/customer/conversations/{cid}/messages").json()["items"]) == 2
+
+    # run 실패 경로 + 영업시간 밖 문구
+    cid2, iid2, run2 = _ask(client, "C-105", "도와주세요", "2026-12-11T22:40:00+09:00")
+    r = client.patch(f"/api/internal/agent-runs/{run2}", json={"status": "failed", "error_code": "LLM_ERROR"},
+                     headers=svc())
+    assert r.status_code == 200, r.text
+    items = client.get(f"/api/customer/conversations/{cid2}/messages").json()["items"]
+    assert [i["sent_by"] for i in items] == ["customer", "executor"]
+    assert "영업시간 밖" in items[1]["body"] and "12월 14일(월)" in items[1]["body"]
+
+    # 이미 고객에게 답변이 나간 문의는 보내지 않는다
+    cid3, iid3, run3 = _ask(client, "C-103", "문의", "2026-12-09T11:10:00+09:00")
+    ag = Agent(client, iid3, run3)
+    ag.start()
+    ag.tool("send_reply", {"body": "접수했습니다. 확인 후 안내드리겠습니다."})
+    ag.tool("set_inquiry_status", {"status": "needs_human", "reason": "사람 확인"})
+    ag.finish(2)
+    assert [i["sent_by"] for i in client.get(f"/api/customer/conversations/{cid3}/messages").json()["items"]] == ["customer", "agent"]

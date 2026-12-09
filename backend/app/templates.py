@@ -27,6 +27,7 @@ TEMPLATES = {
         "{customer_name} 고객님, 주문 {order_no} 배송지가 {address_text}로 변경되었고, "
         "포장된 상품의 송장도 새 주소로 교체를 마쳤습니다. 감사합니다."
     ),
+    "TPL_HANDOFF_ACK": "문의 남겨 주셔서 감사합니다. 확인 후 답변드릴게요. {contact_text}",
     "SMS_PICKUP_SCHEDULED": (
         "[" + STORE_NAME + "] 주문 {order_no}의 반품 회수가 {pickup_date} 예정입니다({carrier}). "
         "상품을 포장해 두시면 기사님이 방문합니다."
