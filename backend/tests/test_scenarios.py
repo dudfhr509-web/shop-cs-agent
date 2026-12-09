@@ -432,3 +432,21 @@ def test_sc06_assistant(client):
     assert rows == [("talktalk", "notice", "executor", None, "sent", "C-107")]
     assert db_count("SELECT COUNT(*) FROM messages") == msgs_before + 1
     assert db_count("SELECT COUNT(*) FROM llm_calls") == 0  # 실제 LLM 호출 0회
+
+
+def test_fee_burden_guard(client):  # 테스트들이 DB를 공유하므로 마지막에 둔다(대기 카드를 남김)
+    """D-054: 승인(AP-01) 대기 중에는 배송비 부담 주체를 확정하는 답변을 막는다. 승인 후 실행기 템플릿은 가드를 거치지 않는다."""
+    h = login(client)
+    ag = reg(client, h, "SC-02")
+    ag.start()
+    order_no = ag.context()["recent_orders"][0]["order_no"]
+    o = ag.tool("get_order", {"order_no": order_no})
+    el = ag.tool("check_return_eligibility", {"order_no": order_no, "reason": "defective"})
+    ag.tool("create_approval", {
+        "kind": "AP-01", "summary": "불량 주장, 판정·배송비 부담 승인 필요.",
+        "action": {"order_no": order_no, "items": [{"order_item_id": o["items"][0]["order_item_id"], "quantity": 1}],
+                   "reason": "defective", "judgement": "defective", "fee_payer": el["default_fee_payer"]},
+        "evidence": {k: el[k] for k in ("days_since_delivery", "within_7_days", "default_fee_payer")}})
+    for bad in ("왕복 배송비 6,000원은 당사 부담입니다.", "저희가 부담해 드리겠습니다.", "배송비는 무료로 처리됩니다."):
+        r = ag.tool("send_reply", {"body": bad})
+        assert r["blocked"] is True and "fee_burden_unconfirmed" in r["reasons"], bad

@@ -1,4 +1,4 @@
-"""답변 가드(에이전트-구성 3-3, mcp-도구-목록 14번). 1차는 사유 5개.
+"""답변 가드(에이전트-구성 3-3, mcp-도구-목록 14번). 1차는 사유 6개.
 
 "이번 문의의 도구 결과" = 이 문의의 tool_calls(ok=1).result_json 전체.
 """
@@ -19,6 +19,7 @@ NUM_IN_STR_RE = re.compile(r"\d{1,3}(?:,\d{3})+|\d+")
 
 PROMISE_WORDS = ["보상", "할인", "쿠폰", "무료로 해드리", "무료로 해 드리", "재입고 예정", "까지 보내드리겠", "까지 보내 드리겠",
                  "도착 보장", "도착을 보장"]
+FEE_BURDEN_RE = re.compile(r"(판매자|당사|저희|회사)\s*(가\s*)?부담|배송비[^.\n]{0,12}(무료|부담(?!\s*(여부|주체)))")
 ADDRESS_DONE_RE = re.compile(r"변경\s*되었|변경됐|변경\s*했|변경\s*완료|변경을\s*완료|변경해\s*드렸|변경하였")
 
 
@@ -85,4 +86,14 @@ def check_reply(conn, inquiry, body: str) -> list[str]:
         o = one(conn, "SELECT relabel_required FROM orders WHERE id = ?", (inquiry["order_id"],))
         if o and o["relabel_required"] and ADDRESS_DONE_RE.search(body):
             reasons.append("address_change_not_final")
+
+    if FEE_BURDEN_RE.search(body) and _burden_unconfirmed(conn, inquiry):
+        reasons.append("fee_burden_unconfirmed")
     return reasons
+
+
+def _burden_unconfirmed(conn, inquiry) -> bool:
+    """배송비 부담 주체는 승인(AP-01·AP-02) 뒤에 확정된다. 승인 대기 카드나 승인 대기 반품이 있으면 아직 미확정."""
+    if one(conn, "SELECT 1 FROM approvals WHERE inquiry_id = ? AND kind IN ('AP-01','AP-02') AND status = 'pending'", (inquiry["id"],)):
+        return True
+    return bool(one(conn, "SELECT 1 FROM return_requests WHERE inquiry_id = ? AND status = 'pending_approval'", (inquiry["id"],)))

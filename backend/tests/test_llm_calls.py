@@ -30,7 +30,7 @@ def _sql(sql):
     conn = sqlite3.connect(os.environ["DB_PATH"])
     try:
         with conn:
-            conn.execute(sql)
+            return conn.execute(sql).fetchall()
     finally:
         conn.close()
 
@@ -46,6 +46,13 @@ def test_reserve_and_result(client, monkeypatch):
     assert a["allowed"] is True and a["agent"] == "A-01" and a["is_reserve"] is False and a["limit"] == 45 and a["used_today"] == 1
     r = client.patch(f"/api/internal/llm-calls/{a['call_id']}", json={"result": "rate_limited"}, headers=svc())
     assert r.status_code == 200 and r.json() == {"id": a["call_id"], "result": "rate_limited"}
+    # 실제 라우팅된 모델명 저장(요청 별칭 → 응답 model)
+    r = client.patch(f"/api/internal/llm-calls/{a['call_id']}", json={"result": "ok", "model": "google/real:free"}, headers=svc())
+    assert r.status_code == 200 and r.json()["result"] == "ok"
+    assert _sql(f"SELECT model FROM llm_calls WHERE id = {a['call_id']}")[0][0] == "google/real:free"
+    client.patch(f"/api/internal/llm-calls/{a['call_id']}", json={"result": "ok"}, headers=svc())  # model 없으면 유지
+    assert _sql(f"SELECT model FROM llm_calls WHERE id = {a['call_id']}")[0][0] == "google/real:free"
+    assert client.patch(f"/api/internal/llm-calls/{a['call_id']}", json={"result": "ok", "model": ""}, headers=svc()).status_code == 422
     assert client.patch(f"/api/internal/llm-calls/{a['call_id']}", json={"result": "bad"}, headers=svc()).status_code == 422
     assert client.patch("/api/internal/llm-calls/9999", json={"result": "ok"}, headers=svc()).status_code == 404
 

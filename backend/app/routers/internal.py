@@ -240,6 +240,7 @@ def reserve_llm_call(body: LlmReserveIn):
 
 class LlmResultIn(BaseModel):
     result: Literal["ok", "error", "rate_limited"]
+    model: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 @router.patch("/llm-calls/{call_id}")
@@ -247,8 +248,8 @@ def finish_llm_call(call_id: int, body: LlmResultIn):
     with db.session(write=True) as conn:
         if not db.one(conn, "SELECT id FROM llm_calls WHERE id = ?", (call_id,)):
             raise not_found("LLM 호출 기록을 찾을 수 없습니다.", {"call_id": call_id})
-        conn.execute("UPDATE llm_calls SET result = ?, updated_at = ? WHERE id = ?",
-                     (body.result, clock.iso(clock.real_now()), call_id))
+        conn.execute("UPDATE llm_calls SET result = ?, model = COALESCE(?, model), updated_at = ? WHERE id = ?",
+                     (body.result, body.model, clock.iso(clock.real_now()), call_id))
         return {"id": call_id, "result": body.result}
 
 

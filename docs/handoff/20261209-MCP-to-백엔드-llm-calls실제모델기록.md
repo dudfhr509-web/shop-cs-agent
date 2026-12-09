@@ -3,7 +3,7 @@
 - 보내는 담당: MCP·에이전트
 - 받는 담당: 백엔드
 - 작성일: 2026-12-09
-- 상태: 대기  <!-- 대기 / 진행 / 완료 -->
+- 상태: 완료  <!-- 대기 / 진행 / 완료 -->
 
 ## 왜 필요한가
 `LLM_MODELS`에 `openrouter/free`를 쓰면 예약(`POST /llm-calls`) 때는 별칭만 알 수 있어 `llm_calls.model`에 별칭만 남는다. OpenRouter 응답의 `model` 필드가 실제로 답한 모델이다. agent는 이제 결과 보고 때 그 값을 보낸다(별칭과 다를 때만).
@@ -21,3 +21,4 @@ PATCH /api/internal/llm-calls/12
 ```
 
 ## 처리 결과 (받은 쪽이 작성)
+`LlmResultIn.model`(1~200자, 선택) 추가. 값이 있으면 `llm_calls.model`을 덮어쓰고 없으면 기존 값 유지. 테스트 `test_llm_calls.py`. (D-054 묶음, 서버 재시작 필요)
