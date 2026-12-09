@@ -158,18 +158,31 @@ def test_sc06_t4_repeat_is_idempotent(stack, a04):
 
 
 def test_sc06_unit_turn_scope_guards(stack, a04):
-    """request_detected=0 턴(T3)으로 create_approval → 403 NOT_REQUESTED, send_reply → 403, 문의 범위로 search_orders → 403."""
+    """턴 범위 도구 경로 확인.
+
+    api-spec 6-1 순서: 턴이 `running`이 아니면 먼저 409 PRECONDITION. 끝난 턴(T3)으로는 NOT_REQUESTED까지 가지 않으므로
+    여기서는 "끝난 턴으로 카드·발송 불가"와 T3 `request_detected=0`만 본다. running 턴의 403 NOT_REQUESTED는
+    backend/tests/test_assistant.py가 확인한다(가짜 LLM은 요청 표현 없는 턴에서 create_approval을 부르지 않아 E2E로 못 만듦).
+    문의 범위(X-Inquiry-Id)로 비서 전용 도구 search_orders → 403 not_in_profile.
+    """
     tid = a04["t3_turn_id"]
     svc = {"X-Service-Token": stack.service_token}
+    with stack.db() as db:
+        assert db.execute("SELECT request_detected FROM assistant_turns WHERE id = ?", (tid,)).fetchone()[0] == 0
+        msgs_before = db.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+        cards_before = db.execute("SELECT COUNT(*) FROM approvals").fetchone()[0]
     with httpx.Client(base_url=stack.backend_url, timeout=20.0) as c:
         r = c.post("/api/agent-tools/create_approval", headers={**svc, "X-Assistant-Turn-Id": str(tid)},
                    json={"kind": "AP-06", "summary": "x", "action": {"order_no": "ORD-20261204-0052", "reply_body": "x", "promises": []}})
-        assert r.status_code == 403 and r.json()["error"]["code"] == "NOT_REQUESTED", r.text
+        assert r.status_code == 409 and r.json()["error"]["code"] == "PRECONDITION", r.text
         r = c.post("/api/agent-tools/send_reply", headers={**svc, "X-Assistant-Turn-Id": str(tid)}, json={"body": "안내"})
-        assert r.status_code == 403, r.text
+        assert r.status_code in (403, 409), r.text
         iid = next(iter(stack.inquiry_ids.values()))
         r = c.post("/api/agent-tools/search_orders", headers={**svc, "X-Inquiry-Id": str(iid)}, json={"query": "이수아"})
-        assert r.status_code == 403, r.text
+        assert r.status_code == 403 and r.json()["error"]["details"].get("reason") == "not_in_profile", r.text
+    with stack.db() as db:
+        assert db.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == msgs_before
+        assert db.execute("SELECT COUNT(*) FROM approvals").fetchone()[0] == cards_before
 
 
 def test_sc06_approve_assistant_card_sends_once(stack, a04):
