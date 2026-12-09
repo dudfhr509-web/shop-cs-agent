@@ -1,0 +1,15 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>새벽살림 · 쇼핑몰 홈 (시안)</title><link rel="stylesheet" href="shop.css"></head><body>
+<script src="shop.js"></script>
+<script>
+var P = SHOP.P, best = P.filter(function (p) { return p.tag === 'BEST'; }).slice(0, 4), nw = P.filter(function (p) { return p.tag === 'NEW'; }).slice(0, 4);
+var cats = [['주방', '주', 1], ['식기', '식', 0], ['수납', '수', 2], ['패브릭', '패', 6], ['선물세트', '선', 5], ['특가', '%', 7]];
+SHOP.chrome('홈',
+'<div class="wrap">' +
+'<div class="hero"><div><small>WINTER HOME 2026</small><h1>작은 살림이<br>따뜻해지는 겨울</h1><p>매일 쓰는 식기와 주방 소품, 집들이 선물 포장까지.</p><button class="btn" onclick="SHOP.nope()">기획전 보기</button> <button class="btn ghost" onclick="SHOP.nope()">쿠폰 받기</button></div><div class="art"><i class="c1"></i><i class="c2"></i><i class="b1"></i><i class="b2"></i></div></div>' +
+'<section class="blk"><div class="hd2"><div><h2>카테고리</h2><p class="sub">필요한 것부터 골라 보세요</p></div></div><div class="cats">' +
+cats.map(function (c) { return '<a class="cat" href="#" onclick="SHOP.nope();return false"><div class="ic" style="background:' + SHOP.COLORS[c[2]] + '">' + c[1] + '</div><b>' + c[0] + '</b></a>'; }).join('') + '</div></section>' +
+'<section class="blk"><div class="hd2"><div><h2>베스트</h2><p class="sub">이번 주 가장 많이 담긴 상품</p></div><a href="#" onclick="SHOP.nope();return false">더보기 ›</a></div><div class="grid">' + best.map(function (p, i) { return SHOP.card(p, i + 1); }).join('') + '</div></section>' +
+'<div class="promo"><div style="background:#f3f1ff"><b>집들이 선물 포장 무료</b><span>식기 세트·도마 구매 시 선물 포장을 선택하세요.</span></div><div style="background:#fff3ee"><b>궁금한 점은 1:1 문의로</b><span>배송·반품·상품 문의를 남기면 담당 에이전트가 바로 확인해요.</span></div></div>' +
+'<section class="blk"><div class="hd2"><div><h2>신상품</h2><p class="sub">새로 들어온 살림 소품</p></div><a href="#" onclick="SHOP.nope();return false">더보기 ›</a></div><div class="grid">' + nw.map(function (p) { return SHOP.card(p); }).join('') + '</div></section>' +
+'</div>');
+</script></body></html>
