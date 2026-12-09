@@ -162,12 +162,12 @@ ORDERS: dict[str, dict[str, Any]] = {
         "shipped_at": "2026-11-20T17:00:00+09:00", "delivered_at": "2026-11-22T12:10:00+09:00", "cancelled_at": None,
         "shipment": None,  # 시드 SD-25~28에 SD-24 송장 없음
     },
-    # SD-33, SC-06 미출고 지연(C-107). ID는 시드에서 SD-24 다음 순서(주문 6, 주문 상품 7)
+    # SD-33, SC-06 미출고 지연(C-107). 시드 주문 6, 주문 상품 7
     "ORD-20261204-0052": {
         "_now": "2026-12-09T16:10:00+09:00", "_customer": "C-107",
         "order_no": "ORD-20261204-0052", "status": "paid",
         "items": [_item(7, 2, 2, 1)], "shipping_fee": 0, "remote_area_fee": 0,
-        "recipient": {"name": "문하준", "phone": "010-0000-**07", "zip": "00107", "address1": "서울 마포구 ○○로 107", "address2": "가상빌 107호"},
+        "recipient": {"name": "문하준", "phone": "010-0000-**07", "zip": "00107", "address1": "부산 ○○구 ○○로 107", "address2": "가상맨션 702호"},
         "is_remote_area": False, "relabel_required": False,
         "paid_at": "2026-12-04T14:10:00+09:00", "packed_at": None,
         "shipped_at": None, "delivered_at": None, "cancelled_at": None,
@@ -178,9 +178,9 @@ ORDERS: dict[str, dict[str, Any]] = {
         "_now": "2026-12-09T16:10:00+09:00", "_customer": "C-108",
         "order_no": "ORD-20261207-0071", "status": "shipped",
         "items": [_item(8, 5, 5, 2)], "shipping_fee": SHIPPING_FEE, "remote_area_fee": 0,
-        "recipient": {"name": "배지안", "phone": "010-0000-**08", "zip": "00108", "address1": "대전 ○○구 ○○로 108", "address2": "가상타운 801호"},
+        "recipient": {"name": "배지안", "phone": "010-0000-**08", "zip": "00108", "address1": "대구 ○○구 ○○로 108", "address2": "가상빌 303호"},
         "is_remote_area": False, "relabel_required": False,
-        "paid_at": "2026-12-07T10:05:00+09:00", "packed_at": "2026-12-07T14:00:00+09:00",
+        "paid_at": "2026-12-07T10:05:00+09:00", "packed_at": "2026-12-07T14:30:00+09:00",
         "shipped_at": "2026-12-07T17:00:00+09:00", "delivered_at": None, "cancelled_at": None,
         "shipment": {"carrier": "한빛택배", "tracking_no": "HB-6120-4471-0171", "status": "in_transit",
                      "current_location": "대전HUB", "last_event_at": "2026-12-08T09:30:00+09:00",
