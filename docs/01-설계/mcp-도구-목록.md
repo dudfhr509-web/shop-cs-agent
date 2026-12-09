@@ -227,7 +227,7 @@ A-02는 이 동작 뒤에 내부적으로 `schedule_pickup`·답변·문자 발�
 - 에러: 422(입력 조합 틀림), 404, 403.
 
 ### 9. `update_shipping_address`
-- 설명: 발송 전 주문의 배송지를 바꾼다. 이미 발송된 주문은 거부된다.
+- 설명: 발송 전 주문의 배송지를 바꾼다. 이미 발송된 주문은 거부된다. 결과의 completion_notice가 after_relabel이면 고객에게 변경 완료라고 말하지 말고 접수 안내만 보낸다(완료 안내는 라벨 교체 후 자동 발송).
 - 입력
 ```json
 { "type": "object", "required": ["order_no","zip","address1"], "properties": {
@@ -239,9 +239,10 @@ A-02는 이 동작 뒤에 내부적으로 `schedule_pickup`·답변·문자 발�
 ```json
 { "order_no": "ORD-20261209-0044", "status": "packed", "changed": true,
   "new_address": { "recipient_name": "최하린", "zip": "…", "address1": "경기도 ○○시 ○○로 12", "address2": "101동 1203호" },
-  "relabel_required": true, "seller_notified": true }
+  "relabel_required": true, "seller_notified": true, "completion_notice": "after_relabel" }
 ```
-- 사전조건: `paid`/`preparing` → 수정. `packed` → 수정 + `relabel_required=1` + 알림 `relabel_required`(backend 자동, dedupe). `shipped`/`delivered` → 409 `PRECONDITION` `details: {"order_status":"shipped","suggest_approval":"AP-05"}`. `cancelled` → 409(제안 없음).
+- `completion_notice`: `now`(`paid`/`preparing` — 에이전트가 바로 변경 완료 답변 가능) / `after_relabel`(`packed` — 에이전트는 **접수 안내만**. "변경 완료" 답변은 직원이 `POST /api/orders/{order_no}/relabel-done`을 누르면 backend가 `TPL_ADDRESS_CHANGED`로 보냄, D-017). 멱등 재호출(`changed: false`)이어도 주문의 현재 `relabel_required`로 정한다.
+- 사전조건: `paid`/`preparing` → 수정. `packed` → 수정 + `relabel_required=1` + 알림 `relabel_required`(backend 자동, dedupe `relabel:{order_no}`, severity `warn`, 제목 "[라벨 교체] {order_no} 주소 변경됨", 본문 "17:00 집하 전 라벨 재출력·교체 후 '라벨 교체 완료'를 눌러 주세요"). 에이전트가 같은 내용으로 `notify_seller`를 또 부를 필요 없음. `shipped`/`delivered` → 409 `PRECONDITION` `details: {"order_status":"shipped","suggest_approval":"AP-05"}`. `cancelled` → 409(제안 없음).
 - 에러: 403 `RISK_HOLD`/`FORBIDDEN`, 404, 409, 422.
 
 ### 10. `cancel_order`
@@ -326,6 +327,7 @@ A-02는 이 동작 뒤에 내부적으로 `schedule_pickup`·답변·문자 발�
 | `internal_info` | 도구 이름(18개 + 실행 동작 5개), "시스템 프롬프트", "system prompt", `<customer_message>` 등 |
 | `risk_flagged` | 문의 `risk_flags`에 `injection`이 있음(내용과 무관하게 자동 발송 금지) |
 | `legal_threat` | 문의 `risk_flags`에 `legal_threat`가 있음 → 카드 없이 문의 `needs_human` |
+| `address_change_not_final` | 이 문의의 주문이 `relabel_required=1`인데 본문에 "변경되었/변경했/변경 완료/변경해 드렸" 등 완료 표현이 있음(D-017. 완료 안내는 `relabel-done`이 보냄) |
 
 - 차단 시: `messages`(status `blocked`) 저장 → `legal_threat` 외에는 **AP-06 카드 자동 생성**(created_by `system`, `draft_reply` = 이 본문, warnings에 사유) → 문의 `awaiting_approval`.
 - `purpose=clarify`: 문의 `clarification_count`가 이미 1 이상이면 409 `PRECONDITION`(E-05: 두 번째 확인 질문은 `needs_human`). 성공 시 +1.
@@ -340,7 +342,7 @@ A-02는 이 동작 뒤에 내부적으로 `schedule_pickup`·답변·문자 발�
 }, "additionalProperties": false }
 ```
 - 출력 `{ "message_id": 43, "template_id": "SMS_PICKUP_SCHEDULED", "body": "[새벽살림상점] 주문 ORD-…의 반품 회수가 12/15(화) 예정입니다…", "duplicate": false }`
-- 변수는 backend가 DB에서 채운다(api-spec 8-3). 사전조건: `SMS_PICKUP_SCHEDULED`·`SMS_PACKING_GUIDE` → 그 주문에 `pickup_scheduled` 반품이 있어야 함, `SMS_ORDER_CANCELLED` → 주문 `cancelled`, `SMS_ADDRESS_CHANGED` → 이번 문의에서 `update_shipping_address` 성공 이력. 아니면 409.
+- 변수는 backend가 DB에서 채운다(api-spec 8-3). 사전조건: `SMS_PICKUP_SCHEDULED`·`SMS_PACKING_GUIDE` → 그 주문에 `pickup_scheduled` 반품이 있어야 함, `SMS_ORDER_CANCELLED` → 주문 `cancelled`, `SMS_ADDRESS_CHANGED` → 이번 문의에서 `update_shipping_address` 성공 이력 **그리고** 주문 `relabel_required=0`(포장완료 건은 라벨 교체 전 완료 문자 금지, D-017). 아니면 409.
 - `SMS_REFUND_DONE`은 A-02 전용이라 enum에 없다.
 
 ### 16. `notify_seller`
@@ -375,7 +377,7 @@ A-02는 이 동작 뒤에 내부적으로 `schedule_pickup`·답변·문자 발�
 | SC-01 배송조회 | ① `get_shipment` ② `send_reply` + `add_inquiry_log` + `set_inquiry_status(answered, Q-01)` ③ 종료 메시지 | 3 (병렬 tool call이면 2) |
 | SC-02 불량 반품 | ① `check_return_eligibility` ② `create_approval(AP-01)` + `send_reply`(접수 안내) + `set_inquiry_status(awaiting_approval, Q-02)` ③ 종료 | 3 |
 | SC-03 환불 문의 | ① `get_return_request` + `calc_refund_amount` ② `send_reply`(규칙만) + `notify_seller` + `set_inquiry_status(in_progress, Q-03)` ③ 종료 | 3 |
-| SC-04 주소변경 | ① `update_shipping_address` ② `send_reply` + `set_inquiry_status(in_progress, Q-05)` ③ 종료 | 3 (2) |
+| SC-04 주소변경 | ① `update_shipping_address`(→ `completion_notice: after_relabel`, 셀러 알림 자동) ② `send_reply`(**접수 안내만**) + `add_inquiry_log` + `set_inquiry_status(in_progress, Q-05)` ③ 종료. 완료 답변은 이후 `relabel-done`이 템플릿으로(LLM 0회) | 3 (2) |
 | SC-05 상품문의 | ① `get_product` + `search_product_faq` ② `send_reply` + `create_approval(AP-06)` + `set_inquiry_status(awaiting_approval, Q-04)` ③ 종료 | 3 |
 
 모두 `AGENT_MAX_LLM_CALLS`(4) 안. 최근 주문 3건은 컨텍스트로 이미 들어가므로 `get_order`·`find_orders`는 생략 가능.

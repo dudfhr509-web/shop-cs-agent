@@ -338,6 +338,8 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 | exchange | `ok`, `defect_confirmed` | `completed` | 교환품 발송 처리(가상), `messages`에 `TPL_EXCHANGE_SHIPPED` |
 | exchange | `customer_damage` | `inspected` | 알림 |
 
+- AP-03 카드의 `inquiry_id`: 반품의 `inquiry_id`가 있으면 그것, 없으면 이 주문(`inquiries.order_id`)에 연결된 가장 최근 문의 중 `closed`가 아닌 것(SC-03: 시드 반품 `RT-1204-0005`는 `inquiry_id`가 없고, 11:30 문의가 `get_return_request`로 주문에 연결됨). 연결된 문의가 있으면 그 문의를 `awaiting_approval`로 바꾼다. 없으면 NULL.
+
 에러: 409 `PRECONDITION`(`picked_up`이 아님), 422.
 
 ### `GET /api/products` (셀러)
@@ -401,10 +403,26 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 ### `GET /api/health` (인증 없음)
 200 `{ "ok": true, "db": "ok", "now": "2026-12-14T10:00:00+09:00" }` (`now`는 가상 시계 값)
 
-### `POST /api/orders/{order_no}/relabel-done` (셀러) — 라벨 교체 완료 체크(SC-04)
-요청 `{}`. 200 `{ "order_no": "ORD-20261209-0044", "relabel_required": false, "closed_inquiry_ids": [21] }`
-- `relabel_required=0`, 이력(actor `seller`). 이 주문에 연결된 문의 중 `in_progress`이고 `inquiry_type=Q-05`인 것은 `closed`.
-- 에러: 404, 409 `PRECONDITION`(`relabel_required`가 이미 0).
+### `POST /api/orders/{order_no}/relabel-done` (셀러, owner·staff 모두) — 라벨 교체 완료 → 주소 변경 완료 답변 발송(SC-04, D-017)
+승인 카드가 아니라 **작업 완료 확인 버튼**이다. 포장완료 주문의 "배송지 변경 완료" 답변은 이 호출에서만 나간다(A-01은 접수 안내만 보냄).
+```json
+// 요청
+{}
+// 200
+{ "order_no": "ORD-20261209-0044", "relabel_required": false,
+  "closed_inquiry_ids": [21],
+  "messages": [ { "inquiry_id": 21, "message_id": 57, "template_id": "TPL_ADDRESS_CHANGED" } ] }
+```
+처리 순서(backend, 한 트랜잭션, LLM 0회):
+1. 주문 없음 → 404. `relabel_required=0` 또는 주문 상태가 `packed`가 아님 → 409 `PRECONDITION`(`details: {"relabel_required": false, "order_status": "packed"}`).
+2. `orders.relabel_required=0`, `updated_at`.
+3. 이 주문에 연결된(`inquiries.order_id`) 문의 중 `status=in_progress` AND `inquiry_type=Q-05`인 것마다:
+   - `messages` 1행: kind `reply`, channel = 문의 채널, purpose `notice`, template_id `TPL_ADDRESS_CHANGED`(8-2, 현재 배송지로 렌더링), status `sent`, sent_by `seller`. 답변 가드 적용 안 함(고정 템플릿).
+   - `inquiry_logs`: actor `seller`(actor_name = 누른 사용자), action `message_sent`, summary "라벨 교체 완료 → 배송지 변경 완료 안내 발송".
+   - 문의 `closed`, `closed_at`.
+4. 연결된 문의가 없으면(셀러가 직접 바꾼 주소 등) 답변 없이 `relabel_required`만 내리고 `closed_inquiry_ids: []`, `messages: []`.
+5. 같은 주문의 `relabel_required` 알림은 읽음 처리(`is_read=1`). A-03 R5(b) 재알림은 `relabel_required=0`이면 더 생기지 않음.
+- 멱등: 두 번 누르면 2번째는 409 `PRECONDITION`(답변 중복 없음). 화면은 버튼을 숨긴다.
 
 ### 4-1. 데모 가상 시계 (`/api/clock`, 셀러)
 
@@ -543,6 +561,7 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 | `TPL_REFUND_DONE` | AP-03 승인 | 환불 금액, 카드사 반영 3~5영업일 | customer_name, order_no, refund_amount |
 | `TPL_CANCEL_TO_RETURN` | AP-04 승인 | 이미 발송되어 반품으로 접수, 왕복 6,000원 고객 부담, 수령 후 회수 | customer_name, order_no, pickup_date_or_text |
 | `TPL_CARRIER_ADDRESS_REQUESTED` | AP-05 승인 | 택배사에 변경 요청함, **확정 아님** | customer_name, order_no |
+| `TPL_ADDRESS_CHANGED` | `POST /api/orders/{order_no}/relabel-done`(SC-04, D-017) | 배송지 변경 완료 + 포장된 상품 송장 교체 완료. 출고 일정 약속 없음 | customer_name, order_no, address_text(`address1 address2`) |
 | `TPL_PROACTIVE_DELAY` | A-03 R2 카드 초안 | 배송 지연 선제 안내(날짜 약속 없음) | customer_name, order_no, current_location |
 | `TPL_REJECT_PHOTO_REQUEST` | AP-01 반려 | 상품 상태 사진 요청 | customer_name, order_no |
 | `TPL_REJECT_PERIOD_EXPIRED` | AP-01 반려 | 수령 후 7일 경과로 반품 불가 | customer_name, order_no, delivered_date |
@@ -560,7 +579,7 @@ fee_text: 판매자 부담이면 `판매자 부담`, 고객 부담이면 `6,000�
 | `SMS_PICKUP_SCHEDULED` | O | 회수 예정일·택배사 | order_no, pickup_date |
 | `SMS_PACKING_GUIDE` | O | 반품 포장 방법 | order_no |
 | `SMS_ORDER_CANCELLED` | O | 주문 취소 완료 | order_no |
-| `SMS_ADDRESS_CHANGED` | O | 배송지 변경 완료 | order_no |
+| `SMS_ADDRESS_CHANGED` | O(주문 `relabel_required=0`일 때만 — 포장완료 건은 라벨 교체 전 409, D-017) | 배송지 변경 완료 | order_no |
 | `SMS_REFUND_DONE` | **X**(A-02만) | 환불 완료 금액 | order_no, refund_amount |
 
 ---

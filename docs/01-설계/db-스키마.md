@@ -159,7 +159,7 @@ erDiagram
 | `delivered` | 배송완료 | (끝) | 시드/수동 |
 | `cancelled` | 취소 | (끝) | `cancel_order` |
 
-- "발송 전" = `paid`, `preparing`, `packed`. `cancel_order`는 이 셋에서 허용(`packed`면 셀러 알림 `packed_cancelled`). `update_shipping_address`는 `paid`, `preparing`은 그대로, `packed`면 `relabel_required=1` + 알림 `relabel_required`. `shipped`·`delivered`는 둘 다 `PRECONDITION`(→ AP-04 / AP-05).
+- "발송 전" = `paid`, `preparing`, `packed`. `cancel_order`는 이 셋에서 허용(`packed`면 셀러 알림 `packed_cancelled`). `update_shipping_address`는 `paid`, `preparing`은 그대로, `packed`면 `relabel_required=1` + 알림 `relabel_required`(고객 완료 답변은 `POST /api/orders/{order_no}/relabel-done`에서 `relabel_required=0`으로 내릴 때 backend가 템플릿 발송, D-017). `shipped`·`delivered`는 둘 다 `PRECONDITION`(→ AP-04 / AP-05).
 - 반품 진행 여부는 주문 상태가 아니라 `return_requests`로 본다.
 
 `order_items`
@@ -251,7 +251,7 @@ backend는 **모든 변경 도구 호출, 상태 변경, 메시지, 승인 결�
 | body | TEXT | 실제 문장 |
 | status | TEXT | `sent` 발송됨 / `blocked` 답변 가드 차단(발송 안 됨) |
 | blocked_reasons_json | TEXT | `[]` 또는 `["amount_not_in_tool_results", ...]` |
-| sent_by | TEXT | `agent` / `executor` / `seller` |
+| sent_by | TEXT | `agent` / `executor` / `seller`(셀러 직접 답변, 라벨 교체 완료 시 `TPL_ADDRESS_CHANGED`) |
 | approval_id | INTEGER FK NULL | 차단돼 만들어진 AP-06 카드, 또는 실행한 카드 |
 | created_at | TEXT | |
 
@@ -441,11 +441,11 @@ DDL 7장에 포함: `orders(customer_id)`, `orders(status)`, `inquiries(status)`
 | SD-01~05 | `customers` | `customer_code` `C-101`~`C-105`. 톡톡 고객(C-101·102·104)은 `talktalk_id`, C-103·C-105는 `store_account_id` |
 | SD-10~15 | `products`, `product_options` | SD-15 옵션 `화이트 L`(stock 0, `restock_note` 있음) / `그레이 L`(stock 14), `spec_json.care_notes`에 뚜껑 예외 |
 | SD-16 | `faqs` | `product_id` = SD-15 |
-| SD-20~24 | `orders`, `order_items` | `order_no` 그대로(`ORD-…`). SD-20 `shipped`, SD-21·22·24 `delivered`, SD-23 **`packed`**(배송비 3,000) |
+| SD-20~24 | `orders`, `order_items` | `order_no` 그대로(`ORD-…`). SD-20 `shipped`, SD-21·22·24 `delivered`, SD-23 **`packed`**(배송비 3,000, `relabel_required` **0** — 데모 중 A-01이 1로, "라벨 교체 완료" 클릭 시 0) |
 | SD-25 | `shipments`+`shipment_events` | `HB-6120-4471-0087`, `in_transit`, 이벤트: 12/11 17:00 집하 → 12/11 21:05 옥천HUB 간선 상차, `estimated_delivery_date` 2026-12-12 |
 | SD-26, SD-27 | `shipments` | `delivered`(12/07, 12/03) |
 | SD-28 | `shipments` | `HB-6120-4471-0144`, **`ready`**(송장 출력, 미집하) — `packed` 주문의 송장 |
-| SD-29 | `return_requests`+`return_items` | `RT-1204-0005`, SD-22의 SD-12 줄만, `change_of_mind`, `fee_payer=customer`, `return_shipping_fee=6000`, `status=picked_up`, `pickup_date` 2026-12-07, `created_at` 12/04, 승인 카드 없음 |
+| SD-29 | `return_requests`+`return_items` | `RT-1204-0005`, SD-22의 SD-12 줄만, `change_of_mind`, `fee_payer=customer`, `return_shipping_fee=6000`, `status=picked_up`, `pickup_date` 2026-12-07, `picked_up_at` 2026-12-08T11:00:00+09:00(창고 도착 = 회수 완료, 시나리오 SC-03), `created_at` 12/04, 승인 카드 없음 |
 | SD-30 | (DB 아님) | backend `policy.py` 상수 |
 | SD-31 | `inquiries.has_attachment`, `attachment_note` | 데모 입력 시 값으로 들어감(파일 업로드 없음) |
 | SD-32 | (시드 아님) | 데모 중 `POST /api/inquiries`로 등록. seed-data는 `backend/seed/demo_inquiries.json`에 5건 원문·채널·고객·가상 시각을 적어 둔다 |
