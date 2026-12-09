@@ -68,7 +68,7 @@ def items_summary(conn, order_id: int, detailed: bool = False) -> str:
     if detailed:
         return ", ".join(f"{r['product_name']}({r['option_name']}) {r['quantity']}개" for r in rows)
     first = rows[0]["product_name"]
-    return f"{first} 외 {len(rows) - 1}건"
+    return first if len(rows) == 1 else f"{first} 외 {len(rows) - 1}건"
 
 
 def shipment_obj(conn, order_id: int) -> dict | None:

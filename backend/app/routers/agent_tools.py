@@ -422,7 +422,8 @@ def t_create_approval(ctx: Ctx, a: ApprovalIn):
                                  fee_text=templates.fee_text(act.fee_payer), pickup_date=apsvc.expected_pickup(conn))
         aid = apsvc.create(conn, kind="AP-01", inquiry_id=inquiry_id, order_id=o["id"], return_id=rid,
                            title="불량 반품 판정 · 반품 배송비 부담 결정" if act.judgement != "change_of_mind" else "반품 확정 · 반품 배송비 부담 결정",
-                           summary=a.summary, evidence=a.evidence, action=action, draft_reply=draft, warnings=warnings,
+                           summary=a.summary, evidence={**(a.evidence or {}), "reason": act.reason}, action=action,
+                           draft_reply=draft, warnings=warnings,
                            expected_state={"order_status": o["status"], "return_status": "pending_approval"},
                            created_by="agent", now_iso=ctx.now, log_actor="assistant" if turn is not None else None, **extra)
     elif a.kind == "AP-03":

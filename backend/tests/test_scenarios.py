@@ -198,6 +198,7 @@ def test_sc02_defect_return_ap01(client):
     card = client.get(f"/api/approvals/{ap['approval_id']}", headers=h).json()
     assert card["inquiry"]["has_attachment"] and card["inquiry"]["attachment_note"]
     assert card["evidence"]["default_fee_payer"] == "seller" and len(card["planned_steps"]) == 4 and card["draft_reply"]
+    assert card["evidence"]["reason"] == "defective"  # api-spec 0-4 (프론트 요청 20261209)
 
     # staff 결정 → 403, owner 승인 → 실행, 다시 → 409
     set_clock(client, h, "2026-12-09T10:35:00+09:00")
@@ -358,6 +359,9 @@ def test_sc06_assistant(client):
     dl = ctx["prefetched"][0]["result"]
     assert [(i["order_no"], i["rule"]) for i in dl["items"]] == [("ORD-20261204-0052", "unshipped"), ("ORD-20261207-0071", "stuck")]
     assert dl["items"][0]["business_days_since_paid"] == 3
+    today = client.get("/api/shipping/today", headers=h).json()
+    summ = {i["order_no"]: i["items_summary"] for i in today["to_ship"]}
+    assert summ["ORD-20261204-0052"] == "아카시아 원목 도마 L"  # 상품 1개면 "외 0건" 없음
     assert dl["items"][1]["current_location"] == "대전HUB" and 30 <= dl["items"][1]["hours_since_last_event"] < 31
     ev = t.finish(1, "지연 배송은 **2건**입니다.", [{"type": "open_order", "args": {"order_no": "ORD-20261204-0052"}},
                                                {"type": "open_order", "args": {"order_no": "ORD-20261207-0071"}},
