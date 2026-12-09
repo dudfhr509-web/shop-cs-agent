@@ -241,13 +241,32 @@ def waiting_minutes(a, now: datetime) -> int:
     return minutes_between(a["created_at"], clock.parse(a["decided_at"]))
 
 
+def requested_by_obj(conn, user_id):
+    if not user_id:
+        return None
+    u = one(conn, "SELECT id, name, role FROM users WHERE id = ?", (user_id,))
+    return {"id": u["id"], "name": u["name"], "role": u["role"]} if u else None
+
+
+BLANK_RE = __import__("re").compile(r"\[[^\]]{1,10}\]")
+
+
+def draft_blanks(text: str | None) -> list[str]:
+    out = []
+    for m in BLANK_RE.findall(text or ""):
+        if m not in out:
+            out.append(m)
+    return out
+
+
 def approval_summary(conn, a, now: datetime) -> dict:
     o = one(conn, "SELECT order_no FROM orders WHERE id = ?", (a["order_id"],)) if a["order_id"] else None
     return {
         "id": a["id"], "kind": a["kind"], "status": a["status"], "title": a["title"],
         "inquiry_id": a["inquiry_id"], "order_no": o["order_no"] if o else None,
         "customer": approval_customer(conn, a), "warnings": jloads(a["warnings_json"], []),
-        "created_by": a["created_by"], "created_at": a["created_at"], "waiting_minutes": waiting_minutes(a, now),
+        "created_by": a["created_by"], "origin": a["origin"], "requested_by": requested_by_obj(conn, a["requested_by"]),
+        "created_at": a["created_at"], "waiting_minutes": waiting_minutes(a, now),
     }
 
 
@@ -271,6 +290,11 @@ EDITABLE = {"AP-01": [], "AP-03": ["refund_amount", "reply_body"], "AP-06": ["re
 
 
 # ---------- 기록 ----------
+def items_brief(conn, order_id: int) -> str:
+    rows = all_(conn, "SELECT product_name, quantity FROM order_items WHERE order_id = ? ORDER BY id", (order_id,))
+    return ", ".join(f"{r['product_name']} {r['quantity']}개" for r in rows)
+
+
 def add_log(conn, inquiry_id, actor, action, summary, now_iso, actor_name=None, tool_name=None, detail=None) -> int | None:
     if not inquiry_id:
         return None

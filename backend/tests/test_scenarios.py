@@ -5,10 +5,13 @@
 import json
 from pathlib import Path
 
-from .conftest import login, register, set_clock
+from .conftest import Turn, login, register, set_clock
 
 DEMO = {d["scenario"]: d for d in json.loads(
     (Path(__file__).resolve().parents[1] / "seed" / "demo_inquiries.json").read_text(encoding="utf-8"))}
+
+TURNS = {d["turn"]: d for d in json.loads(
+    (Path(__file__).resolve().parents[1] / "seed" / "demo_assistant_turns.json").read_text(encoding="utf-8"))}
 
 
 def reg(client, h, sc):
@@ -52,7 +55,8 @@ def test_sc01_shipping(client):
     assert len(sent) == 1 and "12/12" in sent[0]["body"] and sh["tracking_no"] in sent[0]["body"]
     assert not [m for m in d["messages"] if m["status"] == "blocked"]
     assert d["order"]["order_no"] == order_no and d["inquiry"]["order_no"] == order_no
-    assert client.get("/api/approvals?status=pending", headers=h).json()["total"] == 0
+    pend = client.get("/api/approvals?status=pending", headers=h).json()
+    assert pend["total"] == 1 and pend["items"][0]["id"] == 1  # 시드 SD-37만
 
 
 def test_sc04_address_change(client):
@@ -266,3 +270,161 @@ def test_sc03_refund_inspection_ap03(client):
     assert ret["status"] == "completed" and ret["refund_amount"] == 10000
     tpls = [m["template_id"] for m in detail(client, h, ag.iid)["messages"]]
     assert "TPL_REFUND_DONE" in tpls and "SMS_REFUND_DONE" in tpls
+
+
+def db_rows(sql):
+    import os
+    import sqlite3
+    conn = sqlite3.connect(os.environ["DB_PATH"])
+    try:
+        return [tuple(r) for r in conn.execute(sql).fetchall()]
+    finally:
+        conn.close()
+
+
+def db_count(sql):
+    return db_rows(sql)[0][0]
+
+
+def steps(ev):
+    """같은 n의 step은 마지막 상태로 덮어쓴 결과."""
+    out = {}
+    for e in ev["events"]:
+        if e["type"] == "step":
+            out[e["data"]["n"]] = e["data"]
+    return [out[k] for k in sorted(out)]
+
+
+def turn(client, h, name, **kw):
+    d = TURNS[name]
+    set_clock(client, h, d["clock"])
+    pc = dict(d["page_context"]) if d["page_context"] else None
+    return Turn(client, h, d["message"], pc, **kw)
+
+
+def test_sc06_assistant(client):
+    h = login(client)
+    set_clock(client, h, "2026-12-09T16:10:00+09:00")
+    pend = client.get("/api/approvals?status=pending", headers=h).json()
+    assert pend["total"] == 1 and pend["items"][0]["id"] == 1  # SC-02·03·05 카드는 approved, SD-37만
+
+    # T1 승인 대기 요약
+    t = turn(client, h, "SC-06-T1")
+    assert t.created["mode"] == "fake" and t.created["status"] == "queued" and client.turn_calls[-1] == t.id
+    ctx = t.start()
+    assert ctx["turn"]["request_detected"] is False and ctx["user"]["role"] == "owner" and ctx["max_llm_calls"] == 3
+    assert [p["tool"] for p in ctx["prefetched"]] == ["list_pending_approvals"]
+    lst = ctx["prefetched"][0]["result"]
+    assert lst["total"] == 1 and lst["items"][0]["approval_id"] == 1 and lst["items"][0]["draft_blanks"] == ["[단가]", "[합계]"]
+    ap = t.tool("get_approval", {"approval_id": 1})
+    assert ap["origin"] == "agent" and ap["draft_blanks"] == ["[단가]", "[합계]"]
+    ev = t.finish(2, f"승인 대기 카드는 **1건**입니다. 대기 {lst['oldest_waiting_minutes']}분, 답변의 단가·합계를 채워야 합니다.",
+                  [{"type": "open_approval", "args": {"approval_id": 1}}, {"type": "open_inquiry", "args": {"inquiry_id": 1}}])
+    assert [e["type"] for e in ev["events"]] == ["turn_started", "step", "step", "step", "step", "answer", "actions", "turn_done"]
+    st = steps(ev)
+    assert [(s["n"], s["kind"], s["tool"], s["status"]) for s in st] == [
+        (1, "context", "list_pending_approvals", "done"), (2, "tool", "get_approval", "done")]
+    assert st[-1]["total"] == 2  # 화면은 가장 최근 total로 다시 그림
+    assert st[0]["label"] == "승인 대기 카드 목록 조회" and st[0]["result_summary"] == "1건"
+    acts = ev["events"][6]["data"]["items"]
+    assert [a["label"] for a in acts] == ["승인 카드 열기 (APV-1)", "문의 #1"]
+    done = ev["events"][-1]["data"]
+    assert done == {"status": "succeeded", "llm_calls": 2, "tool_calls": 2, "budget": done["budget"]}
+    assert done["budget"]["fake_mode"] is True and done["budget"]["assistant_used"] == 0 and done["budget"]["my_limit"] is None
+    assert ev["done"] and ev["status"] == "succeeded"
+    cid = t.created["conversation_id"]
+
+    # T2 이수아 도마 반품 (맥락 없음, 같은 대화)
+    t = turn(client, h, "SC-06-T2", conversation_id=cid)
+    ctx = t.start()
+    assert ctx["prefetched"] == [] and ctx["history"][0]["message"] == TURNS["SC-06-T1"]["message"]
+    so = t.tool("search_orders", {"query": "이수아"})
+    o = so["orders"][0]
+    assert o["order_no"] == "ORD-20261204-0031" and o["open_return"]["status"] == "pickup_scheduled"
+    assert o["customer"]["phone"].startswith("010-****-")
+    rr = t.tool("get_return_request", {"return_no": o["open_return"]["return_no"]})
+    rt = rr["returns"][0]
+    assert rt["pickup_date"] == "2026-12-10" and rt["fee_payer"] == "seller"
+    ev = t.finish(3, f"{o['order_no']} 반품은 회수 대기입니다. 판매자 부담, 회수 예정 12/10(목).",
+                  [{"type": "open_return", "args": {"return_no": rt["return_no"]}},
+                   {"type": "open_order", "args": {"order_no": o["order_no"]}}])
+    assert [s["tool"] for s in steps(ev)] == ["search_orders", "get_return_request"]
+    assert [a["type"] for a in ev["events"][-2]["data"]["items"]] == ["open_return", "open_order"]
+
+    # T3 지연 배송
+    t = turn(client, h, "SC-06-T3", conversation_id=cid)
+    ctx = t.start()
+    assert [p["tool"] for p in ctx["prefetched"]] == ["list_delayed_shipments"]
+    dl = ctx["prefetched"][0]["result"]
+    assert [(i["order_no"], i["rule"]) for i in dl["items"]] == [("ORD-20261204-0052", "unshipped"), ("ORD-20261207-0071", "stuck")]
+    assert dl["items"][0]["business_days_since_paid"] == 3
+    assert dl["items"][1]["current_location"] == "대전HUB" and 30 <= dl["items"][1]["hours_since_last_event"] < 31
+    ev = t.finish(1, "지연 배송은 **2건**입니다.", [{"type": "open_order", "args": {"order_no": "ORD-20261204-0052"}},
+                                               {"type": "open_order", "args": {"order_no": "ORD-20261207-0071"}},
+                                               {"type": "open_order", "args": {"order_no": "ORD-20261204-0031"}}])
+    assert len(steps(ev)) == 1 and steps(ev)[0]["result_summary"] == "미출고 1건 · 정체 1건"
+    assert [a["args"]["order_no"] for a in ev["events"][-2]["data"]["items"]] == ["ORD-20261204-0052", "ORD-20261207-0071"]
+
+    # T4 주문 상세에서 사과·출고일 안내 → AP-06 카드(origin assistant), 메시지 0건
+    msgs_before = db_count("SELECT COUNT(*) FROM messages")
+    t = turn(client, h, "SC-06-T4", conversation_id=cid)
+    ctx = t.start()
+    assert ctx["turn"]["request_detected"] is True and ctx["clock"]["next_business_day"] == "2026-12-10"
+    pre = ctx["prefetched"][0]
+    assert pre["tool"] == "get_order" and pre["result"]["status"] == "paid"
+    assert pre["result"]["recipient"]["phone"].startswith("010-****-") and "address2" not in pre["result"]["recipient"]
+    body = {"kind": "AP-06", "summary": "셀러 요청: 출고 지연 사과와 12/10(목) 오전 출고 안내. 날짜 약속이라 승인 필요.",
+            "action": {"order_no": "ORD-20261204-0052", "promises": [{"type": "date", "text": "12/10(목) 오전 출고"}],
+                       "reply_body": "문하준 고객님, 출고가 늦어져 죄송합니다. 주문하신 상품은 12/10(목) 오전에 출고될 예정입니다."}}
+    card = t.tool("create_approval", body)
+    assert card["existing"] is False and card["kind"] == "AP-06" and card["status"] == "pending"
+    ev = t.finish(2, "고객 안내 문구를 **승인 카드(AP-06)**로 만들었습니다. 고객에게 답변을 보냈습니다.",
+                  [{"type": "open_approval", "args": {"approval_id": card["approval_id"]}},
+                   {"type": "open_page", "args": {"page": "shipping_today"}}])
+    types = [e["type"] for e in ev["events"]]
+    assert types == ["turn_started", "step", "step", "step", "approval_created", "step", "answer", "actions", "turn_done"]
+    st = steps(ev)
+    assert st[0]["label"] == "현재 페이지 확인 — 주문 ORD-20261204-0052" and st[0]["result_summary"] == "결제완료 · 송장 없음"
+    assert st[1]["label"] == "승인 카드 초안 만들기(AP-06)" and st[1]["result_summary"] == f"APV-{card['approval_id']} 대기"
+    ans = ev["events"][6]["data"]
+    assert "보냈습니다" not in ans["text"] and ans["replaced_sentences"] == 1
+    assert "승인 카드(AP-06)를 만들었습니다. 대표 승인 후 실행됩니다." in ans["text"]
+    assert [a["label"] for a in ev["events"][7]["data"]["items"]] == [f"승인 카드 열기 (APV-{card['approval_id']})", "당일 출고 화면"]
+    c = client.get(f"/api/approvals/{card['approval_id']}", headers=h).json()
+    assert (c["origin"], c["created_by"], c["inquiry"], c["request_text"], c["assistant_turn_id"]) == (
+        "assistant", "agent", None, TURNS["SC-06-T4"]["message"], t.id)
+    assert c["requested_by"] == {"id": 1, "name": "한서윤", "role": "owner"}
+    assert c["action"]["promises"] == [{"type": "date", "text": "12/10(목) 오전 출고"}]
+    lst = client.get("/api/approvals?status=pending", headers=h).json()
+    assert {i["origin"] for i in lst["items"]} == {"agent", "assistant"}
+
+    # 같은 T4 다시 → existing
+    t2 = turn(client, h, "SC-06-T4", conversation_id=cid)
+    t2.start()
+    again = t2.tool("create_approval", body)
+    assert again["existing"] is True and again["approval_id"] == card["approval_id"]
+    t2.finish(2, "이미 있는 승인 카드입니다.")
+
+    # staff T4 → requested_by 민지호, staff 결정 403
+    hs = login(client, "staff")
+    t3 = turn(client, hs, "SC-06-T4")
+    c3 = t3.start()
+    assert c3["user"]["role"] == "staff" and c3["budget"]["my_limit"] == 6
+    t3.tool("create_approval", {**body, "action": {**body["action"], "order_no": "ORD-20261207-0071"}})
+    ev3 = t3.finish(2, "카드를 만들었습니다.")
+    aid3 = [e for e in ev3["events"] if e["type"] == "approval_created"][0]["data"]["approval_id"]
+    c = client.get(f"/api/approvals/{aid3}", headers=h).json()
+    assert c["requested_by"] == {"id": 2, "name": "민지호", "role": "staff"}
+    r = client.post(f"/api/approvals/{aid3}/decision", headers=hs, json={"decision": "approve"})
+    assert r.status_code == 403
+
+    # 이 시점 고객 메시지 0건 → 대표 승인 → C-107에게 talktalk 1건(문의 없음)
+    assert db_count("SELECT COUNT(*) FROM messages") == msgs_before  # 고객에게 나간 것 없음
+    r = client.post(f"/api/approvals/{card['approval_id']}/decision", headers=h, json={"decision": "approve"})
+    assert r.status_code == 200, r.text
+    assert r.json()["approval"]["status"] == "approved"
+    rows = db_rows("SELECT m.channel, m.purpose, m.sent_by, m.inquiry_id, m.status, c.customer_code FROM messages m "
+                   "JOIN customers c ON c.id = m.customer_id WHERE m.id > (SELECT MAX(id) - 1 FROM messages)")
+    assert rows == [("talktalk", "notice", "executor", None, "sent", "C-107")]
+    assert db_count("SELECT COUNT(*) FROM messages") == msgs_before + 1
+    assert db_count("SELECT COUNT(*) FROM llm_calls") == 0  # 실제 LLM 호출 0회

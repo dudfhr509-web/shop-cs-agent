@@ -13,11 +13,11 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .. import auth, clock, db, policy, templates
-from ..common import (add_log, add_message, add_notification, order_obj, pending_count, planned_steps, return_items,
-                      set_status)
+from ..common import (add_log, add_message, add_notification, draft_blanks, items_brief, minutes_between, order_obj,
+                      pending_count, planned_steps, requested_by_obj, return_items, set_status)
 from ..errors import ApiError, fields_from_pydantic, forbidden, not_found, precondition, validation
 from ..services import approvals as apsvc
-from ..services import guard, refund
+from ..services import delays, guard, refund
 
 router = APIRouter(prefix="/api/agent-tools", tags=["agent-tools"], dependencies=[Depends(auth.service)])
 
@@ -27,20 +27,28 @@ class Strict(BaseModel):
 
 
 class Ctx:
-    def __init__(self, conn, inquiry, run_id, now_dt):
+    """도구 1회 호출의 범위. inquiry(A-01, 문의 고객만) 또는 turn(A-04, 셀러 전체 + 마스킹)."""
+
+    def __init__(self, conn, inquiry, run_id, now_dt, turn=None):
         self.conn = conn
         self.inquiry = inquiry
+        self.turn = turn
         self.run_id = run_id
         self.now_dt = now_dt
         self.now = clock.iso(now_dt)
         self.order_id = None  # 이 호출이 다룬 주문(첫 주문 도구 → inquiries.order_id)
         self.log_summary = None
+        self.approval_event = None  # create_approval 결과(비서 턴 approval_created 이벤트용)
+
+    @property
+    def assistant(self) -> bool:
+        return self.turn is not None
 
     def order(self, order_no: str):
         o = db.one(self.conn, "SELECT * FROM orders WHERE order_no = ?", (order_no,))
         if not o:
             raise not_found("주문을 찾을 수 없습니다.", {"order_no": order_no})
-        if o["customer_id"] != self.inquiry["customer_id"]:
+        if self.inquiry is not None and o["customer_id"] != self.inquiry["customer_id"]:
             raise forbidden("문의한 고객의 주문이 아닙니다.", {"order_no": order_no})
         self.order_id = self.order_id or o["id"]
         return o
@@ -49,7 +57,7 @@ class Ctx:
         r = db.one(self.conn, "SELECT * FROM return_requests WHERE return_no = ?", (return_no,))
         if not r:
             raise not_found("반품을 찾을 수 없습니다.", {"return_no": return_no})
-        if r["customer_id"] != self.inquiry["customer_id"]:
+        if self.inquiry is not None and r["customer_id"] != self.inquiry["customer_id"]:
             raise forbidden("문의한 고객의 반품이 아닙니다.", {"return_no": return_no})
         self.order_id = self.order_id or r["order_id"]
         return r
@@ -61,7 +69,11 @@ class OrderNoIn(Strict):
 
 
 def t_get_order(ctx: Ctx, a: OrderNoIn):
-    return order_obj(ctx.conn, ctx.order(a.order_no), with_customer=False)
+    o = ctx.order(a.order_no)
+    out = order_obj(ctx.conn, o, with_customer=False)
+    if ctx.assistant:  # 비서 범위는 010-****-1234 형식으로 다시 마스킹(mask_for_assistant)
+        out["recipient"]["phone"] = o["recipient_phone"]
+    return out
 
 
 def t_get_shipment(ctx: Ctx, a: OrderNoIn):
@@ -326,17 +338,68 @@ def _approval_out(conn, aid, existing):
             "return_no": action.get("return_no"), "planned_steps": planned_steps(a["kind"], action), "existing": existing}
 
 
+def _assistant_title(summary: str, kind: str) -> str:
+    t = re.sub(r"^\s*셀러\s*요청\s*:\s*", "", summary).strip()
+    t = re.split(r"[.\n]", t)[0].strip() or f"셀러 요청 {kind}"
+    return t[:30]
+
+
 def t_create_approval(ctx: Ctx, a: ApprovalIn):
-    conn, iq = ctx.conn, ctx.inquiry
+    conn, iq, turn = ctx.conn, ctx.inquiry, ctx.turn
     if a.kind not in ("AP-01", "AP-03", "AP-06"):
         raise validation(f"{a.kind} 카드는 2차 범위입니다.", details={"reason": "not_in_phase1", "kind": a.kind})
-    ex = apsvc.find_pending(conn, iq["id"], a.kind)
-    if ex:
-        return _approval_out(conn, ex["id"], True)
+    extra = {}
+    if turn is not None:
+        # api-spec 6-1 ①: 셀러가 이번 메시지에서 처리를 요청한 턴만
+        if not turn["request_detected"]:
+            raise ApiError(403, "NOT_REQUESTED", "셀러가 이번 메시지에서 처리를 요청하지 않았습니다.")
+        extra = {"origin": "assistant", "requested_by": turn["user_id"], "request_text": turn["message"],
+                 "assistant_turn_id": turn["id"]}
+    else:
+        ex = apsvc.find_pending(conn, iq["id"], a.kind)
+        if ex:
+            return _approval_out(conn, ex["id"], True)
     warnings = list(a.warnings or [])
+
+    # 주문·반품 확인(비서 범위는 ③ order_no 필수)
     if a.kind == "AP-01":
         act = _parse(Ap01Action, a.action, "action")
         o = ctx.order(act.order_no)
+    elif a.kind == "AP-03":
+        act = _parse(Ap03Action, a.action, "action")
+        r = ctx.ret(act.return_no)
+        o = db.one(conn, "SELECT * FROM orders WHERE id = ?", (r["order_id"],))
+    else:
+        act = _parse(Ap06Action, a.action, "action")
+        if turn is not None and not act.order_no:
+            raise validation("비서 요청 카드는 action.order_no가 필요합니다.", {"action.order_no": "required"})
+        o = ctx.order(act.order_no) if act.order_no else None
+
+    if turn is not None:
+        # ⑥ 같은 주문·kind의 pending 카드가 있으면 그 카드
+        ex = db.one(conn, "SELECT id FROM approvals WHERE order_id = ? AND kind = ? AND status = 'pending' ORDER BY id LIMIT 1",
+                    (o["id"], a.kind))
+        # ⑤ 페이지 맥락 문의가 같은 주문이면 연결
+        pc = db.jloads(turn["page_context_json"], None) or {}
+        link_iid = None
+        if pc.get("inquiry_id"):
+            lq = db.one(conn, "SELECT id, order_id FROM inquiries WHERE id = ?", (pc["inquiry_id"],))
+            if lq and lq["order_id"] == o["id"]:
+                link_iid = lq["id"]
+                ex = ex or apsvc.find_pending(conn, link_iid, a.kind)
+        if ex:
+            out = _approval_out(conn, ex["id"], True)
+            ctx.approval_event = out
+            return out
+        # ② 턴당 1장
+        if turn["approval_id"]:
+            raise precondition("이번 턴에 이미 승인 카드를 만들었습니다.", {"reason": "one_card_per_turn",
+                                                                  "approval_id": turn["approval_id"]})
+        inquiry_id, customer_id, customer_note = link_iid, o["customer_id"], None
+    else:
+        inquiry_id, customer_id, customer_note = iq["id"], iq["customer_id"], iq["body"][:300]
+
+    if a.kind == "AP-01":
         if o["status"] != "delivered":
             raise precondition("수령 완료(delivered) 주문만 반품 카드를 만들 수 있습니다.", {"order_status": o["status"]})
         item_rows = {r["id"]: r for r in db.all_(conn, "SELECT * FROM order_items WHERE order_id = ?", (o["id"],))}
@@ -349,37 +412,42 @@ def t_create_approval(ctx: Ctx, a: ApprovalIn):
             "INSERT INTO return_requests(return_no, order_id, inquiry_id, customer_id, kind, reason, customer_note, status, "
             "fee_payer, return_shipping_fee, created_by, created_at, updated_at) "
             "VALUES (?,?,?,?, 'return', ?, ?, 'pending_approval', NULL, 0, 'agent', ?, ?)",
-            (return_no, o["id"], iq["id"], iq["customer_id"], act.reason, iq["body"][:300], ctx.now, ctx.now)).lastrowid
+            (return_no, o["id"], inquiry_id, customer_id, act.reason, customer_note, ctx.now, ctx.now)).lastrowid
         for it in act.items:
             conn.execute("INSERT INTO return_items(return_id, order_item_id, quantity) VALUES (?,?,?)",
                          (rid, it.order_item_id, it.quantity))
         action = {"return_no": return_no, **act.model_dump()}
-        cust = db.one(conn, "SELECT name FROM customers WHERE id = ?", (iq["customer_id"],))
+        cust = db.one(conn, "SELECT name FROM customers WHERE id = ?", (customer_id,))
         draft = templates.render("TPL_RETURN_CONFIRMED", customer_name=cust["name"], order_no=o["order_no"],
                                  fee_text=templates.fee_text(act.fee_payer), pickup_date=apsvc.expected_pickup(conn))
-        aid = apsvc.create(conn, kind="AP-01", inquiry_id=iq["id"], order_id=o["id"], return_id=rid,
+        aid = apsvc.create(conn, kind="AP-01", inquiry_id=inquiry_id, order_id=o["id"], return_id=rid,
                            title="불량 반품 판정 · 반품 배송비 부담 결정" if act.judgement != "change_of_mind" else "반품 확정 · 반품 배송비 부담 결정",
                            summary=a.summary, evidence=a.evidence, action=action, draft_reply=draft, warnings=warnings,
                            expected_state={"order_status": o["status"], "return_status": "pending_approval"},
-                           created_by="agent", now_iso=ctx.now)
+                           created_by="agent", now_iso=ctx.now, log_actor="assistant" if turn is not None else None, **extra)
     elif a.kind == "AP-03":
-        act = _parse(Ap03Action, a.action, "action")
-        r = ctx.ret(act.return_no)
         if r["status"] != "refund_pending":
             raise precondition("환불 대기(refund_pending) 반품이 아닙니다. 검수 입력 후 카드가 자동으로 생깁니다.",
-                               {"return_status": r["status"]})
+                               {"return_status": r["status"], "hint": "inspection_first"})
         ex = db.one(conn, "SELECT id FROM approvals WHERE return_id = ? AND kind = 'AP-03' AND status = 'pending'", (r["id"],))
         if ex:
-            return _approval_out(conn, ex["id"], True)
-        aid = apsvc.create_ap03(conn, r, iq["id"], "agent", ctx.now, summary=a.summary)
+            out = _approval_out(conn, ex["id"], True)
+            ctx.approval_event = out if turn is not None else None
+            return out
+        aid = apsvc.create_ap03(conn, r, inquiry_id, "agent", ctx.now, summary=a.summary,
+                                log_actor="assistant" if turn is not None else None, **extra)
     else:
-        act = _parse(Ap06Action, a.action, "action")
-        order_id = ctx.order(act.order_no)["id"] if act.order_no else iq["order_id"]
-        aid = apsvc.create(conn, kind="AP-06", inquiry_id=iq["id"], order_id=order_id, return_id=None,
-                           title="약속이 담긴 답변 확인", summary=a.summary, evidence=a.evidence, action=act.model_dump(),
+        order_id = o["id"] if o else (iq["order_id"] if iq is not None else None)
+        title = _assistant_title(a.summary, a.kind) if turn is not None else "약속이 담긴 답변 확인"
+        aid = apsvc.create(conn, kind="AP-06", inquiry_id=inquiry_id, order_id=order_id, return_id=None,
+                           title=title, summary=a.summary, evidence=a.evidence, action=act.model_dump(),
                            draft_reply=act.reply_body, warnings=warnings, expected_state={}, created_by="agent",
-                           now_iso=ctx.now)
-    return _approval_out(conn, aid, False)
+                           now_iso=ctx.now, log_actor="assistant" if turn is not None else None, **extra)
+    out = _approval_out(conn, aid, False)
+    if turn is not None:
+        conn.execute("UPDATE assistant_turns SET approval_id = ? WHERE id = ?", (aid, turn["id"]))
+        ctx.approval_event = out
+    return out
 
 
 class ReplyIn(Strict):
@@ -466,6 +534,118 @@ def t_set_inquiry_status(ctx: Ctx, a: StatusIn):
     return {"inquiry_id": iq["id"], "status": q["status"], "inquiry_type": q["inquiry_type"]}
 
 
+# ---------------------------------------------------------------- A-04 신규 조회(셀러 전체 범위)
+class SearchOrdersIn(Strict):
+    query: str | None = None
+    status: list[Literal["paid", "preparing", "packed", "shipped", "delivered", "cancelled"]] | None = None
+    from_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    to_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+def t_search_orders(ctx: Ctx, a: SearchOrdersIn):
+    conn = ctx.conn
+    if not ((a.query and a.query.strip()) or a.status or a.from_date):
+        raise validation("query·status·from_date 중 하나 이상이 필요합니다.", {"query": "required_one"})
+    where, params = [], []
+    q = (a.query or "").strip()
+    if q:
+        if q.upper().startswith("ORD-"):
+            where.append("o.order_no LIKE ?")
+            params.append(f"%{q}%")
+        elif q.upper().startswith("RT-"):
+            where.append("o.id IN (SELECT order_id FROM return_requests WHERE return_no LIKE ?)")
+            params.append(f"%{q}%")
+        elif re.fullmatch(r"\d{4}", q):
+            where.append("(c.phone LIKE ? OR o.recipient_phone LIKE ?)")
+            params += [f"%{q}", f"%{q}"]
+        else:
+            where.append("(c.name LIKE ? OR o.recipient_name LIKE ?)")
+            params += [f"%{q}%", f"%{q}%"]
+    if a.status:
+        where.append(f"o.status IN ({','.join('?' * len(a.status))})")
+        params += list(a.status)
+    if a.from_date:
+        where.append("substr(o.paid_at, 1, 10) >= ?")
+        params.append(a.from_date)
+    if a.to_date:
+        where.append("substr(o.paid_at, 1, 10) <= ?")
+        params.append(a.to_date)
+    sql = "FROM orders o JOIN customers c ON c.id = o.customer_id WHERE " + " AND ".join(where)
+    total = db.one(conn, f"SELECT COUNT(*) n {sql}", params)["n"]
+    rows = db.all_(conn, f"SELECT o.*, c.customer_code, c.name cname, c.phone cphone {sql} ORDER BY o.paid_at DESC, o.id DESC LIMIT ?",
+                   params + [a.limit])
+    out = []
+    for o in rows:
+        r = db.one(conn, "SELECT return_no, status FROM return_requests WHERE order_id = ? AND status NOT IN ('completed','rejected') "
+                         "ORDER BY id DESC LIMIT 1", (o["id"],))
+        pend = [x["id"] for x in db.all_(conn, "SELECT id FROM approvals WHERE order_id = ? AND status = 'pending' ORDER BY id", (o["id"],))]
+        out.append({"order_no": o["order_no"], "status": o["status"],
+                    "customer": {"customer_code": o["customer_code"], "name": o["cname"], "phone": o["cphone"]},
+                    "items_summary": items_brief(conn, o["id"]), "total_amount": o["total_amount"],
+                    "paid_at": o["paid_at"], "shipped_at": o["shipped_at"], "delivered_at": o["delivered_at"],
+                    "open_return": {"return_no": r["return_no"], "status": r["status"]} if r else None,
+                    "pending_approval_ids": pend})
+    return {"orders": out, "total": total, "truncated": total > len(out)}
+
+
+class PendingIn(Strict):
+    kind: list[Literal["AP-01", "AP-02", "AP-03", "AP-04", "AP-05", "AP-06"]] | None = None
+    limit: int = Field(default=10, ge=1, le=20)
+
+
+def t_list_pending_approvals(ctx: Ctx, a: PendingIn):
+    conn = ctx.conn
+    where, params = ["a.status = 'pending'"], []
+    if a.kind:
+        where.append(f"a.kind IN ({','.join('?' * len(a.kind))})")
+        params += list(a.kind)
+    cond = " AND ".join(where)
+    total = db.one(conn, f"SELECT COUNT(*) n FROM approvals a WHERE {cond}", params)["n"]
+    rows = db.all_(conn, f"SELECT a.* FROM approvals a WHERE {cond} ORDER BY a.created_at, a.id LIMIT ?", params + [a.limit])
+    items = []
+    for ap in rows:
+        action = db.jloads(ap["action_json"], {})
+        o = db.one(conn, "SELECT order_no, customer_id FROM orders WHERE id = ?", (ap["order_id"],)) if ap["order_id"] else None
+        q = db.one(conn, "SELECT channel, customer_id FROM inquiries WHERE id = ?", (ap["inquiry_id"],)) if ap["inquiry_id"] else None
+        cid = (q["customer_id"] if q else None) or (o["customer_id"] if o else None)
+        c = db.one(conn, "SELECT name FROM customers WHERE id = ?", (cid,)) if cid else None
+        items.append({
+            "approval_id": ap["id"], "kind": ap["kind"], "title": ap["title"], "origin": ap["origin"],
+            "created_by": ap["created_by"], "requested_by": requested_by_obj(conn, ap["requested_by"]),
+            "inquiry_id": ap["inquiry_id"], "order_no": o["order_no"] if o else None,
+            "customer_name": c["name"] if c else None, "channel": q["channel"] if q else None,
+            "amount": action.get("refund_amount") if ap["kind"] == "AP-03" else None,
+            "promise_types": [p.get("type") for p in action.get("promises", []) if isinstance(p, dict)] if ap["kind"] == "AP-06" else [],
+            "warnings": db.jloads(ap["warnings_json"], []), "draft_blanks": draft_blanks(ap["draft_reply"]),
+            "created_at": ap["created_at"], "waiting_minutes": minutes_between(ap["created_at"], ctx.now_dt)})
+    oldest = max((i["waiting_minutes"] for i in items), default=None)
+    return {"items": items, "total": total, "oldest_waiting_minutes": oldest}
+
+
+class ApprovalIdIn(Strict):
+    approval_id: int
+
+
+def t_get_approval(ctx: Ctx, a: ApprovalIdIn):
+    ap = db.one(ctx.conn, "SELECT * FROM approvals WHERE id = ?", (a.approval_id,))
+    if not ap:
+        raise not_found("승인 카드를 찾을 수 없습니다.", {"approval_id": a.approval_id})
+    out = apsvc.detail(ctx.conn, ap, ctx.now_dt)
+    if out.get("customer"):  # 셀러 내부용: 이름 전체
+        c = db.one(ctx.conn, "SELECT name FROM customers WHERE id = ?", (out["customer"]["id"],))
+        out["customer"] = {"id": out["customer"]["id"], "name": c["name"]}
+    return out
+
+
+class DelayedIn(Strict):
+    limit: int = Field(default=10, ge=1, le=20)
+
+
+def t_list_delayed_shipments(ctx: Ctx, a: DelayedIn):
+    return delays.list_delayed(ctx.conn, ctx.now_dt, a.limit)
+
+
 # 이름 → (입력 모델, 함수, 변경 도구 여부)
 TOOLS = {
     "get_order": (OrderNoIn, t_get_order, False),
@@ -481,16 +661,98 @@ TOOLS = {
     "notify_seller": (NotifyIn, t_notify_seller, False),
     "add_inquiry_log": (LogIn, t_add_inquiry_log, False),
     "set_inquiry_status": (StatusIn, t_set_inquiry_status, False),
+    "search_orders": (SearchOrdersIn, t_search_orders, False),
+    "list_pending_approvals": (PendingIn, t_list_pending_approvals, False),
+    "get_approval": (ApprovalIdIn, t_get_approval, False),
+    "list_delayed_shipments": (DelayedIn, t_list_delayed_shipments, False),
 }
+ASSISTANT_ONLY = {"search_orders", "list_pending_approvals", "get_approval", "list_delayed_shipments"}
+INQUIRY_PROFILE = set(TOOLS) - ASSISTANT_ONLY
+ASSISTANT_PROFILE = {"get_order", "get_shipment", "get_product", "search_product_faq", "get_return_request",
+                     "check_return_eligibility", "calc_refund_amount", "create_approval"} | ASSISTANT_ONLY
+
+
+# ---------------------------------------------------------------- 비서 범위 마스킹(api-spec 6-1)
+def _mask_phone4(v):
+    if isinstance(v, str) and re.fullmatch(r"\d{3}-\d{3,4}-\d{4}", v):
+        return v[:3] + "-****-" + v[-4:]
+    if isinstance(v, str) and len(v) >= 4:
+        return "***-****-" + v[-4:].replace("*", "")
+    return v
+
+
+def _short_address(v):
+    if not isinstance(v, str):
+        return v
+    return " ".join(v.split()[:2])
+
+
+def mask_for_assistant(obj):
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if k in ("address2", "zip"):
+                continue
+            if k in ("phone", "recipient_phone"):
+                out[k] = _mask_phone4(v)
+            elif k == "address1":
+                out[k] = _short_address(v)
+            else:
+                out[k] = mask_for_assistant(v)
+        return out
+    if isinstance(obj, list):
+        return [mask_for_assistant(x) for x in obj]
+    return obj
+
+
+def execute(conn, ctx: Ctx, tool_name: str, args: dict, source: str = "agent"):
+    """도구 1회 실행 + tool_calls 기록. 반환 (result, err). conn은 쓰기 트랜잭션 안."""
+    model, fn, mutating = TOOLS[tool_name]
+    err, result = None, None
+    started = time.perf_counter()
+    conn.execute("SAVEPOINT tool")
+    try:
+        if mutating and ctx.inquiry is not None and ctx.inquiry["status"] == "closed":
+            raise precondition("종료된 문의입니다.", {"inquiry_status": "closed"})
+        try:
+            parsed = model.model_validate(args)
+        except ValidationError as e:
+            raise validation("입력 형식이 올바르지 않습니다.", fields_from_pydantic(e.errors()))
+        result = fn(ctx, parsed)
+        if ctx.assistant:
+            result = mask_for_assistant(result)
+        conn.execute("RELEASE tool")
+    except Exception as e:
+        conn.execute("ROLLBACK TO tool")
+        conn.execute("RELEASE tool")
+        ctx.approval_event = None
+        err = e if isinstance(e, ApiError) else ApiError(500, "INTERNAL", "도구 처리 중 서버 오류", {"type": type(e).__name__})
+    ms = int((time.perf_counter() - started) * 1000)
+    conn.execute(
+        "INSERT INTO tool_calls(run_id, inquiry_id, turn_id, source, tool_name, args_json, ok, result_json, error_code, "
+        "duration_ms, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (ctx.run_id, ctx.inquiry["id"] if ctx.inquiry is not None else None, ctx.turn["id"] if ctx.turn is not None else None,
+         source, tool_name, db.jdumps(args), 0 if err else 1, db.jdumps(err.body() if err else result),
+         err.code if err else None, ms, ctx.now),
+    )
+    return result, err
 
 
 @router.post("/{tool_name}")
 async def call_tool(tool_name: str, request: Request):
     if tool_name not in TOOLS:
         raise not_found("알 수 없는 도구입니다.", {"tool_name": tool_name})
-    raw_iid = request.headers.get("x-inquiry-id", "")
-    if not raw_iid.strip().isdigit():
-        raise validation("X-Inquiry-Id 헤더가 필요합니다.", {"X-Inquiry-Id": "required"})
+    raw_iid = request.headers.get("x-inquiry-id", "").strip()
+    raw_turn = request.headers.get("x-assistant-turn-id", "").strip()
+    if bool(raw_iid) == bool(raw_turn):
+        raise validation("X-Inquiry-Id 또는 X-Assistant-Turn-Id 중 하나만 보내 주세요.",
+                         {"X-Inquiry-Id": "one_of", "X-Assistant-Turn-Id": "one_of"})
+    raw = raw_iid or raw_turn
+    if not raw.isdigit():
+        raise validation("범위 헤더는 정수 ID입니다.", {"X-Inquiry-Id" if raw_iid else "X-Assistant-Turn-Id": "int"})
+    profile = INQUIRY_PROFILE if raw_iid else ASSISTANT_PROFILE
+    if tool_name not in profile:
+        raise forbidden("이 범위에서 쓸 수 없는 도구입니다.", {"reason": "not_in_profile", "tool_name": tool_name})
     raw_run = request.headers.get("x-run-id", "").strip()
     run_id = int(raw_run) if raw_run.isdigit() else None
     try:
@@ -501,14 +763,13 @@ async def call_tool(tool_name: str, request: Request):
         args = {}
     if not isinstance(args, dict):
         raise validation("요청 본문은 JSON 객체입니다.", {"_": "object"})
-    return await run_in_threadpool(_run_tool, tool_name, int(raw_iid), run_id, args)
+    if raw_iid:
+        return await run_in_threadpool(_run_tool, tool_name, int(raw_iid), run_id, args)
+    return await run_in_threadpool(_run_turn_tool, tool_name, int(raw_turn), args)
 
 
 def _run_tool(tool_name: str, inquiry_id: int, run_id: int | None, args: dict):
-    model, fn, mutating = TOOLS[tool_name]
-    err: ApiError | None = None
-    result = None
-    started = time.perf_counter()
+    _, _, mutating = TOOLS[tool_name]
     with db.session(write=True) as conn:
         iq = db.one(conn, "SELECT * FROM inquiries WHERE id = ?", (inquiry_id,))
         if not iq:
@@ -516,27 +777,7 @@ def _run_tool(tool_name: str, inquiry_id: int, run_id: int | None, args: dict):
         if run_id is not None and not db.one(conn, "SELECT 1 FROM agent_runs WHERE id = ? AND inquiry_id = ?", (run_id, inquiry_id)):
             run_id = None  # 다른 문의의 run이면 연결하지 않음
         ctx = Ctx(conn, iq, run_id, clock.now_kst(conn))
-        conn.execute("SAVEPOINT tool")
-        try:
-            if mutating and iq["status"] == "closed":
-                raise precondition("종료된 문의입니다.", {"inquiry_status": "closed"})
-            try:
-                parsed = model.model_validate(args)
-            except ValidationError as e:
-                raise validation("입력 형식이 올바르지 않습니다.", fields_from_pydantic(e.errors()))
-            result = fn(ctx, parsed)
-            conn.execute("RELEASE tool")
-        except Exception as e:
-            conn.execute("ROLLBACK TO tool")
-            conn.execute("RELEASE tool")
-            err = e if isinstance(e, ApiError) else ApiError(500, "INTERNAL", "도구 처리 중 서버 오류", {"type": type(e).__name__})
-        ms = int((time.perf_counter() - started) * 1000)
-        conn.execute(
-            "INSERT INTO tool_calls(run_id, inquiry_id, tool_name, args_json, ok, result_json, error_code, duration_ms, created_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?)",
-            (run_id, inquiry_id, tool_name, db.jdumps(args), 0 if err else 1, db.jdumps(err.body() if err else result),
-             err.code if err else None, ms, ctx.now),
-        )
+        result, err = execute(conn, ctx, tool_name, args)
         if not err:
             if mutating:
                 add_log(conn, inquiry_id, "agent", "tool_call", ctx.log_summary or tool_name, ctx.now, tool_name=tool_name,
@@ -544,6 +785,29 @@ def _run_tool(tool_name: str, inquiry_id: int, run_id: int | None, args: dict):
             if ctx.order_id and not iq["order_id"]:
                 conn.execute("UPDATE inquiries SET order_id = ?, updated_at = ? WHERE id = ? AND order_id IS NULL",
                              (ctx.order_id, ctx.now, inquiry_id))
+    if err:
+        raise err
+    return result
+
+
+def _run_turn_tool(tool_name: str, turn_id: int, args: dict):
+    from ..services import assistant as asvc
+
+    # 1) running 단계 이벤트를 먼저 커밋(폴링 화면이 진행 중을 볼 수 있게)
+    with db.session(write=True) as conn:
+        turn = db.one(conn, "SELECT * FROM assistant_turns WHERE id = ?", (turn_id,))
+        if not turn:
+            raise not_found("비서 턴을 찾을 수 없습니다.", {"turn_id": turn_id})
+        if turn["status"] != "running":
+            raise precondition("실행 중인 비서 턴이 아닙니다.", {"turn_status": turn["status"]})
+        now = clock.now_iso(conn)
+        step = asvc.begin_step(conn, turn, "tool", tool_name, args, now)
+    # 2) 실행 + 기록 + done/error 이벤트
+    with db.session(write=True) as conn:
+        turn = db.one(conn, "SELECT * FROM assistant_turns WHERE id = ?", (turn_id,))
+        ctx = Ctx(conn, None, None, clock.now_kst(conn), turn=turn)
+        result, err = execute(conn, ctx, tool_name, args)
+        asvc.end_step(conn, turn_id, step, result, err, ctx.now, approval_event=ctx.approval_event)
     if err:
         raise err
     return result

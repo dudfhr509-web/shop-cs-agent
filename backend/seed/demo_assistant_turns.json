@@ -1,0 +1,34 @@
+[
+  {
+    "turn": "SC-06-T1",
+    "user": "owner",
+    "message": "오늘 승인 대기 요약해줘",
+    "page_context": { "page": "inquiries" },
+    "clock": "2026-12-09T16:10:00+09:00",
+    "expect": { "prefetch": ["list_pending_approvals"], "tools": ["get_approval"], "llm_calls": 2 }
+  },
+  {
+    "turn": "SC-06-T2",
+    "user": "owner",
+    "message": "이수아 고객 도마 반품 어디까지 됐어?",
+    "page_context": null,
+    "clock": "2026-12-09T16:10:00+09:00",
+    "expect": { "prefetch": [], "tools": ["search_orders", "get_return_request"], "llm_calls": 3 }
+  },
+  {
+    "turn": "SC-06-T3",
+    "user": "owner",
+    "message": "지연 배송 있는지 봐줘",
+    "page_context": null,
+    "clock": "2026-12-09T16:10:00+09:00",
+    "expect": { "prefetch": ["list_delayed_shipments"], "tools": [], "llm_calls": 1 }
+  },
+  {
+    "turn": "SC-06-T4",
+    "user": "owner",
+    "message": "이 고객한테 출고 늦어서 죄송하다고, 내일 오전에 출고한다고 답 보내줘",
+    "page_context": { "page": "order_detail", "order_no": "ORD-20261204-0052" },
+    "clock": "2026-12-09T16:12:00+09:00",
+    "expect": { "prefetch": ["get_order"], "tools": ["create_approval"], "llm_calls": 2 }
+  }
+]

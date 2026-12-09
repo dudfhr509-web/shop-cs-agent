@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS inquiries (
 CREATE TABLE IF NOT EXISTS inquiry_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   inquiry_id INTEGER NOT NULL REFERENCES inquiries(id),
-  actor TEXT NOT NULL CHECK (actor IN ('agent','seller','executor','monitor','system')),
+  actor TEXT NOT NULL CHECK (actor IN ('agent','seller','executor','monitor','system','assistant')),
   actor_name TEXT,
   action TEXT NOT NULL CHECK (action IN ('tool_call','status_change','note','message_sent','message_blocked','approval_created','approval_decided','executed','run_started','run_finished')),
   tool_name TEXT,
@@ -186,6 +186,10 @@ CREATE TABLE IF NOT EXISTS approvals (
   warnings_json TEXT NOT NULL DEFAULT '[]',
   expected_state_json TEXT NOT NULL DEFAULT '{}',
   created_by TEXT NOT NULL CHECK (created_by IN ('agent','system','monitor')),
+  origin TEXT NOT NULL DEFAULT 'agent' CHECK (origin IN ('agent','assistant','system','monitor')),
+  requested_by INTEGER REFERENCES users(id),
+  request_text TEXT,
+  assistant_turn_id INTEGER REFERENCES assistant_turns(id),
   decision TEXT CHECK (decision IN ('approve','reject')),
   edits_json TEXT,
   reject_reason TEXT,
@@ -259,20 +263,27 @@ CREATE TABLE IF NOT EXISTS agent_runs (
 CREATE TABLE IF NOT EXISTS tool_calls (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   run_id INTEGER REFERENCES agent_runs(id),
-  inquiry_id INTEGER NOT NULL REFERENCES inquiries(id),
+  inquiry_id INTEGER REFERENCES inquiries(id),
+  turn_id INTEGER REFERENCES assistant_turns(id),
+  source TEXT NOT NULL DEFAULT 'agent' CHECK (source IN ('agent','prefetch')),
   tool_name TEXT NOT NULL,
   args_json TEXT NOT NULL DEFAULT '{}',
   ok INTEGER NOT NULL,
   result_json TEXT NOT NULL DEFAULT '{}',
   error_code TEXT,
   duration_ms INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  CHECK ((inquiry_id IS NULL) <> (turn_id IS NULL))
 );
 
 CREATE TABLE IF NOT EXISTS llm_calls (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent TEXT NOT NULL DEFAULT 'A-01' CHECK (agent IN ('A-01','A-04')),
+  is_reserve INTEGER NOT NULL DEFAULT 0,
   run_id INTEGER REFERENCES agent_runs(id),
   inquiry_id INTEGER REFERENCES inquiries(id),
+  turn_id INTEGER REFERENCES assistant_turns(id),
+  user_id INTEGER REFERENCES users(id),
   model TEXT NOT NULL,
   kst_date TEXT NOT NULL,
   result TEXT NOT NULL DEFAULT 'reserved' CHECK (result IN ('reserved','ok','error','rate_limited')),
@@ -286,6 +297,48 @@ CREATE TABLE IF NOT EXISTS app_settings (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS assistant_conversations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  last_turn_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS assistant_turns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  conversation_id INTEGER NOT NULL REFERENCES assistant_conversations(id),
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  role TEXT NOT NULL CHECK (role IN ('owner','staff')),
+  message TEXT NOT NULL,
+  page_context_json TEXT,
+  request_detected INTEGER NOT NULL DEFAULT 0,
+  mode TEXT NOT NULL CHECK (mode IN ('llm','fake','rule')),
+  status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','succeeded','failed')),
+  llm_calls INTEGER NOT NULL DEFAULT 0,
+  tool_call_count INTEGER NOT NULL DEFAULT 0,
+  models_used TEXT,
+  answer TEXT,
+  raw_answer TEXT,
+  actions_json TEXT NOT NULL DEFAULT '[]',
+  risk_badge INTEGER NOT NULL DEFAULT 0,
+  approval_id INTEGER REFERENCES approvals(id),
+  error_code TEXT,
+  error_message TEXT,
+  created_at TEXT NOT NULL,
+  started_at TEXT,
+  finished_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS assistant_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  turn_id INTEGER NOT NULL REFERENCES assistant_turns(id),
+  seq INTEGER NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('turn_started','step','approval_created','answer','actions','error','turn_done')),
+  data_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  UNIQUE (turn_id, seq)
+);
+
 CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_inquiries_status ON inquiries(status);
@@ -296,7 +349,10 @@ CREATE INDEX IF NOT EXISTS idx_returns_order ON return_requests(order_id);
 CREATE INDEX IF NOT EXISTS idx_returns_status ON return_requests(status);
 CREATE INDEX IF NOT EXISTS idx_approvals_status ON approvals(status);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals_pending ON approvals(inquiry_id, kind) WHERE status = 'pending';
+CREATE UNIQUE INDEX IF NOT EXISTS uq_approvals_pending_order ON approvals(order_id, kind) WHERE status = 'pending' AND inquiry_id IS NULL;
 CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications(is_read);
 CREATE INDEX IF NOT EXISTS idx_tool_calls_inquiry ON tool_calls(inquiry_id);
 CREATE INDEX IF NOT EXISTS idx_llm_calls_date ON llm_calls(kst_date);
 CREATE INDEX IF NOT EXISTS idx_agent_runs_inquiry ON agent_runs(inquiry_id);
+CREATE INDEX IF NOT EXISTS idx_tool_calls_turn ON tool_calls(turn_id);
+CREATE INDEX IF NOT EXISTS idx_assistant_turns_user ON assistant_turns(user_id, status);

@@ -107,3 +107,63 @@ def patch_run(run_id: int, body: RunPatch):
         r = db.one(conn, "SELECT * FROM agent_runs WHERE id = ?", (run_id,))
         q = db.one(conn, "SELECT status FROM inquiries WHERE id = ?", (iid,))
         return {"run": run_obj(r), "inquiry_status": q["status"]}
+
+
+# ---------------------------------------------------------------- A-04 셀러 비서 (api-spec 5-2)
+@router.get("/assistant-turns/{turn_id}/context")
+def assistant_context(turn_id: int):
+    from ..services import assistant as asvc
+
+    with db.session() as conn:
+        t = db.one(conn, "SELECT * FROM assistant_turns WHERE id = ?", (turn_id,))
+        if not t:
+            raise not_found("비서 턴을 찾을 수 없습니다.", {"turn_id": turn_id})
+        if t["status"] not in ("queued", "running"):
+            raise precondition("이미 끝난 비서 턴입니다.", {"turn_status": t["status"]})
+        return asvc.context(conn, t)
+
+
+class TurnPatch(BaseModel):
+    status: Literal["running", "succeeded", "failed"]
+    llm_calls: int | None = None
+    fake_mode: bool | None = None
+    models_used: list[str] | None = None
+    answer: str | None = None
+    actions: list | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+
+
+@router.patch("/assistant-turns/{turn_id}")
+def patch_assistant_turn(turn_id: int, body: TurnPatch):
+    from ..services import assistant as asvc
+
+    with db.session(write=True) as conn:
+        t = db.one(conn, "SELECT * FROM assistant_turns WHERE id = ?", (turn_id,))
+        if not t:
+            raise not_found("비서 턴을 찾을 수 없습니다.", {"turn_id": turn_id})
+        if t["status"] in ("succeeded", "failed"):
+            raise precondition("이미 끝난 비서 턴입니다.", {"turn_status": t["status"]})
+        now = clock.now_iso(conn)
+        llm = body.llm_calls if body.llm_calls is not None else t["llm_calls"]
+        if body.status == "running":
+            conn.execute("UPDATE assistant_turns SET status = 'running', started_at = COALESCE(started_at, ?) WHERE id = ?",
+                         (now, turn_id))
+        elif body.status == "succeeded" and body.answer is not None:
+            actions = asvc.filter_actions(conn, t, body.actions)
+            asvc.finish(conn, turn_id, status="succeeded", answer=body.answer, raw_answer=body.answer, actions=actions,
+                        llm_calls=llm, models_used=body.models_used, error=None, now=now)
+        elif body.status == "succeeded":  # answer 없음 = 턴 상한(MAX_LLM_CALLS) → 규칙 요약
+            text, actions = asvc.max_calls_summary(conn, t)
+            code = body.error_code or "MAX_LLM_CALLS"
+            asvc.finish(conn, turn_id, status="succeeded", answer=text, raw_answer=None, actions=actions, llm_calls=llm,
+                        models_used=body.models_used, now=now,
+                        error={"code": code, "message": "이번 질문에 쓸 수 있는 호출 수를 모두 썼습니다.", "retryable": False})
+        else:
+            b = asvc.budget(conn, t["user_id"], t["role"])
+            asvc.finish(conn, turn_id, status="failed", answer=None, raw_answer=None, actions=[], llm_calls=llm,
+                        models_used=body.models_used, now=now,
+                        error={"code": body.error_code or "INTERNAL",
+                               "message": body.error_message or "비서 처리 중 오류가 났습니다.", "retryable": asvc.has_budget(b)})
+        t = db.one(conn, "SELECT id, status FROM assistant_turns WHERE id = ?", (turn_id,))
+        return {"turn": {"id": t["id"], "status": t["status"]}}

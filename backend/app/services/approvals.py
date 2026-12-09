@@ -14,7 +14,10 @@ def find_pending(conn, inquiry_id, kind):
 
 
 def create(conn, *, kind, inquiry_id, order_id, return_id, title, summary, evidence, action, draft_reply,
-           warnings, expected_state, created_by, now_iso, log_actor=None) -> int:
+           warnings, expected_state, created_by, now_iso, log_actor=None, origin=None, requested_by=None,
+           request_text=None, assistant_turn_id=None) -> int:
+    if origin is None:
+        origin = created_by if created_by in ("system", "monitor") else "agent"
     if inquiry_id:
         q = one(conn, "SELECT risk_flags_json FROM inquiries WHERE id = ?", (inquiry_id,))
         for f in jloads(q["risk_flags_json"], []) if q else []:
@@ -23,14 +26,16 @@ def create(conn, *, kind, inquiry_id, order_id, return_id, title, summary, evide
                 warnings.append(w)
     cur = conn.execute(
         "INSERT INTO approvals(kind, status, inquiry_id, order_id, return_id, title, summary, evidence_json, action_json, "
-        "draft_reply, warnings_json, expected_state_json, created_by, created_at) VALUES (?, 'pending', ?,?,?,?,?,?,?,?,?,?,?,?)",
+        "draft_reply, warnings_json, expected_state_json, created_by, origin, requested_by, request_text, assistant_turn_id, "
+        "created_at) VALUES (?, 'pending', ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (kind, inquiry_id, order_id, return_id, title, summary, jdumps(evidence or {}), jdumps(action or {}),
-         draft_reply or "", jdumps(warnings or []), jdumps(expected_state or {}), created_by, now_iso),
+         draft_reply or "", jdumps(warnings or []), jdumps(expected_state or {}), created_by, origin, requested_by,
+         request_text, assistant_turn_id, now_iso),
     )
     aid = cur.lastrowid
     if inquiry_id:
         actor = log_actor or created_by
-        if actor not in ("agent", "system", "monitor"):
+        if actor not in ("agent", "system", "monitor", "assistant"):
             actor = "system"
         add_log(conn, inquiry_id, actor, "approval_created", f"승인 카드 APV-{aid}({kind}) 생성: {title}", now_iso,
                 detail={"approval_id": aid, "kind": kind})
@@ -40,7 +45,7 @@ def create(conn, *, kind, inquiry_id, order_id, return_id, title, summary, evide
     return aid
 
 
-def create_ap03(conn, ret, inquiry_id, created_by, now_iso, summary=None) -> int:
+def create_ap03(conn, ret, inquiry_id, created_by, now_iso, summary=None, **extra) -> int:
     """반품(refund_pending) 1건에 대한 AP-03 카드. 금액은 backend 계산."""
     calc = refund.calc_for_return(conn, ret)
     amt = calc["refund_amount"]
@@ -57,7 +62,7 @@ def create_ap03(conn, ret, inquiry_id, created_by, now_iso, summary=None) -> int
         evidence={"return_status": ret["status"], "inspection_result": ret["inspection_result"], "fee_payer": calc["fee_payer"]},
         action=action, draft_reply=draft, warnings=[],
         expected_state={"order_status": order["status"], "return_status": "refund_pending"},
-        created_by=created_by, now_iso=now_iso,
+        created_by=created_by, now_iso=now_iso, **extra,
     )
 
 
@@ -71,7 +76,7 @@ def steps_for(kind, action):
 
 def detail(conn, a, now) -> dict:
     """Approval 상세(api-spec 0-4)."""
-    from ..common import EDITABLE, approval_summary, items_of_order, return_obj
+    from ..common import EDITABLE, approval_summary, draft_blanks, items_of_order, return_obj
 
     s = approval_summary(conn, a, now)
     inquiry = None
@@ -100,7 +105,10 @@ def detail(conn, a, now) -> dict:
         "warnings": jloads(a["warnings_json"], []),
         "editable_fields": EDITABLE.get(a["kind"], []),
         "reject_reasons": [],  # 반려는 2차(D-028)
-        "created_by": a["created_by"], "created_at": a["created_at"], "waiting_minutes": s["waiting_minutes"],
+        "created_by": a["created_by"], "origin": a["origin"], "requested_by": s["requested_by"],
+        "request_text": a["request_text"], "assistant_turn_id": a["assistant_turn_id"],
+        "draft_blanks": draft_blanks(a["draft_reply"]),
+        "created_at": a["created_at"], "waiting_minutes": s["waiting_minutes"],
         "decision": a["decision"], "edits": jloads(a["edits_json"], None), "reject_reason": a["reject_reason"],
         "decision_note": a["decision_note"], "decided_by": a["decided_by"], "decided_at": a["decided_at"],
         "execution_result": jloads(a["execution_result_json"], None),

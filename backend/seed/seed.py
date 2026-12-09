@@ -117,6 +117,13 @@ CUSTOMERS = [
          zip="00104", address1="서울 ○○구 ○○대로 200", address2="가상타워 8층 (회사)", created_at="2026-09-21T12:30:00+09:00"),
     dict(customer_code="C-105", name="정민서", phone="010-0000-0105", talktalk_id=None, store_account_id="ns_c105",
          zip="00105", address1="경기 ○○시 ○○로 55", address2="가상하이츠 1203호", created_at="2026-11-18T21:02:00+09:00"),
+    # SD-06~08 (SC-06 셀러 비서). SD-01~05 바로 뒤(id 6~8)
+    dict(customer_code="C-106", name="오세린", phone="010-0000-0106", talktalk_id="tt_c106", store_account_id=None,
+         zip="00106", address1="서울 ○○구 ○○로 106", address2="가상오피스 5층", created_at="2026-10-11T15:20:00+09:00"),
+    dict(customer_code="C-107", name="문하준", phone="010-0000-0107", talktalk_id="tt_c107", store_account_id=None,
+         zip="00107", address1="부산 ○○구 ○○로 107", address2="가상맨션 702호", created_at="2026-11-02T19:45:00+09:00"),
+    dict(customer_code="C-108", name="배지안", phone="010-0000-0108", talktalk_id="tt_c108", store_account_id=None,
+         zip="00108", address1="대구 ○○구 ○○로 108", address2="가상빌 303호", created_at="2026-11-25T08:30:00+09:00"),
 ]
 
 # SD-10~15. key는 이 파일 안에서만 쓰는 이름
@@ -191,6 +198,18 @@ ORDERS = [
          paid_at="2026-11-20T11:25:00+09:00", packed_at="2026-11-20T14:30:00+09:00",
          shipped_at="2026-11-20T17:00:00+09:00", delivered_at="2026-11-22T12:10:00+09:00",
          updated_at="2026-11-22T12:10:00+09:00"),
+    # SD-33: 결제 후 미출고(12/09 기준 3영업일) → list_delayed_shipments unshipped
+    dict(key="SD-33", order_no="ORD-20261204-0052", customer="C-107", status="paid",
+         items=[("SD-11", "기본", 1)], shipping_fee=0,
+         paid_at="2026-12-04T14:10:00+09:00", packed_at=None,
+         shipped_at=None, delivered_at=None,
+         updated_at="2026-12-04T14:10:00+09:00"),
+    # SD-34: 발송, 송장 SD-35가 대전HUB에서 정체
+    dict(key="SD-34", order_no="ORD-20261207-0071", customer="C-108", status="shipped",
+         items=[("SD-14", "아이보리", 2)], shipping_fee=3000,
+         paid_at="2026-12-07T10:05:00+09:00", packed_at="2026-12-07T14:30:00+09:00",
+         shipped_at="2026-12-07T17:00:00+09:00", delivered_at=None,
+         updated_at="2026-12-07T17:00:00+09:00"),
 ]
 
 # SD-25~28
@@ -210,6 +229,12 @@ SHIPMENTS = [
     dict(order="SD-23", tracking_no="HB-6120-4471-0144", status="ready", current_location="",
          last_event_at="2026-12-09T14:50:00+09:00", estimated_delivery_date=None,
          created_at="2026-12-09T14:50:00+09:00", events=[]),
+    # SD-35: 12/08 09:30 대전HUB 이후 이벤트 없음(12/09 16:10 기준 30시간 40분 정체)
+    dict(order="SD-34", tracking_no="HB-6120-4471-0171", status="in_transit", current_location="대전HUB",
+         last_event_at="2026-12-08T09:30:00+09:00", estimated_delivery_date="2026-12-08",
+         created_at="2026-12-07T14:30:00+09:00",
+         events=[("2026-12-07T17:00:00+09:00", "경기광주 터미널", "집하"),
+                 ("2026-12-08T09:30:00+09:00", "대전HUB", "간선 하차")]),
 ]
 
 # SD-29
@@ -224,6 +249,13 @@ RETURNS = [
 ]
 
 USERS_CREATED_AT = "2026-11-01T09:00:00+09:00"
+
+# SD-36: 단체 견적 문의(inquiries 첫 행, 처리 완료 상태로 넣음 — LLM 호출 없음)
+SD36_BODY = "회사 연말 선물로 아카시아 도마 L 20개 사려는데 단체 할인 되나요? 15% 정도면 바로 주문할게요"
+SD36_REPLY = "오세린 고객님, 단체 구매 문의 감사합니다. 수량별 가격을 확인해 바로 안내드리겠습니다."
+# SD-37: AP-06 견적 카드(approvals 첫 행)
+SD37_REPLY = ("오세린 고객님, 아카시아 원목 도마 L 20개 단체 구매 견적 안내드립니다. "
+              "1개당 [단가]원, 합계 [합계]원(무료배송)입니다.")
 
 
 def seed(conn: sqlite3.Connection, password_hash: str) -> None:
@@ -308,10 +340,41 @@ def seed(conn: sqlite3.Connection, password_hash: str) -> None:
             insert(conn, "return_items", dict(return_id=rid, order_item_id=order_item_ids[(r["order"], pkey)],
                                               quantity=qty))
 
+    # SD-36 문의 + 접수 안내 + 이력 2줄, SD-37 AP-06 카드
+    c106 = cust_ids["C-106"]
+    iid = insert(conn, "inquiries", dict(
+        customer_id=c106, order_id=None, parent_inquiry_id=None, channel="talktalk", body=SD36_BODY,
+        has_attachment=0, attachment_note=None, inquiry_type="Q-07", status="awaiting_approval",
+        risk_flags_json="[]", clarification_count=0, received_at="2026-12-09T09:40:00+09:00",
+        updated_at="2026-12-09T09:41:00+09:00", closed_at=None))
+    aid = insert(conn, "approvals", dict(
+        kind="AP-06", status="pending", inquiry_id=iid, order_id=None, return_id=None,
+        title="대량구매 견적 답변(금액 약속)",
+        summary="아카시아 원목 도마 L 20개 단체 구매 문의. 고객 희망 할인 15%. 단가·합계는 대표 확인 필요.",
+        evidence_json=json.dumps({"product_name": "아카시아 원목 도마 L", "unit_price": 32000, "quantity": 20,
+                                  "requested_discount_pct": 15}, ensure_ascii=False),
+        action_json=json.dumps({"reply_body": SD37_REPLY,
+                                "promises": [{"type": "amount", "text": "1개당 [단가]원, 합계 [합계]원"}],
+                                "order_no": None}, ensure_ascii=False),
+        draft_reply=SD37_REPLY, warnings_json="[]", expected_state_json="{}", created_by="agent", origin="agent",
+        created_at="2026-12-09T09:41:00+09:00"))
+    mid = insert(conn, "messages", dict(
+        inquiry_id=iid, customer_id=c106, kind="reply", channel="talktalk", purpose="answer", template_id=None,
+        body=SD36_REPLY, status="sent", blocked_reasons_json="[]", sent_by="agent", approval_id=None,
+        created_at="2026-12-09T09:41:00+09:00"))
+    insert(conn, "inquiry_logs", dict(
+        inquiry_id=iid, actor="agent", actor_name=None, action="message_sent", tool_name="send_reply",
+        summary="답변 발송", detail_json=json.dumps({"message_id": mid}), created_at="2026-12-09T09:41:00+09:00"))
+    insert(conn, "inquiry_logs", dict(
+        inquiry_id=iid, actor="agent", actor_name=None, action="approval_created", tool_name=None,
+        summary=f"승인 카드 APV-{aid}(AP-06) 생성: 대량구매 견적 답변(금액 약속)",
+        detail_json=json.dumps({"approval_id": aid, "kind": "AP-06"}), created_at="2026-12-09T09:41:00+09:00"))
+
 
 COUNT_TABLES = ["users", "customers", "products", "product_options", "faqs", "orders", "order_items",
                 "shipments", "shipment_events", "return_requests", "return_items", "inquiries", "approvals",
-                "messages", "notifications", "agent_runs", "tool_calls", "llm_calls"]
+                "messages", "notifications", "agent_runs", "tool_calls", "llm_calls", "inquiry_logs",
+                "assistant_conversations", "assistant_turns", "assistant_events"]
 
 
 def main() -> None:

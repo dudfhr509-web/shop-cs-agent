@@ -21,6 +21,9 @@ os.environ["SERVICE_TOKEN"] = secrets.token_urlsafe(32)
 os.environ["SEED_PASSWORD"] = PASSWORD
 os.environ["APP_NOW"] = ""
 os.environ["AGENT_URL"] = "http://127.0.0.1:9"
+os.environ["LLM_FAKE"] = "1"
+for _k in ("ASSISTANT_DAILY_LIMIT", "ASSISTANT_STAFF_DAILY_LIMIT", "ASSISTANT_MAX_LLM_CALLS"):
+    os.environ[_k] = ""  # 기본값(12·6·3)으로 테스트. .env 값에 흔들리지 않게
 
 
 @pytest.fixture(scope="module")
@@ -39,10 +42,12 @@ def client(tmp_path_factory, monkeypatch_module):
     from app.main import app
     from app.services import agent_client
 
-    calls = []
+    calls, turn_calls = [], []
     monkeypatch_module.setattr(agent_client, "start_run", lambda run_id, inquiry_id, trigger="auto": calls.append(run_id))
+    monkeypatch_module.setattr(agent_client, "start_assistant_turn", lambda turn_id: turn_calls.append(turn_id))
     with TestClient(app) as c:
         c.agent_calls = calls
+        c.turn_calls = turn_calls
         yield c
 
 
@@ -112,3 +117,43 @@ def register(client, h, customer_code, body, clock_iso, channel="talktalk", has_
     d = r.json()
     assert d["agent_error"] is None and d["run"]["status"] == "queued"
     return Agent(client, d["inquiry"]["id"], d["run"]["id"])
+
+
+class Turn:
+    """테스트용 A-04 에이전트 역할: 턴을 만들고, 가짜 LLM이 하는 도구 호출·최종 PATCH를 재현."""
+
+    def __init__(self, client, h, message, page_context=None, conversation_id=None):
+        self.c = client
+        r = client.post("/api/assistant/turns", headers=h,
+                        json={"message": message, "page_context": page_context, "conversation_id": conversation_id})
+        assert r.status_code == 202, r.text
+        self.created = r.json()
+        self.id = self.created["turn_id"]
+        self.h = h
+
+    def start(self):
+        r = self.c.patch(f"/api/internal/assistant-turns/{self.id}", json={"status": "running"}, headers=svc())
+        assert r.status_code == 200, r.text
+        r = self.c.get(f"/api/internal/assistant-turns/{self.id}/context", headers=svc())
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def raw(self, tool, args):
+        return self.c.post(f"/api/agent-tools/{tool}", json=args, headers={**svc(), "X-Assistant-Turn-Id": str(self.id)})
+
+    def tool(self, tool, args):
+        r = self.raw(tool, args)
+        assert r.status_code == 200, f"{tool}: {r.status_code} {r.text}"
+        return r.json()
+
+    def finish(self, llm_calls, answer, actions=()):
+        r = self.c.patch(f"/api/internal/assistant-turns/{self.id}", headers=svc(),
+                         json={"status": "succeeded", "llm_calls": llm_calls, "fake_mode": True, "models_used": ["fake"],
+                               "answer": answer, "actions": list(actions)})
+        assert r.status_code == 200, r.text
+        return self.events()
+
+    def events(self, after=0):
+        r = self.c.get(f"/api/assistant/turns/{self.id}/events?after={after}", headers=self.h)
+        assert r.status_code == 200, r.text
+        return r.json()

@@ -20,3 +20,19 @@ def start_run(run_id: int, inquiry_id: int, trigger: str = "auto") -> str | None
     if r.status_code in (200, 202):
         return None
     return "AGENT_UNAVAILABLE"
+
+
+def start_assistant_turn(turn_id: int) -> str | None:
+    """A-04 턴 실행 요청(api-spec 7장 POST /assistant-turns). 성공이면 None, 실패면 에러 코드."""
+    try:
+        r = httpx.post(
+            f"{config.agent_url()}/assistant-turns",
+            json={"turn_id": turn_id},
+            headers={"X-Service-Token": config.service_token()},
+            timeout=TIMEOUT_SEC,
+        )
+    except httpx.HTTPError:
+        return "AGENT_UNAVAILABLE"
+    if r.status_code in (200, 202):
+        return None
+    return "AGENT_UNAVAILABLE"

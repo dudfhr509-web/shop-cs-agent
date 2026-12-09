@@ -143,7 +143,8 @@ def _run_ap06(conn, a, edits, cust, steps, now):
     body = edits.get("reply_body") or action.get("reply_body") or a["draft_reply"]
     if not body:
         raise RuntimeError("보낼 답변 문장이 없음")
-    _send(conn, a, cust, steps, now, body=body, template_id=None, purpose="answer")
+    # 문의 없는 카드(A-04 비서 요청)는 먼저 보내는 안내(notice), 문의 답변이면 answer
+    _send(conn, a, cust, steps, now, body=body, template_id=None, purpose="answer" if a["inquiry_id"] else "notice")
     return "closed"
 
 
