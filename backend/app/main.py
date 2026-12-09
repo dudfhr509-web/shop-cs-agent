@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config, db, errors
-from .routers import agent_tools, approvals, assistant, auth_api, clock_api, internal, inquiries, notifications, orders
+from .routers import agent_tools, approvals, assistant, customer_api, auth_api, clock_api, internal, inquiries, notifications, orders
 
 
 @asynccontextmanager
@@ -25,5 +25,5 @@ app.add_middleware(
 )
 errors.install(app)
 
-for r in (auth_api, inquiries, approvals, assistant, orders, clock_api, notifications, internal, agent_tools):
+for r in (auth_api, inquiries, approvals, assistant, customer_api, orders, clock_api, notifications, internal, agent_tools):
     app.include_router(r.router)
