@@ -43,8 +43,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   let grp = GROUPS[0], item = GROUPS[0].items[0];
   GROUPS.forEach((g) => g.items.forEach((it) => { if (loc.pathname.startsWith(it[0])) { grp = g; item = it; } }));
   if (!user) return null;
-  const usage = dash?.llm_usage || { used: 0, limit: 45 };
-  const pct = Math.round((usage.used / usage.limit) * 100);
+  const usage = dash?.llm_usage; // real 1차에는 없음(GET /api/llm-usage 는 2차)
+  const pct = usage ? Math.round((usage.used / usage.limit) * 100) : 0;
   const logout = () => { api.logout(); setUser(null); nav('/login'); };
   const reset = () => { const keep = user; api.resetMock(); api.login(keep.username, 'mock').then(() => location.reload()); };
 
@@ -82,8 +82,9 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Link key={it[0]} to={it[0]} className={it === item ? 'on' : ''}><Icon n={it[2]} /><span>{it[1]}</span>{it[3] && counts[it[3]] ? <span className="cnt">{counts[it[3]]}</span> : null}</Link>
           ))}</div>
           <div className="mp-foot">
-            <div className="mp-card"><div className="row" style={{ justifyContent: 'space-between' }}><b>LLM 사용량(오늘)</b><span>{pct}%</span></div><div className="bar"><i style={{ width: pct + '%' }} /></div>
+            {usage ? <div className="mp-card"><div className="row" style={{ justifyContent: 'space-between' }}><b>LLM 사용량(오늘)</b><span>{pct}%</span></div><div className="bar"><i style={{ width: pct + '%' }} /></div>
               <small style={{ color: '#a9acd0' }}>{usage.used} / {usage.limit}회 · 무료 모델{dash?.agent?.fake_mode ? ' · 가짜 LLM 모드' : ''}</small></div>
+              : <div className="mp-card"><b>실제 API 모드</b><small style={{ color: '#a9acd0', display: 'block', marginTop: 4 }}>backend :8000 · LLM 사용량 화면은 2차</small></div>}
             {MODE === 'mock' && <div className="mp-card"><b>목 데이터 모드</b><small style={{ color: '#a9acd0', display: 'block', margin: '4px 0 8px' }}>클릭 결과는 이 브라우저에만 저장됩니다.</small><button onClick={reset}>데모 초기화</button></div>}
             <div className="mp-card mp-user"><span className={'avatar ' + user.role}>{user.name[0]}</span><div className="grow"><b>{user.name}</b><br /><small>{user.role === 'owner' ? '대표' : '파트타임'} · {user.username}</small></div></div>
             <button className="mp-collapse" onClick={() => setUi({ menuOff: true })} title="메뉴 접기"><Icon n="left" /></button>

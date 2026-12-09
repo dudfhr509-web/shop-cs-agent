@@ -1,7 +1,7 @@
 // 주문 조회 + 주문 상세(라벨 교체 완료 버튼 SC-04), api-spec 4장
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
+import { api, MODE } from '../api';
 import { Badge, fmt, fmtDate, mask, QTYPE, REASON, won } from '../lib/format';
 import { useLoad, usePageContext, useStore } from '../store';
 
@@ -17,7 +17,7 @@ export function Orders() {
   const go = () => setSp(text.trim() ? { q: text.trim() } : {});
   return (
     <>
-      <div className="page-head"><div><h1>주문 조회</h1><span className="muted">주문번호·고객명으로 찾습니다.</span></div></div>
+      <div className="page-head"><div><h1>주문 조회</h1><span className="muted">주문번호·고객명으로 찾습니다.{MODE === 'real' ? ' (1차: 주문 목록 API가 없어 문의·반품·당일 출고에 나온 주문만 보입니다)' : ''}</span></div></div>
       <div className="card"><div className="row">
         <input type="text" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') go(); }} placeholder="주문번호 또는 고객명 (예: 0044, 최하린)" style={{ maxWidth: 340 }} />
         <button className="btn primary" onClick={go}>검색</button></div></div>

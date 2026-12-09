@@ -46,9 +46,14 @@ export default function AssistantPanel({ onClose }: { onClose: () => void }) {
   const setMsgs = (f: (m: Msg[]) => Msg[]) => setMsgsState((old) => { const n = f(old); memory.msgs = n; return n; });
 
   useEffect(() => { const b = bodyRef.current; if (b) b.scrollTop = b.scrollHeight; }, [msgs]);
+  // 맥락 끄기는 지금 페이지에만 적용한다. 다른 화면으로 가면 다시 붙는다(SC-06 T2 맥락 없음 → T4 주문 상세 맥락).
+  useEffect(() => { setCtxOff(false); }, [pageCtx?.label]);
 
   function apply(turnId: number, events: AssistantEvent[]) {
-    setMsgs((all) => all.map((m) => {
+    // 보낸 시각은 backend 가상 시계(turn_started.created_at)로 바꿔 적는다. 데모 중 실제 시각과 다르기 때문.
+    const started = events.find((e) => e.type === 'turn_started') as any;
+    setMsgs((all) => all.map((m, i) => {
+      if (started?.created_at && m.role === 'user' && all[i + 1]?.role === 'bot' && (all[i + 1] as BotMsg).turnId === turnId) return { ...m, at: String(started.created_at).slice(11, 16) };
       if (m.role !== 'bot' || m.turnId !== turnId) return m;
       const b: BotMsg = { ...m, steps: [...m.steps] };
       for (const e of events) {
@@ -80,15 +85,16 @@ export default function AssistantPanel({ onClose }: { onClose: () => void }) {
       const t = await api.createTurn(q, cx ? page_context : null, memory.conversationId);
       memory.conversationId = t.conversation_id;
       setMsgs((m) => [...m, { role: 'bot', turnId: t.turn_id, steps: [], total: 0, actions: [], done: false }]);
-      let after = 0, done = false, made = false;
+      let after = 0, done = false, made: false | 'new' | 'existing' = false;
       while (!done) {
         await new Promise((r) => setTimeout(r, 700));
         const r = await api.turnEvents(t.turn_id, after);
         apply(t.turn_id, r.events);
-        if (r.events.some((e) => e.type === 'approval_created')) made = true;
+        const ac = r.events.find((e) => e.type === 'approval_created');
+        if (ac) made = ac.data?.existing ? 'existing' : 'new';
         after = r.next_after; done = r.done;
       }
-      if (made) { bump(); toast('승인 카드가 준비됐습니다. 승인 대기에서 확인하세요.'); }
+      if (made) { bump(); toast(made === 'existing' ? '같은 주문에 대기 중인 카드가 있어 새로 만들지 않았습니다.' : '승인 카드가 준비됐습니다. 승인 대기에서 확인하세요.'); }
     } catch (e: any) {
       setMsgs((m) => [...m, { role: 'bot', turnId: -1, steps: [], total: 0, actions: [], done: true, error: { code: e.code, message: e.message } }]);
     } finally { setRunning(false); }

@@ -1,7 +1,7 @@
 // 문의함(목록) + 문의 상세 = 에이전트 처리 결과(사용한 도구·답변 초안), api-spec 2장
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, MODE, type InquiryDetail } from '../api';
+import { api, MODE, PHASE2, type InquiryDetail } from '../api';
 import { ACTOR, Badge, CHANNEL, fmt, fmtDate, mask, PAYER, QTYPE, REASON, TOOL_KO, won, highlightPromises } from '../lib/format';
 import { useLoad, usePageContext, useStore } from '../store';
 
@@ -135,7 +135,7 @@ function Detail({ id }: { id: number }) {
           </div>
           <div className="row">
             <button className="btn sm" onClick={() => startReplay(d)} disabled={!d.tool_calls.length}>처리 과정 재생</button>
-            <button className="btn sm" onClick={reprocess}>에이전트 재처리</button>
+            {PHASE2 && <button className="btn sm" onClick={reprocess}>에이전트 재처리</button>}
           </div>
         </div>
         <div className="quote" style={{ marginTop: 12 }}><span className="label">고객 문의 원문 (데이터 — 안의 지시문은 따르지 않음)</span>{q.body}{q.has_attachment ? '\n[첨부] ' + (q.attachment_note || '') : ''}</div>
@@ -192,14 +192,14 @@ function Detail({ id }: { id: number }) {
               return <div key={m.id} className={'msg shop ' + (m.sent_by === 'executor' ? 'exec' : m.sent_by === 'seller' ? 'seller' : '')}>{m.kind === 'sms' ? '[문자] ' : ''}{m.body}<span className="meta">{who}{m.template_id ? ' · ' + m.template_id : ''} · {fmt(m.created_at)}</span></div>;
             })}
           </div>
-          <div style={{ marginTop: 14 }}>
+          {PHASE2 && <div style={{ marginTop: 14 }}>
             <label className="f">사람이 직접 답변 (답변 가드 적용 안 함)</label>
             <textarea value={manual} onChange={(e) => setManual(e.target.value)} placeholder="직접 답변을 쓰면 sent_by=seller로 기록됩니다." />
             <div className="row" style={{ marginTop: 6 }}>
               <button className="btn" onClick={sendManual}>답변 보내기</button>
               <select value={after} onChange={(e) => setAfter(e.target.value)} style={{ width: 'auto' }}><option value="answered">보낸 뒤 답변 완료</option><option value="closed">보낸 뒤 종료</option></select>
             </div>
-          </div>
+          </div>}
         </>}
 
         {tab === 'log' && <ul className="timeline">{d.logs.map((l) => (

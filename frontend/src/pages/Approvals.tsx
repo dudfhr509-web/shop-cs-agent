@@ -100,6 +100,7 @@ function Card({ a }: { a: Approval }) {
   const reject = () => decide({ decision: 'reject', reject_reason: rr, note, reply_body: null }, () => '반려 처리됨');
 
   const iq = a.inquiry;
+  const inqId = iq?.id ?? a.inquiry_id; // 상세(Approval)는 inquiry 객체, 목록(ApprovalSummary)은 inquiry_id (api-spec 0-4)
   const ex = a.execution_result || { steps: [] };
   return (
     <div className="card">
@@ -127,7 +128,7 @@ function Card({ a }: { a: Approval }) {
 
       <div className="sec"><h3>에이전트 판단 근거</h3><div className="agent-note">{a.summary}</div>
         {a.kind === 'AP-01' && a.evidence && <dl className="kv" style={{ marginTop: 8 }}>
-          <dt>사유 분류</dt><dd><b>{REASON[a.evidence.reason]}</b></dd>
+          <dt>사유 분류</dt><dd><b>{REASON[a.evidence.reason ?? a.action?.reason] || '-'}</b></dd>
           <dt>수령 후 경과</dt><dd><b>{a.evidence.days_since_delivery}일</b> · 7일 이내 {a.evidence.within_7_days ? <span className="badge b-green">O</span> : <span className="badge b-red">X</span>} <small className="muted">(check_return_eligibility 결과)</small></dd>
           <dt>기본 부담 제안</dt><dd><b>{PAYER[a.evidence.default_fee_payer]}</b> (반품 배송비 6,000원)</dd></dl>}
         {a.kind === 'AP-03' && a.action?.breakdown && <>
@@ -147,7 +148,7 @@ function Card({ a }: { a: Approval }) {
         <dt>연락처</dt><dd>{cu.phone || '-'} <small className="muted">(마스킹)</small></dd>
         <dt>문의 채널</dt><dd>{[cu.talktalk_id ? '네이버 톡톡' : null, cu.store_account_id ? 'Q&A·스토어 계정' : null].filter(Boolean).join(' · ') || '-'}</dd>
         <dt>주문 이력</dt><dd>{cu.order_count !== undefined ? cu.order_count + '건' : '-'}</dd>
-        <dt>연결 문의</dt><dd>{a.inquiry_id ? <Link to={'/inquiries?id=' + a.inquiry_id}>문의 #{a.inquiry_id}</Link> : <span className="muted">없음 (선제 안내)</span>}</dd>
+        <dt>연결 문의</dt><dd>{inqId ? <Link to={'/inquiries?id=' + inqId}>문의 #{inqId}</Link> : <span className="muted">없음 (선제 안내)</span>}</dd>
       </dl></div>
       <div className="sec"><h3>주문</h3>
         {a.order ? <dl className="kv">
@@ -206,7 +207,7 @@ function Card({ a }: { a: Approval }) {
             {a.decision_note && <><br />메모: {a.decision_note}</>}
             {ex.steps?.length > 0 && <ul style={{ margin: '6px 0 0' }}>{ex.steps.map((s: any, i: number) => <li key={i}>{s.ok ? '성공' : '실패'} <code>{s.action}</code> {JSON.stringify(s.detail)}</li>)}</ul>}
           </div>
-          <div className="row"><button className="btn" disabled>승인</button><button className="btn" disabled>반려</button><span className="hint">이미 결정된 카드 — 다시 눌러도 실행되지 않습니다(409 ALREADY_DECIDED).</span>{a.inquiry_id && <Link to={'/inquiries?id=' + a.inquiry_id}>문의 #{a.inquiry_id} 결과 보기</Link>}</div>
+          <div className="row"><button className="btn" disabled>승인</button><button className="btn" disabled>반려</button><span className="hint">이미 결정된 카드 — 다시 눌러도 실행되지 않습니다(409 ALREADY_DECIDED).</span>{inqId && <Link to={'/inquiries?id=' + inqId}>문의 #{inqId} 결과 보기</Link>}</div>
         </div>
       )}
     </div>

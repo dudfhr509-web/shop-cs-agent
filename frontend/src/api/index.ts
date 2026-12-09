@@ -17,6 +17,45 @@ function m<T>(fn: () => T): Promise<T> {
 }
 
 export interface InquiryDetail { inquiry: Inquiry; customer: Customer; order: Order | null; runs: any[]; tool_calls: any[]; messages: any[]; logs: any[]; approvals: ApprovalSummary[]; returns: Return[] }
+// 1차 backend 에 없는 2차 기능(1차-범위 8장). real 모드에서 이 기능의 버튼은 숨기고, 화면이 쓰는 값은 1차 API로 만든다.
+export const PHASE2 = MODE === 'mock';
+
+// GET /api/dashboard 대신 1차 API로 같은 모양을 만든다(대시보드는 2차)
+async function composeDashboard(): Promise<any> {
+  const [inq, apv, noti, clock, rets] = await Promise.all([
+    http<Page<InquirySummary>>('GET', '/inquiries?size=100'), http<Page<ApprovalSummary>>('GET', '/approvals?status=pending&size=100'),
+    http<Page<any>>('GET', '/notifications?size=100'), http<Clock>('GET', '/clock'), http<Page<Return>>('GET', '/returns?size=100'),
+  ]);
+  const by: Record<string, number> = { received: 0, processing: 0, answered: 0, in_progress: 0, awaiting_approval: 0, needs_human: 0, closed: 0 };
+  inq.items.forEach((q) => { by[q.status] = (by[q.status] || 0) + 1; });
+  return {
+    inquiries_by_status: by, pending_approvals: apv.total ?? apv.items.length,
+    unread_notifications: noti.unread_count ?? noti.items.filter((n: any) => !n.is_read).length,
+    in_progress: rets.items.filter((r) => ['pickup_scheduled', 'picked_up', 'refund_pending'].includes(r.status)).map((r) => ({ type: 'return', id: r.id, return_no: r.return_no, order_no: r.order_no, status: r.status, since: r.updated_at })),
+    llm_usage: null, agent: null, clock,
+  };
+}
+// GET /api/orders 대신: 문의·반품·당일 출고에 나온 주문을 GET /api/orders/{no} 로 모은다(주문 목록은 2차)
+async function composeOrders(q?: string): Promise<Page<any>> {
+  const [inq, rets, ship] = await Promise.all([http<Page<InquirySummary>>('GET', '/inquiries?size=100'), http<Page<Return>>('GET', '/returns?size=100'), http<any>('GET', '/shipping/today')]);
+  const nos = Array.from(new Set([...inq.items.map((x) => x.order_no), ...rets.items.map((x) => x.order_no), ...ship.to_ship.map((x: any) => x.order_no)].filter(Boolean) as string[]));
+  const orders = (await Promise.all(nos.map((n) => http<Order>('GET', '/orders/' + encodeURIComponent(n)).catch(() => null)))).filter(Boolean) as Order[];
+  const items = orders.map((o) => ({ order_no: o.order_no, status: o.status, customer: o.customer, items_summary: o.items[0]?.product_name + (o.items.length > 1 ? ` 외 ${o.items.length - 1}건` : ''), total_amount: o.total_amount, paid_at: o.paid_at, shipped_at: o.shipped_at, delivered_at: o.delivered_at, relabel_required: o.relabel_required, open_return_count: (o.returns || []).filter((r) => !['completed', 'rejected'].includes(r.status)).length }))
+    .filter((o) => !q || o.order_no.includes(q) || o.customer.name.includes(q))
+    .sort((a, b) => (b.paid_at || '').localeCompare(a.paid_at || ''));
+  return { items, total: items.length, page: 1, size: items.length };
+}
+
+// backend 의 status 는 값 하나만 받고 기본이 pending 이다. '' (전체)나 'a,b' 는 상태별로 받아 합친다.
+const APPROVAL_STATUSES = ['pending', 'approved', 'rejected', 'stale', 'failed'];
+async function listApprovalsReal(status: string): Promise<Page<ApprovalSummary>> {
+  const sts = status ? status.split(',') : APPROVAL_STATUSES;
+  if (sts.length === 1) return http('GET', '/approvals' + qs({ status: sts[0], size: 100 }));
+  const pages = await Promise.all(sts.map((st) => http<Page<ApprovalSummary>>('GET', '/approvals' + qs({ status: st, size: 100 }))));
+  const items = pages.flatMap((p) => p.items).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+  return { items, total: items.length, page: 1, size: items.length };
+}
+
 export interface Decision { decision: 'approve' | 'reject'; edits?: Record<string, any>; note?: string; reject_reason?: string; reply_body?: string | null }
 
 export const api = {
@@ -40,12 +79,12 @@ export const api = {
     (MODE === 'real' ? http<any>('POST', '/inquiries', body) : m(() => MOCK.createInquiry(body))),
 
   // 3. 승인 카드
-  listApprovals: (status = 'pending'): Promise<Page<ApprovalSummary>> => (MODE === 'real' ? http('GET', '/approvals' + qs({ status, size: 100 })) : m(() => MOCK.listApprovals(status))),
+  listApprovals: (status = 'pending'): Promise<Page<ApprovalSummary>> => (MODE === 'real' ? listApprovalsReal(status) : m(() => MOCK.listApprovals(status))),
   getApproval: (id: number): Promise<Approval> => (MODE === 'real' ? http('GET', `/approvals/${id}`) : m(() => { const a = MOCK.getApproval(id); if (!a) throw { code: 'NOT_FOUND', message: '승인 카드가 없습니다.' }; return a; })),
   decide: (id: number, req: Decision): Promise<any> => (MODE === 'real' ? http('POST', `/approvals/${id}/decision`, req) : m(() => MOCK.decide(id, req))),
 
   // 4. 주문·반품·상품·알림·감시·대시보드
-  listOrders: (q?: string): Promise<Page<any>> => (MODE === 'real' ? http('GET', '/orders' + qs({ q, size: 100 })) : m(() => MOCK.listOrders(q))),
+  listOrders: (q?: string): Promise<Page<any>> => (MODE === 'real' ? composeOrders(q) : m(() => MOCK.listOrders(q))),
   getOrder: (no: string): Promise<Order> => (MODE === 'real' ? http('GET', `/orders/${encodeURIComponent(no)}`) : m(() => { const o = MOCK.getOrder(no); if (!o) throw { code: 'NOT_FOUND', message: '주문이 없습니다.' }; return o; })),
   relabelDone: (no: string) => (MODE === 'real' ? http<any>('POST', `/orders/${encodeURIComponent(no)}/relabel-done`, {}) : m(() => MOCK.relabelDone(no))),
   listReturns: (): Promise<Page<Return>> => (MODE === 'real' ? http('GET', '/returns' + qs({ size: 100 })) : m(() => MOCK.listReturns())),
@@ -57,7 +96,7 @@ export const api = {
   listNotifications: (): Promise<Page<any>> => (MODE === 'real' ? http('GET', '/notifications' + qs({ size: 100 })) : m(() => MOCK.listNotifications())),
   readNotification: (id: number) => (MODE === 'real' ? http<any>('POST', `/notifications/${id}/read`, {}) : m(() => MOCK.readNotification(id))),
   monitorRun: (): Promise<any> => (MODE === 'real' ? http('POST', '/monitor/run', {}) : m(() => MOCK.monitorRun())),
-  dashboard: (): Promise<any> => (MODE === 'real' ? http('GET', '/dashboard') : m(() => MOCK.dashboard())),
+  dashboard: (): Promise<any> => (MODE === 'real' ? composeDashboard() : m(() => MOCK.dashboard())),
 
   // 4-1. 가상 시계
   getClock: (): Promise<Clock> => (MODE === 'real' ? http('GET', '/clock') : m(() => MOCK.getClock())),

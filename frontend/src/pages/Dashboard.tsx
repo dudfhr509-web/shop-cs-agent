@@ -1,7 +1,7 @@
 // 현황(대시보드) + 알림 + A-03 지금 점검, api-spec 4장
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
+import { api, PHASE2 } from '../api';
 import { ACTOR, Badge, fmt, Icon } from '../lib/format';
 import { useLoad, usePageContext, useStore } from '../store';
 
@@ -44,7 +44,7 @@ export default function Dashboard() {
                 <td><b>{x.title}</b><br /><span className="muted">{x.body}</span><br /><small>{ACTOR[x.created_by] || x.created_by} · {x.kind}</small>{' '}
                   {x.return_id ? <Link to="/returns">반품·검수 열기</Link> : x.approval_id ? <Link to={'/approvals?id=' + x.approval_id}>APV-{x.approval_id}</Link> : x.order_no ? <Link to={'/orders/' + x.order_no}>{x.order_no}</Link> : null}</td>
                 <td>{fmt(x.created_at)}</td>
-                <td>{x.is_read ? <small>읽음</small> : <button className="btn sm" onClick={async () => { await api.readNotification(x.id); bump(); }}>읽음</button>}</td>
+                <td>{x.is_read ? <small>읽음</small> : PHASE2 ? <button className="btn sm" onClick={async () => { await api.readNotification(x.id); bump(); }}>읽음</button> : <small className="muted">안 읽음</small>}</td>
               </tr>))}</tbody></table>
         </div>
         <div>
@@ -55,11 +55,11 @@ export default function Dashboard() {
                 : <tr key={i}><td>반품</td><td><Link to="/returns">{x.return_no || 'RT #' + x.id}</Link><br /><small>{x.order_no}</small></td><td><Badge map="ret" v={x.status} /></td><td>{fmt(x.since)}</td></tr>)
                 : <tr><td colSpan={4} className="muted">없음</td></tr>}
             </tbody></table></div>
-          <div className="card"><h2>에이전트·LLM</h2><dl className="kv">
+          {d.agent && d.llm_usage && <div className="card"><h2>에이전트·LLM</h2><dl className="kv">
             <dt>에이전트 서비스</dt><dd>{d.agent.reachable ? <span className="badge b-green">연결됨</span> : <span className="badge b-red">연결 안 됨</span>} {d.agent.fake_mode ? <span className="badge b-gray">가짜 LLM 모드</span> : <span className="badge b-blue">실제 LLM(:free)</span>}</dd>
             <dt>오늘 LLM 호출</dt><dd>{d.llm_usage.used} / {d.llm_usage.limit}회 <small className="muted">(무료 한도 50회 중 상한 45회)</small></dd>
             <dt>자동 처리</dt><dd>{d.llm_usage.paused ? <span className="badge b-red">오늘 중지됨</span> : <span className="badge b-green">동작 중</span>}</dd>
-          </dl></div>
+          </dl></div>}
         </div>
       </div>
     </>

@@ -1,27 +1,33 @@
 // 당일 출고(P-05) · 반품·검수(SC-03) · 상품 상세, api-spec 4장
 import { Fragment, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
+import { api, PHASE2 } from '../api';
 import { Badge, fmt, fmtDate, PAYER, REASON, won } from '../lib/format';
 import { useLoad, usePageContext, useStore } from '../store';
 import type { Return } from '../types';
 
 export function ShippingToday() {
   const { data: d } = useLoad(() => api.shippingToday(), []);
+  const { bump, toast } = useStore();
   usePageContext({ page: 'shipping_today', label: '당일 출고' });
+  // 주문 상세와 같은 API(POST /api/orders/{no}/relabel-done)
+  async function relabel(no: string) {
+    try { const r = await api.relabelDone(no); toast('라벨 교체 완료 — 고객에게 변경 완료 답변을 보냈습니다' + (r.closed_inquiry_ids?.length ? ` (문의 #${r.closed_inquiry_ids.join(', #')} 종료)` : '')); bump(); }
+    catch (e: any) { toast(e.code + ': ' + e.message); }
+  }
   if (!d) return <div className="muted">불러오는 중…</div>;
   const need = d.to_ship.filter((x: any) => x.relabel_required);
   return (
     <>
       <div className="page-head"><div><h1>당일 출고 목록</h1><span className="muted">{fmtDate(d.date)} · 출고 마감 {d.cutoff} · 집하 17:00</span></div><Link className="btn" to="/dashboard">알림 보기</Link></div>
-      {need.length ? <div className="alert crit"><b>라벨 교체 필요 {need.length}건</b> — 포장 후 주소가 바뀐 주문입니다. 송장을 다시 출력해 교체한 뒤 주문 상세에서 "라벨 교체 완료"를 눌러 주세요.</div>
+      {need.length ? <div className="alert crit"><b>라벨 교체 필요 {need.length}건</b> — 포장 후 주소가 바뀐 주문입니다. 송장을 다시 출력해 교체한 뒤 "라벨 교체 완료"를 눌러 주세요.</div>
         : <div className="alert ok">라벨 교체가 필요한 주문이 없습니다.</div>}
       <div className="card tight"><table>
         <thead><tr><th>주문번호</th><th>상태</th><th>받는 사람</th><th>주소</th><th>상품</th><th>표시</th></tr></thead>
         <tbody>{d.to_ship.map((x: any) => (
           <tr key={x.order_no} style={x.relabel_required ? { background: '#fef2f2' } : undefined}>
-            <td><Link to={'/orders/' + x.order_no}><b>{x.order_no}</b></Link></td><td><Badge map="order" v={x.status} /></td><td className="nw">{x.recipient_name}</td><td>{x.address1}</td><td>{x.items_summary}</td>
-            <td>{x.relabel_required && <Link className="badge b-red" to={'/orders/' + x.order_no}>라벨 교체 필요</Link>}</td>
+            <td><Link to={'/orders/' + x.order_no}><b>{x.order_no}</b></Link></td><td><Badge map="order" v={x.status} /></td><td className="nw">{x.recipient_name}</td><td>{x.address1}</td><td>{String(x.items_summary || '').replace(/ 외 0건$/, '')}</td>
+            <td className="nw">{x.relabel_required && <><Link className="badge b-red" to={'/orders/' + x.order_no}>라벨 교체 필요</Link> <button className="btn sm primary" onClick={() => relabel(x.order_no)}>라벨 교체 완료</button></>}</td>
           </tr>))}</tbody></table></div>
       <div className="card"><h2>출고 제외 (오늘 취소된 발송 전 주문)</h2>
         <table><thead><tr><th>주문번호</th><th>사유</th><th>취소 시각</th></tr></thead>
@@ -66,7 +72,7 @@ export function Returns() {
               <td>{r.pickup_date ? fmtDate(r.pickup_date) + ' 예정' : '-'}{r.picked_up_at && <><br /><small>{fmt(r.picked_up_at)} 회수 완료</small></>}</td>
               <td>
                 {r.status === 'picked_up' && <button className="btn sm primary" onClick={() => { setSel(r); setOut(null); }}>검수 결과 입력</button>}
-                {r.status === 'pickup_scheduled' && <button className="btn sm" onClick={() => pick(r)}>회수 완료 처리</button>}
+                {r.status === 'pickup_scheduled' && PHASE2 && <button className="btn sm" onClick={() => pick(r)}>회수 완료 처리</button>}
                 {['pending_approval', 'refund_pending'].includes(r.status) && ap && <Link className="btn sm" to={'/approvals?id=' + ap.id}>{ap.kind} 카드 승인 대기</Link>}
               </td>
             </tr>);
