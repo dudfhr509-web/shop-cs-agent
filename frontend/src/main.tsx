@@ -20,29 +20,38 @@ function Private() {
   return <Layout><Outlet /></Layout>;
 }
 
+// 주소 구조: `/` = 고객센터, `/admin` = 관리자 사이트(basename). 둘은 서로 다른 라우터라 관리자 안의 링크는 `/dashboard` 처럼 그대로 쓰고 실제 주소엔 /admin 이 붙는다.
+const IS_ADMIN = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <StoreProvider>
+    {IS_ADMIN ? (
+      <BrowserRouter basename="/admin">
+        <StoreProvider>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route element={<Private />}>
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/inquiries" element={<Inquiries />} />
+              <Route path="/approvals" element={<Approvals />} />
+              <Route path="/orders" element={<Orders />} />
+              <Route path="/orders/:no" element={<OrderDetail />} />
+              <Route path="/shipping-today" element={<ShippingToday />} />
+              <Route path="/returns" element={<Returns />} />
+              <Route path="/products" element={<Products />} />
+              <Route path="/clock" element={<ClockPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </StoreProvider>
+      </BrowserRouter>
+    ) : (
+      <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/customer" element={<Customer />} />
-          <Route path="/shop/*" element={<Navigate to="/customer" replace />} />
-          <Route path="/simulator" element={<Navigate to="/customer" replace />} />
-          <Route element={<Private />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/inquiries" element={<Inquiries />} />
-            <Route path="/approvals" element={<Approvals />} />
-            <Route path="/orders" element={<Orders />} />
-            <Route path="/orders/:no" element={<OrderDetail />} />
-            <Route path="/shipping-today" element={<ShippingToday />} />
-            <Route path="/returns" element={<Returns />} />
-            <Route path="/products" element={<Products />} />
-            <Route path="/clock" element={<ClockPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/" element={<Customer />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </StoreProvider>
-    </BrowserRouter>
+      </BrowserRouter>
+    )}
   </StrictMode>,
 );

@@ -45,7 +45,7 @@ export default function Inquiries() {
     <>
       <div className="page-head">
         <div><h1>문의함</h1><span className="muted">고객 문의와 에이전트(A-01)가 처리한 결과를 봅니다.</span></div>
-        <a className="btn" href="/customer" target="_blank" rel="noreferrer">+ 고객 창에서 문의 보내기</a>
+        <a className="btn" href="/" target="_blank" rel="noreferrer">+ 고객 창에서 문의 보내기</a>
       </div>
       <div className="split" style={{ ['--list-w' as any]: '380px' }}>
         <div className="card tight">

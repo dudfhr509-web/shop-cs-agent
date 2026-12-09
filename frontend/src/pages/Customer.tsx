@@ -97,7 +97,7 @@ export default function Customer() {
         <span>시나리오 문의 채우기</span>
         {PRESETS.map((p) => <button key={p.sc} onClick={() => preset(p)} title={p.body}><b>{p.sc}</b> {p.label}</button>)}
         <label>데모 시각(보낼 때 적용)<input type="datetime-local" step={60} value={demoAt.slice(0, 16)} onChange={(e) => setDemoAt(e.target.value ? e.target.value + ':00+09:00' : '')} /></label>
-        <a href="/inquiries" target="_blank" rel="noreferrer">관리자 사이트 ↗</a>
+        <a href="/admin/inquiries" target="_blank" rel="noreferrer">관리자 사이트 ↗</a>
       </div>}
       {!me ? (
         <main className="sh-main"><div className="sh-login">

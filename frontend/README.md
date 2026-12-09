@@ -7,7 +7,7 @@
 ```powershell
 cd frontend
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173  (고객센터 `/`, 관리자 `/admin`)
 npm run build      # 타입 검사 + 빌드 (dist/)
 ```
 
@@ -46,6 +46,8 @@ src/
 
 | 화면 | 경로 | API (api-spec) |
 |---|---|---|
+> **주소 구조:** `/` = 고객센터(고객 로그인부터), `/admin/...` = 관리자 사이트. 아래 표의 관리자 경로는 모두 앞에 `/admin`이 붙는다(예: `/admin/login`, `/admin/dashboard`). 관리자 라우터는 `basename="/admin"`이라 코드 안의 링크는 `/dashboard`처럼 그대로 쓴다. 옛 `/customer`·`/shop`·`/simulator` 는 `/` 로 이동한다.
+
 | 로그인 | `/login` | `POST /auth/login`, `GET /auth/me` |
 | 현황 | `/dashboard` | `GET /dashboard`, `GET /notifications`, `POST /notifications/{id}/read`, `POST /monitor/run` |
 | 문의함·문의 상세(에이전트 처리 결과) | `/inquiries?id=` | `GET /inquiries`, `GET /inquiries/{id}`(처리 중 2초 폴링), `POST /inquiries/{id}/reprocess`, `POST /inquiries/{id}/replies` |
@@ -55,7 +57,7 @@ src/
 | 반품·검수 | `/returns?no=` | `GET /returns`, `POST /returns/{id}/picked-up`, `POST /returns/{id}/inspection` |
 | 상품 상세 | `/products?id=` | `GET /products`, `GET /products/{id}` |
 | 데모: 시각 설정 | `/clock` | `GET/PUT/DELETE /clock` |
-| 고객센터 `/customer`(관리자와 별개 레이아웃·세션 `customer_session`) | `/customer` 한 화면 | 로그인(고객 선택) 후 2단: 왼쪽 내 주문(`GET /customer/customers/{id}/orders`, '이 주문 문의'), 오른쪽 문의 채팅(`POST /customer/messages` + `order_no`, `GET /customer/conversations/{id}/messages?after=` 1초 폴링, 답변 아래 주문 카드). 위쪽 '데모' 영역(접힘)에 SC-01~05·데모 시각. mock 은 `src/api/mock/customer.ts`. `/shop`·`/simulator` 는 `/customer` 로 이동 |
+| 고객센터 `/`(관리자와 별개 레이아웃·세션 `customer_session`) | `/` 한 화면 | 로그인(고객 선택) 후 2단: 왼쪽 내 주문(`GET /customer/customers/{id}/orders`, '이 주문 문의'), 오른쪽 문의 채팅(`POST /customer/messages` + `order_no`, `GET /customer/conversations/{id}/messages?after=` 1초 폴링, 답변 아래 주문 카드). 위쪽 '데모' 영역(접힘)에 SC-01~05·데모 시각. mock 은 `src/api/mock/customer.ts`. 옛 `/customer`·`/shop`·`/simulator` 는 `/` 로 이동 |
 | 셀러 비서 패널(모든 화면) | — | `POST /assistant/turns`, `GET /assistant/turns/{id}/events?after=` |
 
 ## 셀러 비서 패널 (api-spec 4-2)
