@@ -102,5 +102,7 @@ catch {
 }
 
 Write-Host ''
-Write-Host '준비 완료: http://localhost:5173  (로그인 비밀번호는 .env의 SEED_PASSWORD)' -ForegroundColor Green
+Write-Host '준비 완료' -ForegroundColor Green
+Write-Host '  고객센터   http://localhost:5173/        (시나리오 고객을 골라 로그인)'
+Write-Host '  관리자     http://localhost:5173/admin   (로그인 비밀번호는 .env의 SEED_PASSWORD)'
 Write-Host '로그: logs\*.log   끄기: .\run-all.ps1 -Stop'
