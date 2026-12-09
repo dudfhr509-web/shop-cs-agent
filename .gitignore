@@ -26,3 +26,6 @@ Thumbs.db
 
 # run-all.ps1 로그·PID
 logs/
+
+# Vite 의존성 캐시(시안 폴더를 서버로 열 때 생김)
+.vite/
