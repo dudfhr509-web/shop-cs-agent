@@ -69,3 +69,26 @@ def test_customer_window_hides_unsent(client):
     bodies = " ".join(i["body"] for i in items)
     assert items and "[단가]" not in bodies  # SD-37 초안(빈칸)은 안 보임
     assert all(i["sent_by"] in ("customer", "agent", "executor", "seller") for i in items)
+
+
+def test_customer_orders_and_order_link(client):
+    cs = {c["customer_code"]: c for c in client.get("/api/customer/customers").json()["items"]}
+    c102, c101 = cs["C-102"], cs["C-101"]
+    assert client.get("/api/customer/customers/9999/orders").status_code == 404
+    items = client.get(f"/api/customer/customers/{c102['id']}/orders").json()["items"]
+    assert items and set(items[0]) == {"order_no", "ordered_at", "items_summary", "status", "status_label", "tracking_no",
+                                       "expected_arrival", "total_price"}
+    assert [i["ordered_at"] for i in items] == sorted((i["ordered_at"] for i in items), reverse=True)
+    mine = items[0]["order_no"]
+    other = client.get(f"/api/customer/customers/{c101['id']}/orders").json()["items"][0]["order_no"]
+    # 남의 주문 → 422, 아무것도 만들어지지 않음
+    r = client.post("/api/customer/messages", json={"customer_id": c102["id"], "body": "문의", "order_no": other})
+    assert r.status_code == 422
+    assert client.get(f"/api/customer/conversations/{c102['id']}/messages").json()["items"] == []
+    # 내 주문 → 문의에 연결, 대화 item.order에 바로 보임
+    r = client.post("/api/customer/messages", json={"customer_id": c102["id"], "body": "이 주문 문의", "order_no": mine})
+    assert r.status_code == 201, r.text
+    h = login(client)
+    assert client.get(f"/api/inquiries/{r.json()['inquiry_id']}", headers=h).json()["order"]["order_no"] == mine
+    it = client.get(f"/api/customer/conversations/{c102['id']}/messages").json()["items"][0]
+    assert it["order"]["order_no"] == mine

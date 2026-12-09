@@ -52,6 +52,11 @@ class InquiryIn(BaseModel):
 
 @router.post("/inquiries", status_code=status.HTTP_201_CREATED)
 def create_inquiry(body: InquiryIn):
+    return create_inquiry_for(body)
+
+
+def create_inquiry_for(body: InquiryIn, order_id: int | None = None):
+    """문의 등록 본체. order_id는 고객 창(/shop)처럼 주문이 미리 정해진 경우 INSERT 때 같이 넣는다(agent가 먼저 읽는 경합 방지)."""
     with db.session(write=True) as conn:
         if not db.one(conn, "SELECT id FROM customers WHERE id = ?", (body.customer_id,)):
             raise not_found("고객을 찾을 수 없습니다.", {"customer_id": body.customer_id})
@@ -59,9 +64,9 @@ def create_inquiry(body: InquiryIn):
             raise not_found("앞 문의를 찾을 수 없습니다.", {"parent_inquiry_id": body.parent_inquiry_id})
         now = clock.now_iso(conn)
         cur = conn.execute(
-            "INSERT INTO inquiries(customer_id, parent_inquiry_id, channel, body, has_attachment, attachment_note, "
-            "status, risk_flags_json, received_at, updated_at) VALUES (?,?,?,?,?,?, 'received', '[]', ?, ?)",
-            (body.customer_id, body.parent_inquiry_id, body.channel, body.body, int(body.has_attachment),
+            "INSERT INTO inquiries(customer_id, parent_inquiry_id, order_id, channel, body, has_attachment, attachment_note, "
+            "status, risk_flags_json, received_at, updated_at) VALUES (?,?,?,?,?,?,?, 'received', '[]', ?, ?)",
+            (body.customer_id, body.parent_inquiry_id, order_id, body.channel, body.body, int(body.has_attachment),
              body.attachment_note, now, now),
         )
         iid = cur.lastrowid

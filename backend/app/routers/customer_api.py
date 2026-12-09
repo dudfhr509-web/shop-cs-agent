@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .. import db
 from ..common import items_summary
-from ..errors import not_found
+from ..errors import not_found, validation
 from ..services.assistant import ORDER_STATUS_KO
 from . import clock_api, inquiries
 
@@ -23,6 +23,24 @@ class CustomerMessageIn(BaseModel):
     has_attachment: bool = False
     attachment_note: str | None = Field(default=None, max_length=300)
     demo_at: str | None = None
+    order_no: str | None = None  # 내 주문 중 하나(/shop 문의하기). 남의 주문이면 422
+
+
+def _order_row(conn, o):
+    sh = db.one(conn, "SELECT tracking_no, estimated_delivery_date FROM shipments WHERE order_id = ?", (o["id"],))
+    return {"order_no": o["order_no"], "ordered_at": o["paid_at"], "items_summary": items_summary(conn, o["id"]),
+            "status": o["status"], "status_label": ORDER_STATUS_KO.get(o["status"], o["status"]),
+            "tracking_no": sh["tracking_no"] if sh else None,
+            "expected_arrival": sh["estimated_delivery_date"] if sh else None, "total_price": o["total_amount"]}
+
+
+@router.get("/customers/{customer_id}/orders")
+def customer_orders(customer_id: int):
+    with db.session() as conn:
+        if not db.one(conn, "SELECT id FROM customers WHERE id = ?", (customer_id,)):
+            raise not_found("고객을 찾을 수 없습니다.", {"customer_id": customer_id})
+        rows = db.all_(conn, "SELECT * FROM orders WHERE customer_id = ? ORDER BY paid_at DESC, id DESC", (customer_id,))
+        return {"items": [_order_row(conn, o) for o in rows]}
 
 
 @router.get("/customers")
@@ -74,13 +92,19 @@ def _clean(i: dict) -> dict:
 def send_message(body: CustomerMessageIn):
     with db.session() as conn:
         c = db.one(conn, "SELECT id, talktalk_id FROM customers WHERE id = ?", (body.customer_id,))
-    if not c:
-        raise not_found("고객을 찾을 수 없습니다.", {"customer_id": body.customer_id})
+        if not c:
+            raise not_found("고객을 찾을 수 없습니다.", {"customer_id": body.customer_id})
+        order_id = None
+        if body.order_no:
+            o = db.one(conn, "SELECT id FROM orders WHERE order_no = ? AND customer_id = ?", (body.order_no, c["id"]))
+            if not o:
+                raise validation("이 고객의 주문이 아닙니다.", {"order_no": "not_customers_order"})
+            order_id = o["id"]
     if body.demo_at:
         clock_api.put_clock(clock_api.ClockIn(now=body.demo_at))  # 형식 오류는 422
-    out = inquiries.create_inquiry(inquiries.InquiryIn(
+    out = inquiries.create_inquiry_for(inquiries.InquiryIn(
         customer_id=c["id"], channel="talktalk" if c["talktalk_id"] else "qna", body=body.body,
-        has_attachment=body.has_attachment, attachment_note=body.attachment_note))
+        has_attachment=body.has_attachment, attachment_note=body.attachment_note), order_id=order_id)
     iid = out["inquiry"]["id"]
     with db.session() as conn:
         mid = next(i["id"] for i in _timeline(conn, c["id"]) if i["sent_by"] == "customer" and i["inquiry_id"] == iid)
