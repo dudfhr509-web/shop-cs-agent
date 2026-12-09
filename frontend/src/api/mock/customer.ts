@@ -6,7 +6,7 @@ type Msg = { id: number; inquiry_id: number; sent_by: string; body: string; crea
 const mk = (order_no: string, items_summary: string, status: string, status_label: string, ordered_at: string, tracking_no: string | null = null, expected_arrival: string | null = null): Order & { ordered_at: string } =>
   ({ order_no, items_summary, status, status_label, tracking_no, expected_arrival, ordered_at });
 const ORDERS: Record<number, (Order & { ordered_at: string })[]> = {
-  101: [mk('ORD-20261209-0071', '북유럽 식기 세트 외 1건', 'shipping', '배송 중', '2026-12-09T14:10:00+09:00', 'HB-6120-4471-0087', '2026-12-12'), mk('ORD-20261120-0012', '실리콘 주방 집게', 'delivered', '배송 완료', '2026-11-20T09:30:00+09:00')],
+  101: [mk('ORD-20261209-0071', '북유럽 식기 세트 외 1건', 'shipped', '발송', '2026-12-09T14:10:00+09:00', 'HB-6120-4471-0087', '2026-12-12'), mk('ORD-20261120-0012', '실리콘 주방 집게', 'delivered', '배송 완료', '2026-11-20T09:30:00+09:00')],
   102: [mk('ORD-20261207-0033', '원목 도마', 'delivered', '배송 완료', '2026-12-07T11:00:00+09:00')],
   103: [mk('ORD-20261204-0020', '스테인리스 텀블러', 'delivered', '배송 완료', '2026-12-04T16:20:00+09:00')],
   104: [mk('ORD-20261209-0075', '린넨 앞치마', 'preparing', '상품 준비 중', '2026-12-09T09:40:00+09:00')],

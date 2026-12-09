@@ -14,7 +14,21 @@ const load = (): Cust | null => { try { return JSON.parse(localStorage.getItem(K
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' });
 const ymd = (iso?: string) => (iso ? iso.slice(0, 10).replace(/-/g, '.') : '');
 const md = (d: string) => d.slice(5, 10).replace('-', '/');
-const STEP: Record<string, number> = { paid: 0, preparing: 1, shipping: 2, delivered: 3 };
+const STEP: Record<string, number> = { paid: 0, preparing: 1, packed: 1, shipped: 2, shipping: 2, delivered: 3 }; // cancelled 등은 스테퍼 없이 배지만
+
+const LABELS = ['결제 완료', '상품 준비', '배송 중', '배송 완료'];
+// 진행 단계 표시(클릭 불가): 지난 단계 = 체크, 현재 = 채움, 이후 = 회색. 알 수 없는 status 는 그리지 않고 배지 라벨만 보인다.
+function Stepper({ n }: { n: number }) {
+  return (
+    <ol className="sh-stepper" aria-label="주문 진행 단계">
+      {LABELS.map((t, i) => (
+        <li key={t} className={i < n ? 'done' : i === n ? 'cur' : ''} aria-current={i === n ? 'step' : undefined}>
+          <i>{i < n ? '✓' : ''}</i><span>{t}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function OrderCard({ o, compact, picked, onPick }: { o: Order; compact?: boolean; picked?: boolean; onPick?: () => void }) {
   const n = STEP[o.status];
@@ -22,7 +36,7 @@ function OrderCard({ o, compact, picked, onPick }: { o: Order; compact?: boolean
     <div className={'sh-order' + (compact ? ' compact' : '') + (picked ? ' picked' : '')}>
       <div className="sh-order-h"><b>{o.items_summary}</b><span className="sh-badge">{o.status_label || o.status}</span></div>
       <div className="sh-order-m">주문번호 {o.order_no}{o.ordered_at ? ' · ' + ymd(o.ordered_at) : ''}</div>
-      {!compact && n !== undefined && <div className="sh-steps">{['결제', '준비', '배송 중', '완료'].map((t, i) => <span key={t} className={i <= n ? 'on' : ''}>{t}</span>)}</div>}
+      {n !== undefined && <Stepper n={n} />}
       {(o.tracking_no || o.expected_arrival) && <div className="sh-order-m">{o.tracking_no && <>송장 {o.tracking_no}</>}{o.expected_arrival && <> · 도착 예정 {md(o.expected_arrival)}</>}</div>}
       {onPick && <button className={'btn sm' + (picked ? ' primary' : '')} onClick={onPick}>{picked ? '문의 대상 ✓' : '이 주문 문의'}</button>}
     </div>

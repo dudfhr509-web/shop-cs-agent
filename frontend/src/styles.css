@@ -356,7 +356,16 @@ td a[href^="order-detail"], td a[href^="returns"] { white-space: nowrap; }
 .sh-order-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; } .sh-order.compact .sh-order-h { font-size: 13px; }
 .sh-badge { background: var(--pri-soft); color: var(--pri-ink); border-radius: 8px; padding: 1px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .sh-order-m { color: #6b7280; margin-top: 4px; }
-.sh-steps { display: flex; gap: 6px; margin-top: 8px; } .sh-steps span { flex: 1; text-align: center; font-size: 11px; padding: 4px 0; border-radius: 6px; background: #eef0f5; color: #9ca3af; } .sh-steps span.on { background: var(--pri); color: #fff; }
+.sh-stepper { list-style: none; display: flex; margin: 12px 0 4px; padding: 0; cursor: default; user-select: none; }
+.sh-stepper li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #9ca3af; text-align: center; white-space: nowrap; }
+.sh-stepper li::before { content: ''; position: absolute; top: 8px; right: 50%; width: 100%; height: 2px; background: #e5e7eb; }
+.sh-stepper li:first-child::before { display: none; }
+.sh-stepper li i { position: relative; z-index: 1; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 2px solid #d1d5db; color: #fff; font-style: normal; font-size: 11px; line-height: 14px; }
+.sh-stepper li.done, .sh-stepper li.cur { color: var(--pri); }
+.sh-stepper li.cur { font-weight: 700; }
+.sh-stepper li.done::before, .sh-stepper li.cur::before { background: var(--pri); }
+.sh-stepper li.done i, .sh-stepper li.cur i { background: var(--pri); border-color: var(--pri); }
+.sh-stepper li.cur i { box-shadow: 0 0 0 3px rgba(99,102,241,.2); }
 .sh-chat { margin-top: 14px; background: #fff; border: 1px solid var(--pri-line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
 .sh-chat-body { height: 380px; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #f6f7ff; }
 .sh-compose { padding: 12px 14px; border-top: 1px solid var(--pri-line); } .sh-compose label { display: block; font-size: 12px; color: #6b7280; margin-bottom: 8px; } .sh-compose select { display: block; width: 100%; margin-top: 3px; }
