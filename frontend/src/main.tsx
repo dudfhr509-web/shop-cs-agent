@@ -4,12 +4,12 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import Layout from './components/Layout';
 import Approvals from './pages/Approvals';
 import Dashboard from './pages/Dashboard';
-import Customer from './pages/Customer';
 import { ClockPage } from './pages/Demo';
 import Inquiries from './pages/Inquiries';
 import Login from './pages/Login';
 import { Products, Returns, ShippingToday } from './pages/Ops';
 import { OrderDetail, Orders } from './pages/Orders';
+import { ShopInquiry, ShopLayout, ShopLogin, ShopOrders } from './pages/Shop';
 import { StoreProvider, useStore } from './store';
 import './styles.css';
 
@@ -26,8 +26,14 @@ createRoot(document.getElementById('root')!).render(
       <StoreProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/customer" element={<Customer />} />
-          <Route path="/simulator" element={<Navigate to="/customer" replace />} />
+          <Route path="/shop" element={<ShopLayout />}>
+            <Route index element={<Navigate to="/shop/orders" replace />} />
+            <Route path="login" element={<ShopLogin />} />
+            <Route path="orders" element={<ShopOrders />} />
+            <Route path="inquiry" element={<ShopInquiry />} />
+          </Route>
+          <Route path="/customer" element={<Navigate to="/shop" replace />} />
+          <Route path="/simulator" element={<Navigate to="/shop" replace />} />
           <Route element={<Private />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/inquiries" element={<Inquiries />} />

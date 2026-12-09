@@ -55,7 +55,7 @@ src/
 | 반품·검수 | `/returns?no=` | `GET /returns`, `POST /returns/{id}/picked-up`, `POST /returns/{id}/inspection` |
 | 상품 상세 | `/products?id=` | `GET /products`, `GET /products/{id}` |
 | 데모: 시각 설정 | `/clock` | `GET/PUT/DELETE /clock` |
-| 고객 창(로그인 없음, 관리자 레이아웃 없음) | `/customer` | `GET /customer/customers`, `POST /customer/messages`, `GET /customer/conversations/{id}/messages?after=`(1초 폴링). 시나리오 SC-01~05 원문 버튼, 고르면 입력창에 채워짐. mock 은 `src/api/mock/customer.ts`(2.5초 뒤 예시 답변) |
+| 고객 사이트 `/shop`(관리자와 별개 레이아웃·세션. `shop_customer` localStorage) | `/shop/login`, `/shop/orders`, `/shop/inquiry` | `GET /customer/customers`, `GET /customer/customers/{id}/orders`, `POST /customer/messages`(`order_no` 선택), `GET /customer/conversations/{id}/messages?after=`(1초 폴링). 시나리오 SC-01~05·데모 시각은 오른쪽 아래 '데모' 버튼에서만. mock 은 `src/api/mock/customer.ts`. `/customer`·`/simulator` 는 `/shop` 으로 이동 |
 | 셀러 비서 패널(모든 화면) | — | `POST /assistant/turns`, `GET /assistant/turns/{id}/events?after=` |
 
 ## 셀러 비서 패널 (api-spec 4-2)
