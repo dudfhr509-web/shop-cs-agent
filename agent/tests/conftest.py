@@ -85,8 +85,8 @@ class FakeBackend:
         self.patches.append((run_id, body))
         return {"run": {"id": run_id, **body}}
 
-    async def reserve_llm_call(self, run_id: int, model: str) -> dict[str, Any]:
-        self.llm_reservations.append((run_id, model))
+    async def reserve_llm_call(self, run_id: int | None, model: str, turn_id: int | None = None) -> dict[str, Any]:
+        self.llm_reservations.append((run_id if turn_id is None else ("turn", turn_id), model))
         if not self.allow_llm:
             return {"allowed": False, "reason": "daily_limit"}
         return {"allowed": True, "call_id": len(self.llm_reservations)}
@@ -94,8 +94,8 @@ class FakeBackend:
     async def finish_llm_call(self, call_id: int, result: str) -> None:
         self.llm_results.append((call_id, result))
 
-    async def pause_agent(self, reason: str, detail: str) -> None:
-        self.paused.append((reason, detail))
+    async def pause_agent(self, reason: str, detail: str, scope: str | None = None) -> None:
+        self.paused.append((reason, detail) if scope is None else (reason, detail, scope))
 
     async def aclose(self) -> None:
         pass

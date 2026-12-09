@@ -120,7 +120,7 @@ def test_reservation_denied_no_call():
 
 def test_reservation_api_missing_no_call():
     class NoReserve(FakeBackend):
-        async def reserve_llm_call(self, run_id, model):
+        async def reserve_llm_call(self, run_id, model, turn_id=None):
             raise BackendError("NOT_FOUND", "없음", 404)
     r = Router({M1: [200]})
     llm = make_llm(r, NoReserve())

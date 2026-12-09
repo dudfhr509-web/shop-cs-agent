@@ -49,12 +49,24 @@ class BackendClient:
     async def patch_run(self, run_id: int, body: dict[str, Any]) -> dict[str, Any]:
         return await self._req("PATCH", f"/api/internal/agent-runs/{run_id}", json=body)
 
+    # --- A-04 셀러 비서 (api-spec 5-2) ---
+    async def get_assistant_context(self, turn_id: int) -> dict[str, Any]:
+        return await self._req("GET", f"/api/internal/assistant-turns/{turn_id}/context")
+
+    async def patch_assistant_turn(self, turn_id: int, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._req("PATCH", f"/api/internal/assistant-turns/{turn_id}", json=body)
+
     # --- 실제 LLM 경로(2차, LLM_FAKE=0일 때만) ---
-    async def reserve_llm_call(self, run_id: int, model: str) -> dict[str, Any]:
-        return await self._req("POST", "/api/internal/llm-calls", json={"run_id": run_id, "model": model})
+    async def reserve_llm_call(self, run_id: int | None, model: str, turn_id: int | None = None) -> dict[str, Any]:
+        """A-01은 {run_id, model}, A-04는 {turn_id, model}."""
+        body: dict[str, Any] = {"turn_id": turn_id, "model": model} if turn_id is not None else {"run_id": run_id, "model": model}
+        return await self._req("POST", "/api/internal/llm-calls", json=body)
 
     async def finish_llm_call(self, call_id: int, result: str) -> None:
         await self._req("PATCH", f"/api/internal/llm-calls/{call_id}", json={"result": result})
 
-    async def pause_agent(self, reason: str, detail: str) -> None:
-        await self._req("POST", "/api/internal/agent-pause", json={"reason": reason, "detail": detail})
+    async def pause_agent(self, reason: str, detail: str, scope: str | None = None) -> None:
+        body: dict[str, Any] = {"reason": reason, "detail": detail}
+        if scope:
+            body["scope"] = scope  # A-04는 "assistant"(비서만 멈춤)
+        await self._req("POST", "/api/internal/agent-pause", json=body)

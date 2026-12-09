@@ -72,6 +72,7 @@ class Settings:
     service_token: str = ""
     backend_url: str = "http://localhost:8000"
     max_llm_calls: int = 4
+    assistant_max_llm_calls: int = 3  # A-04 턴당 상한(ASSISTANT_MAX_LLM_CALLS)
     min_interval_sec: float = 3.0
     mcp_mock: str = ""
 
@@ -85,6 +86,7 @@ class Settings:
             service_token=(os.getenv("SERVICE_TOKEN") or "").strip(),
             backend_url=((os.getenv("BACKEND_URL") or "").strip() or "http://localhost:8000").rstrip("/"),
             max_llm_calls=_int("AGENT_MAX_LLM_CALLS", 4),
+            assistant_max_llm_calls=_int("ASSISTANT_MAX_LLM_CALLS", 3),
             min_interval_sec=_float("LLM_MIN_INTERVAL_SEC", 3.0),
             mcp_mock=(os.getenv("MCP_MOCK") or "").strip(),
         )
@@ -96,6 +98,8 @@ class Settings:
             raise ConfigError("SERVICE_TOKEN이 비어 있습니다(.env).")
         if self.max_llm_calls < 1:
             raise ConfigError("AGENT_MAX_LLM_CALLS는 1 이상이어야 합니다.")
+        if self.assistant_max_llm_calls < 1:
+            raise ConfigError("ASSISTANT_MAX_LLM_CALLS는 1 이상이어야 합니다.")
         bad = check_free_models(self.models)
         if self.fake:
             # 가짜 모드에서는 모델을 부르지 않으므로 경고만 하고, 무료 아닌 모델은 목록에서 뺀다.

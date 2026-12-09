@@ -25,6 +25,8 @@ class LLMTurn:
     content: str | None
     tool_calls: list[ToolCall] = field(default_factory=list)
     model: str = "fake"
+    # A-04 최종 답변의 빠른 실행 버튼 [{type, args}] (api-spec 4-2). A-01은 쓰지 않는다.
+    actions: list[dict[str, Any]] = field(default_factory=list)
 
     def to_message(self) -> dict[str, Any]:
         msg: dict[str, Any] = {"role": "assistant", "content": self.content}

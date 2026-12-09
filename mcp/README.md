@@ -1,6 +1,6 @@
 # cs_mcp — shop-cs-agent MCP 서버
 
-A-01(CS 에이전트)에게 도구를 주는 stdio MCP 서버. 도구 1개 = backend `POST /api/agent-tools/{도구 이름}` 1개.
+A-01(CS 에이전트)·A-04(셀러 비서)에게 도구를 주는 stdio MCP 서버. 도구 1개 = backend `POST /api/agent-tools/{도구 이름}` 1개.
 DB에 직접 접근하지 않는다. 기준 문서: `docs/01-설계/mcp-도구-목록.md`, `api-spec.md` 6장, `아키텍처.md` 3·9장, `1차-범위.md` 4장.
 
 ## 실행
@@ -12,6 +12,8 @@ DB에 직접 접근하지 않는다. 기준 문서: `docs/01-설계/mcp-도구-�
 .venv\Scripts\python.exe mcp\scripts\try_tools.py            # MCP_MOCK=1, backend 없이
 .venv\Scripts\python.exe mcp\scripts\try_tools.py -v         # 결과 전체 출력
 .venv\Scripts\python.exe mcp\scripts\try_tools.py --real --inquiry-id 1   # 실제 backend(:8000), 조회 도구만
+.venv\Scripts\python.exe mcp\scripts\try_tools.py --profile assistant          # A-04 프로필 12개, 목
+.venv\Scripts\python.exe mcp\scripts\try_tools.py --profile assistant --real --turn 3   # 실제 backend, 턴이 running이어야 함
 
 # 서버 단독 실행 (보통은 agent가 자식 프로세스로 띄운다)
 cd mcp

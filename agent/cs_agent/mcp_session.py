@@ -36,10 +36,17 @@ class McpServerSpec:
     extra_env: dict[str, str] = field(default_factory=dict)
 
 
-def build_child_env(inquiry_id: int, run_id: int, extra: dict[str, str] | None = None) -> dict[str, str]:
+def build_child_env(inquiry_id: int | None, run_id: int | None, extra: dict[str, str] | None = None,
+                    assistant_turn_id: int | None = None) -> dict[str, str]:
+    """범위 환경변수. A-01: CS_MCP_PROFILE=inquiry + CS_INQUIRY_ID·CS_RUN_ID / A-04: assistant + CS_ASSISTANT_TURN_ID."""
     env = {k: os.environ[k] for k in _PASS_THROUGH if k in os.environ}
-    env["CS_INQUIRY_ID"] = str(inquiry_id)
-    env["CS_RUN_ID"] = str(run_id)
+    if assistant_turn_id is not None:
+        env["CS_MCP_PROFILE"] = "assistant"
+        env["CS_ASSISTANT_TURN_ID"] = str(assistant_turn_id)
+    else:
+        env["CS_MCP_PROFILE"] = "inquiry"
+        env["CS_INQUIRY_ID"] = str(inquiry_id)
+        env["CS_RUN_ID"] = str(run_id)
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env.setdefault("PYTHONUTF8", "1")
     if extra:
@@ -79,12 +86,15 @@ def parse_tool_result(result: Any) -> dict[str, Any]:
 
 
 class McpSession:
-    """async with McpSession(spec, inquiry_id, run_id) as s: tools = s.openai_tools; await s.call(...)"""
+    """async with McpSession(spec, inquiry_id, run_id) as s: tools = s.openai_tools; await s.call(...)
+    A-04: McpSession(spec, assistant_turn_id=14)."""
 
-    def __init__(self, spec: McpServerSpec, inquiry_id: int, run_id: int):
+    def __init__(self, spec: McpServerSpec, inquiry_id: int | None = None, run_id: int | None = None, *,
+                 assistant_turn_id: int | None = None):
         self.spec = spec
         self.inquiry_id = inquiry_id
         self.run_id = run_id
+        self.assistant_turn_id = assistant_turn_id
         self._stack = AsyncExitStack()
         self.session: ClientSession | None = None
         self.tools: list[Any] = []
@@ -93,7 +103,7 @@ class McpSession:
         params = StdioServerParameters(
             command=self.spec.command,
             args=list(self.spec.args),
-            env=build_child_env(self.inquiry_id, self.run_id, self.spec.extra_env),
+            env=build_child_env(self.inquiry_id, self.run_id, self.spec.extra_env, self.assistant_turn_id),
             cwd=str(self.spec.cwd) if self.spec.cwd else None,
         )
         try:

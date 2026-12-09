@@ -57,8 +57,8 @@ def _parse_turn(resp: Any, model: str) -> LLMTurn:
 class OpenRouterLLM:
     """run 1개마다 만든다. 예비 모델로 넘어가면 그 run의 나머지 라운드도 그 모델을 쓴다."""
 
-    def __init__(self, models: list[str], api_key: str, backend: BackendClient, run_id: int,
-                 min_interval_sec: float = 3.0, http_client: Any = None):
+    def __init__(self, models: list[str], api_key: str, backend: BackendClient, run_id: int | None,
+                 min_interval_sec: float = 3.0, http_client: Any = None, turn_id: int | None = None):
         # http_client: openai SDK가 쓰는 HTTP 클라이언트(openai 3.x는 httpx2.AsyncClient). 테스트에서 MockTransport를 넣는다.
         bad = check_free_models(models)
         if bad or not models:
@@ -69,6 +69,7 @@ class OpenRouterLLM:
         self._idx = 0
         self.backend = backend
         self.run_id = run_id
+        self.turn_id = turn_id  # A-04 턴이면 예약을 turn_id로, 429 두 번이면 비서만 멈춤
         self.min_interval_sec = min_interval_sec
         self.client = openai.AsyncOpenAI(
             base_url=OPENROUTER_BASE_URL, api_key=api_key, max_retries=0, timeout=60.0,
@@ -80,7 +81,7 @@ class OpenRouterLLM:
 
     async def _reserve(self, model: str) -> int | None:
         try:
-            r = await self.backend.reserve_llm_call(self.run_id, model)
+            r = await self.backend.reserve_llm_call(self.run_id, model, turn_id=self.turn_id)
         except BackendError as e:
             raise LLMError("LLM_RESERVE_FAILED", f"LLM 호출 예약 실패({e.code})") from e
         if not r.get("allowed"):
@@ -130,7 +131,8 @@ class OpenRouterLLM:
 
         if errors and all(e == "rate_limited" for e in errors[-2:]) and len(errors) >= 2:
             try:
-                await self.backend.pause_agent("rate_limited", "예비 모델까지 429")
+                await self.backend.pause_agent("rate_limited", "예비 모델까지 429",
+                                               scope="assistant" if self.turn_id is not None else None)
             except BackendError:
                 log.warning("agent-pause 보고 실패")
             raise LLMError("LLM_RATE_LIMITED", "예비 모델까지 429. 오늘 자동 처리를 멈춥니다.")
