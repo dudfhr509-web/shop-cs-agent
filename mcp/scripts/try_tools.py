@@ -67,6 +67,40 @@ MOCK_CALLS: list[tuple[str, str, dict[str, Any], bool, str | None]] = [
     ("에러: 실행 동작 직접 호출", "execute_refund", {"return_no": "RT-1204-0005"}, False, "NOT_FOUND"),
 ]
 
+ASSISTANT_EXPECTED = [
+    "get_order", "get_shipment", "get_product", "search_product_faq", "get_return_request",
+    "check_return_eligibility", "calc_refund_amount", "create_approval",
+    "search_orders", "list_pending_approvals", "get_approval", "list_delayed_shipments",
+]
+# assistant 프로필에 없어야 하는 것(mcp-도구-목록 1-2): 고객 발송·변경·기록 도구
+ASSISTANT_FORBIDDEN = ["send_reply", "send_sms", "notify_seller", "add_inquiry_log", "set_inquiry_status",
+                       "update_shipping_address", "cancel_order", "create_return_request", "schedule_pickup",
+                       "find_orders"]
+
+ASSISTANT_MOCK_CALLS: list[tuple[str, str, dict[str, Any], bool, str | None]] = [
+    ("SC-06-T1 승인 대기 목록", "list_pending_approvals", {}, True, None),
+    ("SC-06-T1 카드 상세", "get_approval", {"approval_id": 1}, True, None),
+    ("SC-06-T2 주문 검색(이름)", "search_orders", {"query": "이수아"}, True, None),
+    ("SC-06-T2 반품 조회", "get_return_request", {"order_no": "ORD-20261204-0031"}, True, None),
+    ("SC-06-T3 지연 배송", "list_delayed_shipments", {}, True, None),
+    ("SC-06-T4 주문(마스킹)", "get_order", {"order_no": "ORD-20261204-0052"}, True, None),
+    ("SC-06-T4 카드 초안(AP-06)", "create_approval", {
+        "kind": "AP-06", "summary": "셀러 요청: 출고 지연 사과와 출고일 안내. 일정 약속이라 승인 필요.",
+        "action": {"order_no": "ORD-20261204-0052", "reply_body": "문하준 고객님, … 12/10(목) 오전에 출고하고 …",
+                   "promises": [{"type": "date", "text": "12/10(목) 오전 출고"}]}}, True, None),
+    ("검색: 전화 뒤 4자리", "search_orders", {"query": "0107"}, True, None),
+    ("에러: 검색 조건 없음", "search_orders", {}, False, "VALIDATION"),
+    ("에러: 없는 카드", "get_approval", {"approval_id": 999}, False, "NOT_FOUND"),
+    ("에러: 프로필 밖 send_reply", "send_reply", {"body": "x"}, False, "NOT_FOUND"),
+    ("에러: 카드 order_no 없음", "create_approval", {"kind": "AP-06", "summary": "x",
+                                                  "action": {"reply_body": "x", "promises": []}}, False, "VALIDATION"),
+]
+ASSISTANT_REAL_CALLS: list[tuple[str, str, dict[str, Any], bool, str | None]] = [
+    ("조회: 승인 대기", "list_pending_approvals", {}, True, None),
+    ("조회: 지연 배송", "list_delayed_shipments", {}, True, None),
+    ("조회: 주문 검색", "search_orders", {"query": "이수아"}, True, None),
+]
+
 # 실제 backend에서는 상태를 바꾸지 않는 조회·계산 도구만 부른다.
 REAL_CALLS: list[tuple[str, str, dict[str, Any], bool, str | None]] = [
     ("조회: 상품", "get_product", {"query": "밀폐용기 단품"}, True, None),
@@ -80,12 +114,17 @@ def _summary(data: Any, limit: int = 220) -> str:
     return s if len(s) <= limit else s[:limit] + "…"
 
 
-async def run(real: bool, inquiry_id: str | None, verbose: bool) -> int:
+async def run(real: bool, inquiry_id: str | None, verbose: bool, profile: str = "inquiry",
+              turn_id: str | None = None) -> int:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     env["MCP_MOCK"] = "0" if real else "1"
-    if inquiry_id:
-        env["CS_INQUIRY_ID"] = inquiry_id
+    env["CS_MCP_PROFILE"] = profile
+    if profile == "assistant":
+        env.pop("CS_INQUIRY_ID", None)
+        env["CS_ASSISTANT_TURN_ID"] = turn_id or ("" if real else "1")
+    else:
+        env["CS_INQUIRY_ID"] = inquiry_id or ("" if real else "1")  # 목 모드는 아무 ID나(시작 검사용)
     env.setdefault("CS_RUN_ID", "")
     params = StdioServerParameters(command=sys.executable, args=["-m", "cs_mcp"], env=env, cwd=str(MCP_DIR))
 
@@ -95,20 +134,34 @@ async def run(real: bool, inquiry_id: str | None, verbose: bool) -> int:
             await session.initialize()
             listed = await session.list_tools()
             names = [t.name for t in listed.tools]
-            print(f"[tools/list] {len(names)}개: {', '.join(names)}")
-            checks = [
-                ("13개", len(names) == 13),
-                ("1차 13개 이름 일치", sorted(names) == sorted(EXPECTED)),
-                ("2차 도구 5개 없음", not any(n in names for n in PHASE2)),
-                ("실행 동작 5개 없음(" + ", ".join(EXECUTION_ACTIONS) + ")", not any(n in names for n in EXECUTION_ACTIONS)),
-                ("모든 도구 inputSchema type=object", all(t.input_schema.get("type") == "object" for t in listed.tools)),
-            ]
+            print(f"[tools/list] profile={profile} {len(names)}개: {', '.join(names)}")
+            if profile == "assistant":
+                ca = next((t for t in listed.tools if t.name == "create_approval"), None)
+                checks = [
+                    ("12개", len(names) == 12),
+                    ("assistant 12개 이름 일치", sorted(names) == sorted(ASSISTANT_EXPECTED)),
+                    ("발송·변경·기록 도구 없음(" + ", ".join(ASSISTANT_FORBIDDEN) + ")",
+                     not any(n in names for n in ASSISTANT_FORBIDDEN)),
+                    ("실행 동작 5개 없음", not any(n in names for n in EXECUTION_ACTIONS)),
+                    ("create_approval 설명이 assistant용", bool(ca and "이번 메시지에서" in (ca.description or ""))),
+                ]
+            else:
+                checks = [
+                    ("13개", len(names) == 13),
+                    ("1차 13개 이름 일치", sorted(names) == sorted(EXPECTED)),
+                    ("2차 도구 5개 없음", not any(n in names for n in PHASE2)),
+                    ("실행 동작 5개 없음(" + ", ".join(EXECUTION_ACTIONS) + ")", not any(n in names for n in EXECUTION_ACTIONS)),
+                    ("19~22번 신규 도구 없음", not any(n in names for n in ASSISTANT_EXPECTED[8:])),
+                ]
+            checks.append(("모든 도구 inputSchema type=object", all(t.input_schema.get("type") == "object" for t in listed.tools)))
             for label, passed in checks:
                 print(f"  {'PASS' if passed else 'FAIL'} {label}")
                 failures += 0 if passed else 1
 
             print(f"\n[tools/call] 모드: {'real backend' if real else 'MCP_MOCK=1'}")
-            for label, name, args, want_ok, want_code in (REAL_CALLS if real else MOCK_CALLS):
+            calls = {("inquiry", False): MOCK_CALLS, ("inquiry", True): REAL_CALLS,
+                     ("assistant", False): ASSISTANT_MOCK_CALLS, ("assistant", True): ASSISTANT_REAL_CALLS}[(profile, real)]
+            for label, name, args, want_ok, want_code in calls:
                 res = await session.call_tool(name, args)
                 text = res.content[0].text if res.content else "{}"
                 body = json.loads(text)
@@ -130,10 +183,12 @@ def main() -> None:
     ap.add_argument("--real", action="store_true", help="MCP_MOCK=0, 실제 backend 호출(조회 도구만)")
     ap.add_argument("--inquiry-id", help="실제 모드에서 X-Inquiry-Id로 쓸 문의 ID")
     ap.add_argument("-v", "--verbose", action="store_true", help="결과 전체 출력")
+    ap.add_argument("--profile", choices=["inquiry", "assistant"], default="inquiry", help="CS_MCP_PROFILE (D-037)")
+    ap.add_argument("--turn", help="assistant 프로필 실제 모드에서 X-Assistant-Turn-Id로 쓸 턴 ID")
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    raise SystemExit(anyio.run(run, a.real, a.inquiry_id, a.verbose))
+    raise SystemExit(anyio.run(run, a.real, a.inquiry_id, a.verbose, a.profile, a.turn))
 
 
 if __name__ == "__main__":

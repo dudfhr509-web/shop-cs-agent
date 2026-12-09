@@ -1,4 +1,7 @@
-"""1차 도구 13개 정의 (docs/01-설계/mcp-도구-목록.md 2장, 1차-범위.md 4-1).
+"""1차 도구 17개 정의와 프로필별 목록 (docs/01-설계/mcp-도구-목록.md 1-2·2장, 1차-범위.md 4-1).
+
+- `inquiry` 프로필(A-01, 기본): 2~18번 중 1차 13개.
+- `assistant` 프로필(A-04): 재사용 8개 + 신규 19~22번 4개 = 12개. `create_approval` 설명만 다르다.
 
 이름·설명·입력 스키마는 문서 그대로. 설명은 MCP description에 그대로 들어간다.
 enum만 있는 속성에는 "type": "string"을 붙였다(뜻은 같고, OpenAI tools 형식 호환용).
@@ -214,6 +217,88 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 TOOLS_BY_NAME: dict[str, dict[str, Any]] = {t["name"]: t for t in TOOLS}
+
+# ---------------------------------------------------------------- A-04 신규 조회 도구 (19~22번, 1차)
+APPROVAL_KIND_ENUM = ["AP-01", "AP-02", "AP-03", "AP-04", "AP-05", "AP-06"]
+
+ASSISTANT_TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "search_orders",
+        "description": "셀러 전체 주문을 검색한다. 주문번호·반품번호·고객명·전화번호 뒤 4자리 중 하나로 찾고, 상태·결제일로 좁힐 수 있다. 최대 10건.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "주문번호(ORD-…, 일부 가능)·반품번호(RT-…)·고객명·전화번호 뒤 4자리"},
+                "status": {"type": "array", "items": {"type": "string", "enum": ["paid", "preparing", "packed", "shipped", "delivered", "cancelled"]}},
+                "from_date": {"type": "string", "format": "date", "description": "결제일 시작 YYYY-MM-DD"},
+                "to_date": {"type": "string", "format": "date"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "list_pending_approvals",
+        "description": "승인 대기(pending) 카드 목록을 오래 기다린 순으로 본다. 종류·주문·금액·대기 시간·누가 만든 카드인지(origin)를 준다.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "array", "items": {"type": "string", "enum": APPROVAL_KIND_ENUM}},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 10},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_approval",
+        "description": "승인 카드 1장의 상세(근거·실행할 내용·고객 답변 초안·빈칸)를 본다.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["approval_id"],
+            "properties": {"approval_id": {"type": "integer"}},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "list_delayed_shipments",
+        "description": "지연 배송 목록을 본다. 결제 후 2영업일을 넘겨 출고되지 않은 주문(미출고)과 송장 위치가 24시간 넘게 바뀌지 않은 주문(정체)을 A-03 규칙 ①②와 같은 기준으로 계산한다.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 10}},
+            "additionalProperties": False,
+        },
+    },
+]
+
+# assistant 프로필의 create_approval 설명(mcp-도구-목록 13번). 입력 스키마는 같다.
+ASSISTANT_CREATE_APPROVAL_DESCRIPTION = (
+    "셀러가 이번 메시지에서 처리·답변을 시킨 경우에만, 그 변경을 대표 승인 카드 초안으로 만든다. "
+    "실행하거나 고객에게 보내지 않는다. 턴당 1장."
+)
+
+PROFILE_TOOL_NAMES: dict[str, list[str]] = {
+    "inquiry": [t["name"] for t in TOOLS],
+    "assistant": [
+        "get_order", "get_shipment", "get_product", "search_product_faq", "get_return_request",
+        "check_return_eligibility", "calc_refund_amount", "create_approval",
+        "search_orders", "list_pending_approvals", "get_approval", "list_delayed_shipments",
+    ],
+}
+PROFILES = tuple(PROFILE_TOOL_NAMES)
+
+ALL_TOOLS_BY_NAME: dict[str, dict[str, Any]] = {t["name"]: t for t in TOOLS + ASSISTANT_TOOLS}
+
+
+def tools_for(profile: str) -> list[dict[str, Any]]:
+    """프로필의 tools/list. assistant의 create_approval은 설명만 바꾼 복사본."""
+    out = []
+    for name in PROFILE_TOOL_NAMES[profile]:
+        t = ALL_TOOLS_BY_NAME[name]
+        if profile == "assistant" and name == "create_approval":
+            t = {**t, "description": ASSISTANT_CREATE_APPROVAL_DESCRIPTION}
+        out.append(t)
+    return out
+
 
 # A-01에게 주지 않는 실행 동작(D-004). tools/list에 없어야 한다.
 EXECUTION_ACTIONS = [

@@ -22,6 +22,9 @@ _STATUS_CODE = {
 
 
 def _headers(s: Settings) -> dict[str, str]:
+    """범위 헤더는 프로필마다 하나만(api-spec 6장): A-01 X-Inquiry-Id(+X-Run-Id), A-04 X-Assistant-Turn-Id."""
+    if s.profile == "assistant":
+        return {"X-Service-Token": s.service_token, "X-Assistant-Turn-Id": s.assistant_turn_id}
     h = {"X-Service-Token": s.service_token, "X-Inquiry-Id": s.inquiry_id}
     if s.run_id:
         h["X-Run-Id"] = s.run_id
@@ -29,8 +32,8 @@ def _headers(s: Settings) -> dict[str, str]:
 
 
 async def call_backend(s: Settings, client: httpx.AsyncClient, tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
-    if not s.inquiry_id:
-        return err("INTERNAL", "CS_INQUIRY_ID 환경변수가 없습니다.")
+    if s.scope_error():
+        return err("INTERNAL", s.scope_error() or "")
     url = f"{s.backend_url}/api/agent-tools/{tool_name}"
     try:
         resp = await client.post(url, json=args, headers=_headers(s), timeout=s.timeout_sec)

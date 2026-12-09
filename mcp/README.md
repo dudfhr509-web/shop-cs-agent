@@ -28,12 +28,23 @@ agent에서 띄울 때: `StdioServerParameters(command=<python>, args=["-m", "cs
 | `MCP_MOCK` | `1`이면 backend를 부르지 않고 고정 응답(시나리오 SD 데이터). 기본 0 |
 | `BACKEND_URL` | 기본 `http://localhost:8000` |
 | `SERVICE_TOKEN` | `X-Service-Token`. 실제 모드에서 비어 있으면 시작 시 종료(코드 2) |
-| `CS_INQUIRY_ID` | `X-Inquiry-Id`. 실제 모드에서 없으면 도구 호출이 `INTERNAL` 에러 |
+| `CS_MCP_PROFILE` | `inquiry`(기본, A-01) / `assistant`(A-04). 도구 목록과 범위 헤더가 바뀐다(D-037) |
+| `CS_INQUIRY_ID` | `inquiry` 프로필의 `X-Inquiry-Id`. 없으면 시작 시 종료(코드 2) |
 | `CS_RUN_ID` | `X-Run-Id`(있을 때만) |
+| `CS_ASSISTANT_TURN_ID` | `assistant` 프로필의 `X-Assistant-Turn-Id`(이때 `X-Inquiry-Id`·`X-Run-Id`는 안 붙임). 없으면 시작 시 종료 |
 
 루트 `.env`를 python-dotenv로 읽지만, 부모 프로세스(agent)가 넘긴 환경변수가 우선한다.
 
-## 도구 (1차 13개)
+## 프로필 (mcp-도구-목록 1-2)
+
+| 프로필 | 1차 `tools/list` |
+|---|---|
+| `inquiry` | 아래 13개 (19~22번 없음) |
+| `assistant` | 재사용 8개(`get_order`, `get_shipment`, `get_product`, `search_product_faq`, `get_return_request`, `check_return_eligibility`, `calc_refund_amount`, `create_approval` — 설명만 비서용) + 신규 `search_orders`, `list_pending_approvals`, `get_approval`, `list_delayed_shipments` = **12개**. 발송·변경·기록 도구 없음 |
+
+프로필에 없는 도구를 부르면 `NOT_FOUND`. backend도 범위 헤더로 다시 검사한다(`not_in_profile`).
+
+## 도구 (inquiry 프로필, 1차 13개)
 
 | # | 도구 | 구분 | 쓰는 SC |
 |---|---|---|---|
@@ -83,7 +94,7 @@ mcp/
 ├─ cs_mcp/
 │  ├─ __main__.py   # python -m cs_mcp
 │  ├─ server.py     # 저수준 Server(on_list_tools/on_call_tool) + stdio
-│  ├─ tools.py      # 도구 13개 이름·설명·inputSchema
+│  ├─ tools.py      # 도구 17개 이름·설명·inputSchema, 프로필별 목록(tools_for)
 │  ├─ backend.py    # httpx 호출 + 에러 변환
 │  ├─ mock.py       # MCP_MOCK=1 고정 응답
 │  ├─ config.py     # .env 로드, 설정
@@ -91,3 +102,8 @@ mcp/
 ├─ scripts/try_tools.py
 └─ requirements.txt
 ```
+
+## A-04 목 응답 (`assistant` 프로필)
+- 신규 4개는 mcp-도구-목록 19~22번 예시 = SC-06 시계(12/09 16:10) 값: 승인 대기 SD-37(id 1) 1장, 지연 배송 2건(`ORD-20261204-0052` 미출고 3영업일, `ORD-20261207-0071` 대전HUB 30.7시간), `search_orders("이수아")` → `RT-1209-0007` 회수 대기.
+- SC-06 주문·고객(C-107·C-108)은 시드 커밋 전에 문서 값으로 만들었다. 주소 문자열·ID는 시드가 나오면 다시 맞춘다(D-024).
+- `get_order`는 assistant 범위 마스킹(전화 `010-****-0107`, 주소 시·구까지). `create_approval`은 `order_no` 필수, AP-06은 `approval_id: 7` 예시. `request_detected`를 모르므로 `NOT_REQUESTED`는 흉내 내지 않는다(backend가 판단).

@@ -162,10 +162,37 @@ ORDERS: dict[str, dict[str, Any]] = {
         "shipped_at": "2026-11-20T17:00:00+09:00", "delivered_at": "2026-11-22T12:10:00+09:00", "cancelled_at": None,
         "shipment": None,  # 시드 SD-25~28에 SD-24 송장 없음
     },
+    # SD-33, SC-06 미출고 지연(C-107). ID는 시드에서 SD-24 다음 순서(주문 6, 주문 상품 7)
+    "ORD-20261204-0052": {
+        "_now": "2026-12-09T16:10:00+09:00", "_customer": "C-107",
+        "order_no": "ORD-20261204-0052", "status": "paid",
+        "items": [_item(7, 2, 2, 1)], "shipping_fee": 0, "remote_area_fee": 0,
+        "recipient": {"name": "문하준", "phone": "010-0000-**07", "zip": "00107", "address1": "서울 마포구 ○○로 107", "address2": "가상빌 107호"},
+        "is_remote_area": False, "relabel_required": False,
+        "paid_at": "2026-12-04T14:10:00+09:00", "packed_at": None,
+        "shipped_at": None, "delivered_at": None, "cancelled_at": None,
+        "shipment": None,
+    },
+    # SD-34 / SD-35, SC-06 위치 정체(C-108)
+    "ORD-20261207-0071": {
+        "_now": "2026-12-09T16:10:00+09:00", "_customer": "C-108",
+        "order_no": "ORD-20261207-0071", "status": "shipped",
+        "items": [_item(8, 5, 5, 2)], "shipping_fee": SHIPPING_FEE, "remote_area_fee": 0,
+        "recipient": {"name": "배지안", "phone": "010-0000-**08", "zip": "00108", "address1": "대전 ○○구 ○○로 108", "address2": "가상타운 801호"},
+        "is_remote_area": False, "relabel_required": False,
+        "paid_at": "2026-12-07T10:05:00+09:00", "packed_at": "2026-12-07T14:00:00+09:00",
+        "shipped_at": "2026-12-07T17:00:00+09:00", "delivered_at": None, "cancelled_at": None,
+        "shipment": {"carrier": "한빛택배", "tracking_no": "HB-6120-4471-0171", "status": "in_transit",
+                     "current_location": "대전HUB", "last_event_at": "2026-12-08T09:30:00+09:00",
+                     "estimated_delivery_date": "2026-12-08", "address_change_status": "none",
+                     "events": [_ev("2026-12-07T17:00:00+09:00", "경기광주 터미널", "집하"),
+                                _ev("2026-12-08T09:30:00+09:00", "대전HUB", "간선 하차")]},
+    },
 }
 for _o in ORDERS.values():
     _o["items_total"] = sum(i["line_total"] for i in _o["items"])
     _o["total_amount"] = _o["items_total"] + _o["shipping_fee"] + _o["remote_area_fee"]
+    _o["_phone"] = "010-0000-0" + _o["_customer"][2:]  # 시드 customers.phone (C-101 → 010-0000-0101)
 
 # ---------------------------------------------------------------- 반품 (SD-29)
 RETURNS: dict[str, dict[str, Any]] = {
@@ -177,7 +204,37 @@ RETURNS: dict[str, dict[str, Any]] = {
         "exchange_option": None, "pickup_date": "2026-12-07", "picked_up_at": "2026-12-08T11:00:00+09:00",
         "inspection_result": None, "refund_amount": None, "created_at": "2026-12-04T11:00:00+09:00",
     },
+    # SC-02 AP-01 승인 뒤 상태(SC-06-T2가 보는 값). 번호는 데모 중 매겨지므로 문서 예시 값.
+    "RT-1209-0007": {
+        "return_no": "RT-1209-0007", "order_no": "ORD-20261204-0031", "kind": "return", "reason": "defective",
+        "status": "pickup_scheduled", "fee_payer": "seller", "return_shipping_fee": 0,
+        "items": [{"order_item_id": 2, "product_name": "아카시아 원목 도마 L", "option_name": "기본",
+                   "unit_price": 32000, "quantity": 1}],
+        "exchange_option": None, "pickup_date": "2026-12-10", "picked_up_at": None,
+        "inspection_result": None, "refund_amount": None, "created_at": "2026-12-09T10:35:00+09:00",
+    },
 }
+
+# ---------------------------------------------------------------- 승인 카드 (SD-36 문의 / SD-37 카드, SC-06-T1)
+APPROVALS: dict[int, dict[str, Any]] = {
+    1: {
+        "id": 1, "kind": "AP-06", "status": "pending", "title": "대량구매 견적 답변(금액 약속)",
+        "summary": "아카시아 원목 도마 L 20개 단체 구매 문의. 고객 희망 할인 15%. 단가·합계는 대표 확인 필요.",
+        "inquiry": {"id": 1, "channel": "talktalk",
+                    "body": "회사 연말 선물로 아카시아 도마 L 20개 사려는데 단체 할인 되나요? 15% 정도면 바로 주문할게요",
+                    "received_at": "2026-12-09T09:40:00+09:00"},
+        "customer": {"id": 6, "name": "오세린"}, "order": None, "return": None,
+        "evidence": {"product_name": "아카시아 원목 도마 L", "unit_price": 32000, "quantity": 20, "requested_discount_pct": 15},
+        "action": {"reply_body": "오세린 고객님, 아카시아 원목 도마 L 20개 단체 구매 견적 안내드립니다. 1개당 [단가]원, 합계 [합계]원(무료배송)입니다.",
+                   "promises": [{"type": "amount", "text": "1개당 [단가]원, 합계 [합계]원"}], "order_no": None},
+        "draft_reply": "오세린 고객님, 아카시아 원목 도마 L 20개 단체 구매 견적 안내드립니다. 1개당 [단가]원, 합계 [합계]원(무료배송)입니다.",
+        "draft_blanks": ["[단가]", "[합계]"],
+        "origin": "agent", "created_by": "agent", "requested_by": None, "request_text": None,
+        "created_at": "2026-12-09T09:41:00+09:00", "waiting_minutes": 389, "decision": None,
+        "_channel": "talktalk", "_warnings": [],
+    },
+}
+ASSISTANT_NOW = "2026-12-09T16:10:00+09:00"  # SC-06 시계
 
 
 # ---------------------------------------------------------------- 공통 도우미
@@ -480,3 +537,154 @@ HANDLERS = {
     "set_inquiry_status": set_inquiry_status,
 }
 
+
+# ---------------------------------------------------------------- A-04 (assistant 프로필) 신규 도구
+def _mask_phone(full: str) -> str:
+    return "010-****-" + full[-4:]
+
+
+def _mask_order_view(o: dict[str, Any], view: dict[str, Any]) -> dict[str, Any]:
+    """assistant 범위 마스킹(api-spec 6-1): 전화 010-****-1234, 주소는 시·구까지, address2 제거."""
+    rec = view.get("recipient")
+    if isinstance(rec, dict):
+        a1 = " ".join((rec.get("address1") or "").split()[:2])
+        view["recipient"] = {"name": rec.get("name"), "phone": _mask_phone(o["_phone"]), "zip": rec.get("zip"),
+                             "address1": a1}
+    return view
+
+
+def _items_summary(o: dict[str, Any]) -> str:
+    first = o["items"][0]
+    s = f"{first['product_name']} {first['quantity']}개"
+    return s + (f" 외 {len(o['items']) - 1}건" if len(o["items"]) > 1 else "")
+
+
+_RETURN_OPEN = ("completed", "rejected")
+
+
+def search_orders(args: dict[str, Any]) -> dict[str, Any]:
+    q = (args.get("query") or "").strip()
+    status = args.get("status")
+    frm, to = args.get("from_date"), args.get("to_date")
+    if not (q or status or frm):
+        raise ToolError("VALIDATION", "query·status·from_date 중 하나 이상이 필요합니다.",
+                        {"fields": {"query": "query·status·from_date 중 하나 필수"}})
+    found = []
+    for o in ORDERS.values():
+        if q:
+            if q.upper().startswith("ORD-"):
+                hit = q.upper() in o["order_no"]
+            elif q.upper().startswith("RT-"):
+                hit = any(r["order_no"] == o["order_no"] and q.upper() in r["return_no"] for r in RETURNS.values())
+            elif re.fullmatch(r"\d{4}", q):
+                hit = o["_phone"].endswith(q)
+            else:
+                hit = q in o["recipient"]["name"]
+            if not hit:
+                continue
+        if status and o["status"] not in status:
+            continue
+        day = o["paid_at"][:10]
+        if (frm and day < frm) or (to and day > to):
+            continue
+        found.append(o)
+    found.sort(key=lambda o: o["paid_at"], reverse=True)
+    limit = args.get("limit", 5)
+    out = []
+    for o in found[:limit]:
+        rets = [r for r in RETURNS.values() if r["order_no"] == o["order_no"] and r["status"] not in _RETURN_OPEN]
+        rets.sort(key=lambda r: r["created_at"], reverse=True)
+        out.append({
+            "order_no": o["order_no"], "status": o["status"],
+            "customer": {"customer_code": o["_customer"], "name": o["recipient"]["name"], "phone": _mask_phone(o["_phone"])},
+            "items_summary": _items_summary(o), "total_amount": o["total_amount"],
+            "paid_at": o["paid_at"], "shipped_at": o["shipped_at"], "delivered_at": o["delivered_at"],
+            "open_return": {"return_no": rets[0]["return_no"], "status": rets[0]["status"]} if rets else None,
+            "pending_approval_ids": [],
+        })
+    return {"orders": out, "total": len(found), "truncated": len(found) > limit}
+
+
+def _approval_public(a: dict[str, Any]) -> dict[str, Any]:
+    return {k: copy.deepcopy(v) for k, v in a.items() if not k.startswith("_")}
+
+
+def list_pending_approvals(args: dict[str, Any]) -> dict[str, Any]:
+    kinds = args.get("kind")
+    items = []
+    for a in sorted(APPROVALS.values(), key=lambda a: a["created_at"]):
+        if a["status"] != "pending" or (kinds and a["kind"] not in kinds):
+            continue
+        items.append({
+            "approval_id": a["id"], "kind": a["kind"], "title": a["title"], "origin": a["origin"],
+            "created_by": a["created_by"], "requested_by": a["requested_by"],
+            "inquiry_id": (a["inquiry"] or {}).get("id"), "order_no": a["action"].get("order_no"),
+            "customer_name": (a["customer"] or {}).get("name"), "channel": a["_channel"],
+            "amount": a.get("refund_amount") if a["kind"] == "AP-03" else None,
+            "promise_types": [p["type"] for p in a["action"].get("promises", [])],
+            "warnings": a["_warnings"], "draft_blanks": a["draft_blanks"],
+            "created_at": a["created_at"], "waiting_minutes": a["waiting_minutes"],
+        })
+    limit = args.get("limit", 10)
+    return {"items": items[:limit], "total": len(items),
+            "oldest_waiting_minutes": max((i["waiting_minutes"] for i in items), default=None)}
+
+
+def get_approval(args: dict[str, Any]) -> dict[str, Any]:
+    a = APPROVALS.get(args["approval_id"])
+    if a is None:
+        raise ToolError("NOT_FOUND", f"승인 카드를 찾을 수 없습니다: {args['approval_id']}")
+    return _approval_public(a)
+
+
+def list_delayed_shipments(args: dict[str, Any]) -> dict[str, Any]:
+    """SC-06 시계(12/09 16:10) 기준 고정 값. 실제 계산은 backend services/monitor.py."""
+    unshipped = ORDERS["ORD-20261204-0052"]
+    stuck = ORDERS["ORD-20261207-0071"]
+    items = [
+        {"rule": "unshipped", "order_no": unshipped["order_no"], "customer_name": unshipped["recipient"]["name"],
+         "items_summary": _items_summary(unshipped), "order_status": unshipped["status"], "paid_at": unshipped["paid_at"],
+         "business_days_since_paid": 3, "tracking_no": None, "current_location": None, "last_event_at": None,
+         "hours_since_last_event": None},
+        {"rule": "stuck", "order_no": stuck["order_no"], "customer_name": stuck["recipient"]["name"],
+         "items_summary": _items_summary(stuck), "order_status": stuck["status"], "paid_at": stuck["paid_at"],
+         "business_days_since_paid": None, "tracking_no": stuck["shipment"]["tracking_no"],
+         "current_location": stuck["shipment"]["current_location"], "last_event_at": stuck["shipment"]["last_event_at"],
+         "hours_since_last_event": 30.7},
+    ]
+    return {"checked_at": ASSISTANT_NOW, "counts": {"unshipped": 1, "stuck": 1}, "items": items[: args.get("limit", 10)]}
+
+
+def create_approval_assistant(args: dict[str, Any]) -> dict[str, Any]:
+    """assistant 범위 create_approval(api-spec 6-1). 목은 request_detected를 모르므로 NOT_REQUESTED는 흉내 내지 않는다."""
+    kind, action = args["kind"], args["action"]
+    if kind != "AP-03" and not action.get("order_no"):
+        raise ToolError("VALIDATION", "비서 요청 카드는 action.order_no가 필요합니다.",
+                        {"fields": {"action.order_no": "필수"}})
+    if action.get("order_no"):
+        _order(action["order_no"])
+    if kind == "AP-06":
+        return {"approval_id": 7, "kind": "AP-06", "status": "pending", "title": "출고 지연 사과·출고일 안내",
+                "return_no": None, "planned_steps": ["고객 답변 발송(셀러 확인 문장)"], "existing": False}
+    return create_approval(args)
+
+
+# 위 정의 이후에 등록
+HANDLERS.update({
+    "search_orders": search_orders,
+    "list_pending_approvals": list_pending_approvals,
+    "get_approval": get_approval,
+    "list_delayed_shipments": list_delayed_shipments,
+})
+
+_ORDER_VIEW_TOOLS = ("get_order",)
+
+
+def handle(name: str, args: dict[str, Any], profile: str = "inquiry") -> dict[str, Any]:
+    """프로필에 맞는 목 응답. assistant는 create_approval 규칙과 주문 마스킹이 다르다."""
+    if profile == "assistant":
+        if name == "create_approval":
+            return create_approval_assistant(args)
+        if name in _ORDER_VIEW_TOOLS:
+            return _mask_order_view(_order(args["order_no"]), HANDLERS[name](args))
+    return HANDLERS[name](args)
