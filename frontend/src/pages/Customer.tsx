@@ -94,6 +94,7 @@ export default function Customer() {
         {me && <div className="sh-user"><span className="avatar owner">{me.name[0]}</span>{me.name} 님<a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>로그아웃</a></div>}
       </header>
       {demoOpen && <div className="sh-demobar">
+        <div className="sh-demonote">가짜 LLM 모드에서는 시나리오 문장(아래 버튼)만 처리됩니다. 다른 문장은 사람 확인으로 넘어가요.</div>
         <span>시나리오 문의 채우기</span>
         {PRESETS.map((p) => <button key={p.sc} onClick={() => preset(p)} title={p.body}><b>{p.sc}</b> {p.label}</button>)}
         <label>데모 시각(보낼 때 적용)<input type="datetime-local" step={60} value={demoAt.slice(0, 16)} onChange={(e) => setDemoAt(e.target.value ? e.target.value + ':00+09:00' : '')} /></label>

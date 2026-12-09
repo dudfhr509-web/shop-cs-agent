@@ -342,6 +342,7 @@ td a[href^="order-detail"], td a[href^="returns"] { white-space: nowrap; }
 .sh-left .sh-order { display: grid; gap: 2px; } .sh-left .sh-order .btn { margin-top: 8px; justify-self: start; } .sh-order.picked { border-color: var(--pri); box-shadow: 0 0 0 2px var(--pri-soft); }
 .sh-target { font-size: 12.5px; margin-bottom: 8px; } .sh-chat-body { height: calc(100vh - 330px); min-height: 260px; }
 .sh-demobar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 32px; background: #1f2133; color: #d8daf0; font-size: 12px; }
+.sh-demonote { flex-basis: 100%; font-size: 11px; color: #a9acd0; }
 .sh-demobar button { background: #2f3250; color: #fff; border: 1px solid #44486e; border-radius: 14px; padding: 3px 10px; font-size: 12px; cursor: pointer; } .sh-demobar button:hover { border-color: #8b7dff; }
 .sh-demobar label { display: flex; align-items: center; gap: 6px; margin-left: 8px; } .sh-demobar input { font-size: 12px; } .sh-demobar a { color: #b8b0ff; margin-left: auto; }
 .sh-foot { text-align: center; font-size: 12px; color: #9ca3af; padding: 18px; border-top: 1px solid var(--pri-line); background: #fff; }
