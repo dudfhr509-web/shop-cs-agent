@@ -23,3 +23,6 @@ Thumbs.db
 
 # 빌드 캐시
 *.tsbuildinfo
+
+# run-all.ps1 로그·PID
+logs/
