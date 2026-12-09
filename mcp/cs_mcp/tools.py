@@ -104,7 +104,13 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "calc_refund_amount",
-        "description": "환불 예상 금액과 계산 내역을 규칙대로 계산한다(상태 변경 없음). 이 금액은 승인 전 확정 금액이 아니다.",
+        "description": (
+            "환불 예상 금액과 계산 내역을 규칙대로 계산한다(상태 변경 없음). 이 금액은 승인 전 확정 금액이 아니다. "
+            "인자는 둘 중 한 가지 방식만 쓴다: (가) return_no 하나만, 또는 "
+            "(나) order_no + items + fee_payer 셋 다. 두 방식을 섞어 주면 VALIDATION이다. "
+            "예: {\"return_no\": \"RT-1209-0007\"} 또는 "
+            "{\"order_no\": \"ORD-20261201-0031\", \"items\": [{\"order_item_id\": 12, \"quantity\": 1}], \"fee_payer\": \"seller\"}"
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -120,6 +126,8 @@ TOOLS: list[dict[str, Any]] = [
         "name": "update_shipping_address",
         "description": (
             "발송 전 주문의 배송지를 바꾼다. 이미 발송된 주문은 거부된다. "
+            "고객이 쓴 주소 문장을 그대로 address1(동·호수는 address2)에 넣는다(○○ 같은 표기도 그대로). "
+            "우편번호를 고객이 말하지 않았으면 zip은 \"00000\"으로 둔다. "
             "결과의 completion_notice가 after_relabel이면 고객에게 변경 완료라고 말하지 말고 "
             "접수 안내만 보낸다(완료 안내는 라벨 교체 후 자동 발송)."
         ),
@@ -141,7 +149,20 @@ TOOLS: list[dict[str, Any]] = [
         "name": "create_approval",
         "description": (
             "되돌리기 어려운 처리(불량 판정·배송비 부담, 교환, 환불, 발송 후 취소·주소변경, "
-            "금액·일정 약속 답변)를 대표 승인 카드로 만든다. 실행은 하지 않는다."
+            "금액·일정 약속 답변)를 대표 승인 카드로 만든다. 실행은 하지 않는다. "
+            "action은 kind별로 정확히 이 키만 쓴다(다른 키는 VALIDATION): "
+            "AP-01 {order_no, items:[{order_item_id(get_order 결과 items[].order_item_id), quantity}], "
+            "reason(change_of_mind|defective|damaged|wrong_item|unclear), "
+            "judgement(defective|damaged|wrong_item|change_of_mind), fee_payer(seller|customer)} / "
+            "AP-03 {return_no} / "
+            "AP-04 {order_no, items} / "
+            "AP-05 {order_no, new_address:{recipient_name, recipient_phone, zip, address1, address2}} / "
+            "AP-06 {reply_body(고객에게 보낼 문장, 날짜·금액은 [입고 예정일]처럼 빈칸), "
+            "promises:[{type(date|amount), text}], order_no(없으면 null)}. "
+            "예) AP-01 action: {\"order_no\": \"ORD-20261201-0031\", "
+            "\"items\": [{\"order_item_id\": 12, \"quantity\": 1}], \"reason\": \"defective\", "
+            "\"judgement\": \"defective\", \"fee_payer\": \"seller\"}. "
+            "VALIDATION이면 details.fields의 키와 메시지(허용값 포함)를 보고 고쳐서 다시 부른다."
         ),
         "inputSchema": {
             "type": "object",
@@ -273,7 +294,9 @@ ASSISTANT_TOOLS: list[dict[str, Any]] = [
 # assistant 프로필의 create_approval 설명(mcp-도구-목록 13번). 입력 스키마는 같다.
 ASSISTANT_CREATE_APPROVAL_DESCRIPTION = (
     "셀러가 이번 메시지에서 처리·답변을 시킨 경우에만, 그 변경을 대표 승인 카드 초안으로 만든다. "
-    "실행하거나 고객에게 보내지 않는다. 턴당 1장."
+    "실행하거나 고객에게 보내지 않는다. 턴당 1장. "
+    "고객 안내 문구 카드(AP-06)의 action은 {order_no(필수), reply_body(날짜·금액은 [입고 예정일]처럼 빈칸), "
+    "promises:[{type(date|amount), text}]}."
 )
 
 PROFILE_TOOL_NAMES: dict[str, list[str]] = {
