@@ -11,7 +11,8 @@
 param(
     [switch]$Stop,
     [switch]$NoSeed,
-    [switch]$RealLLM
+    [switch]$RealLLM,
+    [string]$Models
 )
 
 $ErrorActionPreference = 'Stop'
@@ -68,6 +69,7 @@ New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 # 이번 실행에만 적용되는 환경변수(.env보다 우선. 각 서비스는 load_dotenv(override=False)).
 $env:VITE_API_MODE = 'real'
 $env:PYTHONUTF8 = '1'
+if ($Models) { $env:LLM_MODELS = $Models; Write-Host "모델 고정(이번 실행만): $Models" -ForegroundColor Yellow }
 if ($RealLLM) {
     $env:LLM_FAKE = '0'
     Write-Host '진짜 LLM 모드(LLM_FAKE=0)로 띄웁니다. 무료 한도: 하루 50회·분당 20회, 프로젝트 예산 45회.' -ForegroundColor Yellow
