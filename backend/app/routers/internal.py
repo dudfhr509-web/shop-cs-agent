@@ -2,11 +2,11 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from .. import auth, clock, db, policy
+from .. import auth, clock, config, db, policy
 from ..common import add_log, add_notification, items_summary, run_obj, set_status
-from ..errors import not_found, precondition
+from ..errors import not_found, precondition, validation
 
 router = APIRouter(prefix="/api/internal", tags=["internal"], dependencies=[Depends(auth.service)])
 
@@ -167,3 +167,111 @@ def patch_assistant_turn(turn_id: int, body: TurnPatch):
                                "message": body.error_message or "비서 처리 중 오류가 났습니다.", "retryable": asvc.has_budget(b)})
         t = db.one(conn, "SELECT id, status FROM assistant_turns WHERE id = ?", (turn_id,))
         return {"turn": {"id": t["id"], "status": t["status"]}}
+
+
+# ---------------------------------------------------------------- 실제 LLM 호출 예약·결과·중지 (api-spec 5장, D-037)
+class LlmReserveIn(BaseModel):
+    run_id: int | None = None
+    turn_id: int | None = None
+    model: str = Field(min_length=1, max_length=200)
+
+
+def _limit(name: str, default: int) -> int:
+    try:
+        return int(config.env(name, str(default)))
+    except ValueError:
+        return default
+
+
+@router.post("/llm-calls")
+def reserve_llm_call(body: LlmReserveIn):
+    """실제 LLM 호출 1회 예약. KST 실제 날짜 기준, 예약하면 결과와 무관하게 1회로 센다. 몫끼리 빌려 쓰지 않는다."""
+    if (body.run_id is None) == (body.turn_id is None):
+        raise validation("run_id 또는 turn_id 중 하나만 보내 주세요.", {"run_id": "one_of", "turn_id": "one_of"})
+    real = clock.real_now()
+    today = real.date().isoformat()
+    with db.session(write=True) as conn:
+        user_id = inquiry_id = None
+        if body.run_id is not None:
+            r = db.one(conn, "SELECT * FROM agent_runs WHERE id = ?", (body.run_id,))
+            if not r:
+                raise not_found("run을 찾을 수 없습니다.", {"run_id": body.run_id})
+            agent, is_reserve, inquiry_id = "A-01", r["trigger"] == "reprocess", r["inquiry_id"]
+        else:
+            t = db.one(conn, "SELECT * FROM assistant_turns WHERE id = ?", (body.turn_id,))
+            if not t:
+                raise not_found("비서 턴을 찾을 수 없습니다.", {"turn_id": body.turn_id})
+            agent, is_reserve, user_id = "A-04", False, t["user_id"]
+
+        total_limit = _limit("LLM_DAILY_LIMIT", 45)
+        agent_limit = _limit("AGENT_DAILY_LIMIT", 30)
+        assistant_limit = _limit("ASSISTANT_DAILY_LIMIT", 12)
+        staff_limit = _limit("ASSISTANT_STAFF_DAILY_LIMIT", 6)
+        reserve_limit = max(total_limit - agent_limit - assistant_limit, 0)
+
+        def count(where: str = "", params: tuple = ()):
+            return db.one(conn, f"SELECT COUNT(*) n FROM llm_calls WHERE kst_date = ?{where}", (today, *params))["n"]
+
+        total = count()
+        checks = [("daily_limit", total, total_limit)]
+        if agent == "A-01" and not is_reserve:
+            checks.append(("agent_limit", count(" AND agent = 'A-01' AND is_reserve = 0"), agent_limit))
+        elif agent == "A-01":
+            checks.append(("reserve_limit", count(" AND agent = 'A-01' AND is_reserve = 1"), reserve_limit))
+        else:
+            checks.append(("assistant_limit", count(" AND agent = 'A-04'"), assistant_limit))
+            if t["role"] == "staff":
+                checks.append(("staff_limit", count(" AND agent = 'A-04' AND user_id = ?", (user_id,)), staff_limit))
+        for reason, used, limit in checks:
+            if used >= limit:
+                return {"allowed": False, "reason": reason, "used_today": used, "limit": limit}
+        paused_key = "agent_paused_date" if agent == "A-01" else "assistant_paused_date"
+        if db.get_setting(conn, paused_key) == today:
+            return {"allowed": False, "reason": "paused", "used_today": total, "limit": total_limit}
+
+        now = clock.iso(real)
+        cid = conn.execute(
+            "INSERT INTO llm_calls(agent, is_reserve, run_id, inquiry_id, turn_id, user_id, model, kst_date, result, created_at, "
+            "updated_at) VALUES (?,?,?,?,?,?,?,?, 'reserved', ?, ?)",
+            (agent, int(is_reserve), body.run_id, inquiry_id, body.turn_id, user_id, body.model, today, now, now)).lastrowid
+        return {"allowed": True, "call_id": cid, "agent": agent, "is_reserve": is_reserve, "used_today": total + 1,
+                "limit": total_limit}
+
+
+class LlmResultIn(BaseModel):
+    result: Literal["ok", "error", "rate_limited"]
+
+
+@router.patch("/llm-calls/{call_id}")
+def finish_llm_call(call_id: int, body: LlmResultIn):
+    with db.session(write=True) as conn:
+        if not db.one(conn, "SELECT id FROM llm_calls WHERE id = ?", (call_id,)):
+            raise not_found("LLM 호출 기록을 찾을 수 없습니다.", {"call_id": call_id})
+        conn.execute("UPDATE llm_calls SET result = ?, updated_at = ? WHERE id = ?",
+                     (body.result, clock.iso(clock.real_now()), call_id))
+        return {"id": call_id, "result": body.result}
+
+
+class PauseIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=100)
+    detail: str | None = Field(default=None, max_length=300)
+    scope: Literal["agent", "assistant"] = "agent"
+
+
+@router.post("/agent-pause")
+def agent_pause(body: PauseIn):
+    """오늘 자동 처리 중지(E-02). 다음 날 자동 해제(저장한 날짜가 오늘이 아니면 중지 아님)."""
+    today = clock.real_now().date().isoformat()
+    with db.session(write=True) as conn:
+        now = clock.now_iso(conn)
+        if body.scope == "assistant":
+            db.set_setting(conn, "assistant_paused_date", today, now)
+            add_notification(conn, "agent_paused", "셀러 비서 규칙 모드 전환", now, severity="warn",
+                             body=f"{body.reason} {body.detail or ''}".strip(), created_by="system",
+                             dedupe_key=f"assistant_paused:{today}")
+        else:
+            db.set_setting(conn, "agent_paused_date", today, now)
+            add_notification(conn, "agent_paused", "오늘 자동 처리가 중지되었습니다", now, severity="critical",
+                             body=f"{body.reason} {body.detail or ''}".strip(), created_by="system",
+                             dedupe_key=f"agent_paused:{today}")
+    return {"paused_date": today}
