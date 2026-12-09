@@ -5,13 +5,13 @@
 <title>승인 대기 · 새벽살림상점 CS</title>
 <link rel="stylesheet" href="common.css">
 <style>
-  .split { grid-template-columns: 360px 1fr; }
+  .split { --list-w: 350px; }
   .sec { margin-top: 14px; }
   .sec > h3 { border-bottom: 1px solid #eef0f2; padding-bottom: 4px; }
   .photo { width: 180px; height: 120px; border: 1px dashed #9ca3af; border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; color: #6b7280; font-size: 12px; background: repeating-linear-gradient(45deg, #f9fafb, #f9fafb 8px, #f3f4f6 8px, #f3f4f6 16px); }
   .bd td { padding: 5px 10px; }
   .bd tr.total td { font-weight: 700; border-top: 2px solid #374151; }
-  .actions { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #e5e7eb; padding: 12px 0 0; margin-top: 16px; }
+  .actions { border-top: 1px solid var(--line); padding: 16px 0 0; margin-top: 18px; }
   .chg { outline: 2px solid #f59e0b; }
   .reject-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px; margin-top: 10px; display: none; }
   .steps li { margin-bottom: 4px; }
@@ -95,15 +95,21 @@ function drawDetail() {
   }
   h += '</div>';
 
-  // 고객·주문
+  // 고객·주문 — 고객은 카드에 주문이 없어도 항상 채운다(이름·코드·연락처·채널·주문 수·연결 문의)
+  var cu = (A.listCustomers().items.filter(function (c) { return c.id === a.customer.id; })[0]) || { name: a.customer.name };
+  var chan = [cu.talktalk_id ? '네이버 톡톡' : null, cu.store_account_id ? 'Q&A·스토어 계정' : null].filter(Boolean).join(' · ') || '-';
+  h += '<div class="sec"><h3>고객</h3><dl class="kv"><dt>이름</dt><dd><b>' + M.esc(cu.name) + '</b>' + (cu.customer_code ? ' <small class="muted">' + cu.customer_code + '</small>' : '') + '</dd>' +
+    '<dt>연락처</dt><dd>' + (cu.phone || '-') + ' <small class="muted">(마스킹)</small></dd><dt>문의 채널</dt><dd>' + chan + '</dd>' +
+    '<dt>주문 이력</dt><dd>' + (cu.order_count !== undefined ? cu.order_count + '건' : '-') + '</dd>' +
+    '<dt>연결 문의</dt><dd>' + (a.inquiry_id ? '<a href="inquiries.html?id=' + a.inquiry_id + '">문의 #' + a.inquiry_id + '</a>' : '<span class="muted">없음 (선제 안내)</span>') + '</dd></dl></div>';
   if (a.order) {
     var o = a.order;
-    h += '<div class="sec"><h3>고객·주문</h3><dl class="kv"><dt>고객</dt><dd>' + a.customer.name + '</dd><dt>주문</dt><dd><a href="order-detail.html?no=' + o.order_no + '">' + o.order_no + '</a> ' + M.badge('order', o.status) + '</dd>' +
+    h += '<div class="sec"><h3>주문</h3><dl class="kv"><dt>주문</dt><dd><a href="order-detail.html?no=' + o.order_no + '">' + o.order_no + '</a> ' + M.badge('order', o.status) + '</dd>' +
       '<dt>상품</dt><dd>' + o.items.map(function (i) { return i.product_name + ' (' + i.option_name + ') ×' + i.quantity + ' ' + M.won(i.line_total); }).join('<br>') + '</dd>' +
       '<dt>결제 금액</dt><dd>' + M.won(o.total_amount) + '</dd><dt>결제/발송/수령</dt><dd>' + M.fmt(o.paid_at) + ' / ' + M.fmt(o.shipped_at) + ' / ' + M.fmt(o.delivered_at) + '</dd>' +
       (a.return ? '<dt>반품 건</dt><dd>' + a.return.return_no + ' ' + M.badge('ret', a.return.status) + '</dd>' : '') + '</dl></div>';
   } else {
-    h += '<div class="sec"><h3>고객</h3>' + a.customer.name + ' <small class="muted">(연결 주문 없음 — 상품·견적 문의)</small> · <a href="product-detail.html">상품 상세(옵션별 재고)</a></div>';
+    h += '<div class="sec"><h3>주문</h3><span class="muted">연결 주문 없음 — 상품·견적 문의</span> · <a href="product-detail.html">상품 상세(옵션별 재고)</a></div>';
   }
 
   // 수정 가능 값

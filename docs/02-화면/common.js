@@ -742,7 +742,10 @@
       '<a class="tb-icon" href="dashboard.html" title="알림 ' + unread + '건 안 읽음">' + icon('bell') + (unread ? '<span class="dot"></span>' : '') + '</a>' +
       '<button class="tb-asst" id="asstToggle" title="셀러 비서 패널 열기/닫기">' + icon('spark') + '셀러 비서</button>' +
       '<div class="tb-user"><span class="avatar ' + u.role + '">' + esc(u.name[0]) + '</span><div><b>' + esc(u.name) + '</b><small>' + role + '</small></div></div>';
-    var shell = document.createElement('div'); shell.className = 'shell' + (uiS.menuOff ? ' menu-off' : '') + (uiS.asstOff ? ' asst-off' : '');
+    var shell = document.createElement('div'); // 저장된 선택이 없으면 폭으로 정한다: 1500px 미만은 메뉴 패널 접음(아이콘 레일만), 1200px 미만은 셀러 비서 패널도 접음
+    var menuOff = uiS.menuOff !== undefined ? uiS.menuOff : window.innerWidth < 1500;
+    var asstOff = uiS.asstOff !== undefined ? uiS.asstOff : window.innerWidth < 1200;
+    shell.className = 'shell' + (menuOff ? ' menu-off' : '') + (asstOff ? ' asst-off' : '');
     shell.innerHTML = '<nav class="rail">' + rail + '<span class="grow"></span><button class="expand" id="menuExpand" title="메뉴 펼치기">' + icon('right') + '</button><a href="#" id="logoutBtn" title="로그아웃">' + icon('logout') + '로그아웃</a></nav>' +
       '<aside class="menu-panel"><div class="mp-head"><h2>' + grp.title + '</h2><small>' + grp.desc + '</small></div><div class="mp-nav">' + nav + '</div>' +
       '<div class="mp-foot">' +

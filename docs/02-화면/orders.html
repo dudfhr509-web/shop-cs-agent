@@ -28,7 +28,7 @@ function draw() {
   var r = M.API.listOrders(document.getElementById('q').value.trim() || null);
   document.getElementById('rows').innerHTML = r.items.map(function (o) {
     var linked = /^ORD-2026(1210-0087|1204-0031|1201-0012|1209-0044|1120-0058|1204-0052|1207-0071)$/.test(o.order_no);
-    return '<tr class="click" data-no="' + o.order_no + '" data-linked="' + linked + '"><td><b>' + o.order_no + '</b></td><td>' + M.badge('order', o.status) + '</td><td>' + M.mask(o.customer.name) + '</td><td>' + M.esc(o.items_summary) + '</td><td class="num">' + M.won(o.total_amount) + '</td><td>' + M.fmt(o.paid_at) + '</td><td>' + M.fmt(o.shipped_at) + '</td><td>' +
+    return '<tr class="click" data-no="' + o.order_no + '" data-linked="' + linked + '"><td><b>' + o.order_no + '</b></td><td>' + M.badge('order', o.status) + '</td><td class="nw">' + M.mask(o.customer.name) + '</td><td>' + M.esc(o.items_summary) + '</td><td class="num">' + M.won(o.total_amount) + '</td><td>' + M.fmt(o.paid_at) + '</td><td>' + M.fmt(o.shipped_at) + '</td><td>' +
       (o.relabel_required ? '<span class="badge b-red">라벨 교체 필요</span> ' : '') + (o.open_return_count ? '<span class="badge b-amber">반품 ' + o.open_return_count + '</span>' : '') + (linked ? '' : '<small class="muted">배경</small>') + '</td></tr>';
   }).join('') || '<tr><td colspan="8" class="muted">결과 없음</td></tr>';
   Array.prototype.forEach.call(document.querySelectorAll('#rows tr'), function (tr) { tr.onclick = function () { if (tr.dataset.linked === 'true') location.href = 'order-detail.html?no=' + tr.dataset.no; else M.toast('배경 주문은 시안에서 상세를 만들지 않았습니다.'); }; });
