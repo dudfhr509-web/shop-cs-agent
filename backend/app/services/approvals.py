@@ -29,8 +29,10 @@ def create(conn, *, kind, inquiry_id, order_id, return_id, title, summary, evide
     )
     aid = cur.lastrowid
     if inquiry_id:
-        add_log(conn, inquiry_id, log_actor or created_by if (log_actor or created_by) in ("agent", "system", "monitor") else "system",
-                "approval_created", f"승인 카드 APV-{aid}({kind}) 생성: {title}", now_iso,
+        actor = log_actor or created_by
+        if actor not in ("agent", "system", "monitor"):
+            actor = "system"
+        add_log(conn, inquiry_id, actor, "approval_created", f"승인 카드 APV-{aid}({kind}) 생성: {title}", now_iso,
                 detail={"approval_id": aid, "kind": kind})
         q = one(conn, "SELECT status FROM inquiries WHERE id = ?", (inquiry_id,))
         if q and q["status"] != "closed":
@@ -65,3 +67,41 @@ def expected_pickup(conn) -> str:
 
 def steps_for(kind, action):
     return planned_steps(kind, action)
+
+
+def detail(conn, a, now) -> dict:
+    """Approval 상세(api-spec 0-4)."""
+    from ..common import EDITABLE, approval_summary, items_of_order, return_obj
+
+    s = approval_summary(conn, a, now)
+    inquiry = None
+    if a["inquiry_id"]:
+        q = one(conn, "SELECT * FROM inquiries WHERE id = ?", (a["inquiry_id"],))
+        if q:
+            inquiry = {"id": q["id"], "channel": q["channel"], "body": q["body"], "received_at": q["received_at"],
+                       "has_attachment": bool(q["has_attachment"]), "attachment_note": q["attachment_note"]}
+    order = None
+    if a["order_id"]:
+        o = one(conn, "SELECT * FROM orders WHERE id = ?", (a["order_id"],))
+        if o:
+            order = {"order_no": o["order_no"], "status": o["status"], "items": items_of_order(conn, o["id"]),
+                     "total_amount": o["total_amount"], "paid_at": o["paid_at"], "shipped_at": o["shipped_at"],
+                     "delivered_at": o["delivered_at"]}
+    ret = None
+    if a["return_id"]:
+        r = one(conn, "SELECT * FROM return_requests WHERE id = ?", (a["return_id"],))
+        ret = return_obj(conn, r) if r else None
+    action = jloads(a["action_json"], {})
+    return {
+        "id": a["id"], "kind": a["kind"], "status": a["status"], "title": a["title"], "summary": a["summary"],
+        "inquiry": inquiry, "customer": s["customer"], "order": order, "return": ret,
+        "evidence": jloads(a["evidence_json"], {}), "action": action,
+        "planned_steps": planned_steps(a["kind"], action), "draft_reply": a["draft_reply"],
+        "warnings": jloads(a["warnings_json"], []),
+        "editable_fields": EDITABLE.get(a["kind"], []),
+        "reject_reasons": [],  # 반려는 2차(D-028)
+        "created_by": a["created_by"], "created_at": a["created_at"], "waiting_minutes": s["waiting_minutes"],
+        "decision": a["decision"], "edits": jloads(a["edits_json"], None), "reject_reason": a["reject_reason"],
+        "decision_note": a["decision_note"], "decided_by": a["decided_by"], "decided_at": a["decided_at"],
+        "execution_result": jloads(a["execution_result_json"], None),
+    }

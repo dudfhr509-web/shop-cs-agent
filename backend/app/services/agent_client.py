@@ -1,0 +1,22 @@
+"""agent 서비스 호출(api-spec 7장 POST /runs). 테스트에서 start_run을 바꿔 끼운다."""
+import httpx
+
+from .. import config
+
+TIMEOUT_SEC = 3.0
+
+
+def start_run(run_id: int, inquiry_id: int, trigger: str = "auto") -> str | None:
+    """성공(202 또는 200 duplicate)이면 None, 실패면 에러 코드."""
+    try:
+        r = httpx.post(
+            f"{config.agent_url()}/runs",
+            json={"run_id": run_id, "inquiry_id": inquiry_id, "trigger": trigger},
+            headers={"X-Service-Token": config.service_token()},
+            timeout=TIMEOUT_SEC,
+        )
+    except httpx.HTTPError:
+        return "AGENT_UNAVAILABLE"
+    if r.status_code in (200, 202):
+        return None
+    return "AGENT_UNAVAILABLE"
