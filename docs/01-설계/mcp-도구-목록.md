@@ -507,4 +507,4 @@ LLM 호출 수는 **도구 라운드 + 최종 메시지 1회**로 센다(에이�
 | SC-06-T4 지연 고객 안내 | (맥락) `get_order` → ① `create_approval(AP-06)` ② 답변 | 2 |
 | **A-04 합계** | | **8** |
 
-A-01은 `AGENT_MAX_LLM_CALLS`(4), A-04는 `ASSISTANT_MAX_LLM_CALLS`(3) 안. 사전 조회·페이지 맥락은 backend가 부르므로 LLM 호출이 아니다. 실제 모델이 병렬 tool call을 잘 쓰면 SC-03·04는 1회씩 줄 수 있지만 예산은 줄여 잡지 않는다.
+A-01은 `AGENT_MAX_LLM_CALLS`(6), A-04는 `ASSISTANT_MAX_LLM_CALLS`(3) 안. 사전 조회·페이지 맥락은 backend가 부르므로 LLM 호출이 아니다. 실제 모델이 병렬 tool call을 잘 쓰면 SC-03·04는 1회씩 줄 수 있지만 예산은 줄여 잡지 않는다.

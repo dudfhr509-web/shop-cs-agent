@@ -71,7 +71,7 @@ class Settings:
     openrouter_key: str = ""
     service_token: str = ""
     backend_url: str = "http://localhost:8000"
-    max_llm_calls: int = 4
+    max_llm_calls: int = 6
     assistant_max_llm_calls: int = 3  # A-04 턴당 상한(ASSISTANT_MAX_LLM_CALLS)
     min_interval_sec: float = 3.0
     mcp_mock: str = ""
@@ -85,7 +85,7 @@ class Settings:
             openrouter_key=(os.getenv("OPENROUTER_KEY") or "").strip(),
             service_token=(os.getenv("SERVICE_TOKEN") or "").strip(),
             backend_url=((os.getenv("BACKEND_URL") or "").strip() or "http://localhost:8000").rstrip("/"),
-            max_llm_calls=_int("AGENT_MAX_LLM_CALLS", 4),
+            max_llm_calls=_int("AGENT_MAX_LLM_CALLS", 6),
             assistant_max_llm_calls=_int("ASSISTANT_MAX_LLM_CALLS", 3),
             min_interval_sec=_float("LLM_MIN_INTERVAL_SEC", 3.0),
             mcp_mock=(os.getenv("MCP_MOCK") or "").strip(),

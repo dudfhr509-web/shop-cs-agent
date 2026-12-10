@@ -1,7 +1,7 @@
 """A-01 도구 호출 루프 (아키텍처 5-1, 1차-범위 5-1).
 
 run 보고: running → (컨텍스트 → MCP 자식 프로세스 → LLM/도구 라운드) → succeeded | failed | skipped.
-- LLM 응답 1번 = 1라운드. 문의당 최대 AGENT_MAX_LLM_CALLS(기본 4).
+- LLM 응답 1번 = 1라운드. 문의당 최대 AGENT_MAX_LLM_CALLS(기본 6).
 - 한 응답의 도구 여러 개는 위에서부터 순서대로 실행한다. 하나가 ok:false면 같은 응답의 남은 도구는
   실행하지 않고 SKIPPED 결과를 돌려준다(LLM이 실패를 보고 다시 판단하게).
 - 상한에 닿았는데 set_inquiry_status가 한 번도 성공하지 않았으면 LLM 없이 needs_human으로 바꾸고 run failed(E-05).

@@ -108,7 +108,7 @@ class FakeBackend:
 def settings() -> Settings:
     s = Settings.from_env()
     s.fake = True
-    s.max_llm_calls = 4
+    s.max_llm_calls = 6
     s.validate()
     return s
 
