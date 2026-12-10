@@ -1,6 +1,6 @@
 // 데모: 시각 설정(/api/clock). 고객 문의 넣기는 /customer 고객 창으로 옮겼다.
 import { useEffect, useState } from 'react';
-import { api, PHASE2 } from '../api';
+import { api } from '../api';
 import { fmt } from '../lib/format';
 import { useLoad, useStore } from '../store';
 
@@ -24,6 +24,12 @@ export function ClockPage() {
   const [dt, setDt] = useState('');
   useEffect(() => { const h = window.setInterval(() => setN((x) => x + 1), 5000); return () => window.clearInterval(h); }, []);
   useEffect(() => { if (c && !dt) setDt(c.now.slice(0, 16)); }, [c, dt]);
+  async function reset() {
+    try {
+      const r = await api.deleteClock(); bump(); setDt(''); setN((x) => x + 1);
+      toast(r.source === 'env' ? '.env APP_NOW 값으로 돌아갔습니다' : '실제 시각으로 돌아갔습니다');
+    } catch (e: any) { toast(e.code + ': ' + e.message); }
+  }
   async function put(iso: string) { try { await api.putClock(iso); bump(); toast(fmt(iso) + '로 설정'); } catch (e: any) { toast(e.code + ': ' + e.message); } }
   return (
     <>
@@ -37,7 +43,7 @@ export function ClockPage() {
             <dt>영업시간</dt><dd>{c.is_business_hours ? <span className="badge b-green">영업시간</span> : <span className="badge b-red">영업시간 외</span>} <small className="muted">평일 10~17시, 점심 12~13시 제외</small></dd>
             <dt>출고 마감</dt><dd>{c.before_shipping_cutoff ? <span className="badge b-blue">마감 전</span> : <span className="badge b-gray">마감 후</span>} <small className="muted">평일 16:00</small></dd>
             <dt>요일</dt><dd>{c.weekday}</dd></dl>}
-          {PHASE2 && <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={async () => { await api.deleteClock(); bump(); setN((x) => x + 1); }}>실제 시각으로 되돌리기</button></div>}
+          <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={reset}>실제 시각으로 돌아가기</button></div>
         </div>
         <div className="card"><h2>직접 설정</h2>
           <label className="f">시각 (KST)</label><input type="datetime-local" step={60} value={dt} onChange={(e) => setDt(e.target.value)} />

@@ -14,3 +14,14 @@ def test_restart_fails_interrupted_runs(client):
     assert d["inquiry"]["status"] == "needs_human"
     assert recovery.recover_interrupted() == []
     assert client.get("/api/customer/mode").json() == {"fake_mode": True}
+
+
+def test_demo_clock_set_and_reset(client):
+    """D-059: 고객 창에서 시각 설정·해제, 관리자 DELETE."""
+    h = login(client)
+    r = client.post("/api/customer/clock", json={"now": "2026-12-09T16:10:00+09:00"}).json()
+    assert r["source"] == "api" and r["now"].startswith("2026-12-09T16:10")
+    assert client.post("/api/customer/clock", json={"now": None}).json()["source"] == "real"
+    client.post("/api/customer/clock", json={"now": "2026-12-09T16:10:00+09:00"})
+    assert client.delete("/api/clock", headers=h).json()["source"] == "real"
+    assert client.delete("/api/clock").status_code == 401

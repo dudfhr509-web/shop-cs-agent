@@ -7,7 +7,7 @@
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import config, db
+from .. import clock, config, db
 from ..common import items_summary
 from ..errors import not_found, validation
 from ..services.assistant import ORDER_STATUS_KO
@@ -41,6 +41,23 @@ def customer_orders(customer_id: int):
             raise not_found("고객을 찾을 수 없습니다.", {"customer_id": customer_id})
         rows = db.all_(conn, "SELECT * FROM orders WHERE customer_id = ? ORDER BY paid_at DESC, id DESC", (customer_id,))
         return {"items": [_order_row(conn, o) for o in rows]}
+
+
+class ClockSet(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    now: str | None = None  # None이면 데모 시각 해제
+
+
+@router.post("/clock")
+def set_demo_clock(body: ClockSet):
+    """고객 창 데모 영역: 시나리오를 고르면 바로 시각을 맞추고, 되돌린다(D-059). 데모 전용."""
+    if body.now:
+        clock_api.put_clock(clock_api.ClockIn(now=body.now))
+    else:
+        clock_api.reset_clock()
+    with db.session() as conn:
+        info = clock.clock_info(conn)
+    return {"now": info["now"], "source": info["source"]}
 
 
 @router.get("/mode")

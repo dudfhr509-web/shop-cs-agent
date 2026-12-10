@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { PRESETS } from './presets';
 
+const SC06_AT = '2026-12-09T16:10:00+09:00';
+
 type Cust = { id: number; customer_code: string; name: string; order_count?: number };
 type Order = { order_no: string; items_summary: string; status: string; status_label?: string; tracking_no?: string | null; expected_arrival?: string | null; ordered_at?: string };
 type Msg = { id: number; inquiry_id: number; sent_by: string; body: string; created_at: string; order?: Order | null };
@@ -83,7 +85,15 @@ export default function Customer() {
   }, [cid]);
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [msgs, status]);
 
+  const [clockNote, setClockNote] = useState('');
+  async function setClock(now: string | null) {
+    try {
+      const r = await api.customerClock(now);
+      setClockNote((r.source === 'real' ? '실제 시각 ' : '데모 시각 ') + md(r.now) + ' ' + hm(r.now));
+    } catch (e: any) { setErr((e.code ? e.code + ': ' : '') + e.message); }
+  }
   function preset(p: (typeof PRESETS)[number]) {
+    setClock(p.at);
     const c = custs.find((x) => x.customer_code === 'C-' + p.cust);
     if (c && c.id !== cid) login(c);
     setBody(p.body); setAtt(p.att || ''); setDemoAt(p.at); setErr('');
@@ -113,6 +123,9 @@ export default function Customer() {
         {fake && <div className="sh-demonote">가짜 LLM 모드에서는 시나리오 문장(아래 버튼)만 처리됩니다. 다른 문장은 사람 확인으로 넘어가요.</div>}
         <span>시나리오 문의 채우기</span>
         {PRESETS.map((p) => <button key={p.sc} onClick={() => preset(p)} title={p.body}><b>{p.sc}</b> {p.label}</button>)}
+        <button onClick={() => { setDemoAt(''); setClock(SC06_AT); }} title="문의 없이 시각만 맞춥니다. 대화는 관리자 사이트의 셀러 비서에서"><b>SC-06</b> 셀러 비서(시각만)</button>
+        <button onClick={() => { setDemoAt(''); setClock(null); }}>실제 시각으로 돌아가기</button>
+        {clockNote && <span role="status">{clockNote}</span>}
         <label>데모 시각(보낼 때 적용)<input type="datetime-local" step={60} value={demoAt.slice(0, 16)} onChange={(e) => setDemoAt(e.target.value ? e.target.value + ':00+09:00' : '')} /></label>
         <a href="/admin/inquiries" target="_blank" rel="noreferrer">관리자 사이트 ↗</a>
       </div>}

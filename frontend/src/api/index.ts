@@ -102,6 +102,7 @@ export const api = {
   // 고객 창(로그인 없음, D-048). mock 은 ./mock/customer.ts 의 가짜 응답
   customerList: (): Promise<{ items: any[] }> => (MODE === 'real' ? http('GET', '/customer/customers') : m(() => MC.customers(MOCK.listCustomers().items))),
   customerMode: (): Promise<{ fake_mode: boolean }> => (MODE === 'real' ? http('GET', '/customer/mode') : m(() => ({ fake_mode: true }))),
+  customerClock: (now: string | null): Promise<{ now: string; source: string }> => (MODE === 'real' ? http('POST', '/customer/clock', { now }) : m(() => (now ? MOCK.putClock(now) : MOCK.deleteClock()))),
   customerOrders: (cid: number): Promise<{ items: any[] }> => (MODE === 'real' ? http('GET', `/customer/customers/${cid}/orders`) : m(() => MC.orders(cid))),
   customerSend: (b: { customer_id: number; body: string; has_attachment: boolean; attachment_note: string | null; demo_at: string | null; order_no?: string | null }): Promise<{ inquiry_id: number; message_id: number }> =>
     (MODE === 'real' ? http('POST', '/customer/messages', b) : m(() => MC.send(b))),

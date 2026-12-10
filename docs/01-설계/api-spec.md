@@ -811,3 +811,6 @@ fee_text: 판매자 부담이면 `판매자 부담`, 고객 부담이면 `6,000�
 ### 추가(D-057)
 - `GET /api/customer/mode`(로그인 없음) → `{ "fake_mode": true }`. backend의 `LLM_FAKE` 기준.
 - backend 시작 시: `agent_runs`의 `queued`·`running` → `failed`(`error_code=SERVER_RESTART`), 문의(closed 제외) → `needs_human` + 알림 `agent_failed`. `assistant_turns`의 `queued`·`running` → `failed`.
+
+### 추가(D-059)
+- `POST /api/customer/clock`(로그인 없음, 데모 전용) 요청 `{ "now": "…+09:00" | null }` → `{ "now": "…", "source": "api" | "env" | "real" }`. `null`이면 `DELETE /api/clock`과 같다.

@@ -34,3 +34,16 @@ def put_clock(body: ClockIn):
         db.set_setting(conn, "clock_offset_sec", offset, clock.iso(clock.real_now()))
     with db.session() as conn:
         return clock.clock_info(conn)
+
+
+@router.delete("")
+def delete_clock():
+    reset_clock()
+    with db.session() as conn:
+        return clock.clock_info(conn)
+
+
+def reset_clock() -> None:
+    """데모 시각 해제. .env APP_NOW가 있으면 그 값, 없으면 실제 시각이 된다."""
+    with db.session(write=True) as conn:
+        db.delete_setting(conn, "clock_offset_sec")

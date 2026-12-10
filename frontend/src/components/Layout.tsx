@@ -56,9 +56,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         <label className="tb-search"><Icon n="search" />
           <input placeholder="주문번호, 고객명으로 주문 찾기" onKeyDown={(e) => { if (e.key === 'Enter') nav('/orders?q=' + encodeURIComponent((e.target as HTMLInputElement).value.trim())); }} />
           <kbd>Enter</kbd></label>
-        <div className="tb-clock"><b>{clock ? fmt(clock.now) : ''}</b>
+        <div className="tb-clock"><b>{clock ? fmt(clock.now) : ''}{clock && clock.source !== 'real' && <span className="badge b-purple tb-demo" title="시나리오 재현용으로 바꿔 둔 시각입니다">데모 시각</span>}</b>
           {clock && <span className="row">
-            {clock.source !== 'real' && <span className="badge b-purple" title="데모용으로 시각을 바꿔 둔 상태입니다">데모 모드</span>}
             {clock.is_business_hours ? <span className="badge b-green">영업시간</span> : <span className="badge b-red">영업시간 외</span>}
             {clock.before_shipping_cutoff ? <span className="badge b-blue">출고 마감 전</span> : <span className="badge b-gray">출고 마감 후</span>}
           </span>}</div>
