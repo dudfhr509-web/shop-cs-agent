@@ -143,7 +143,7 @@
 | `requested_by` | `null` 또는 `{ "id": 1, "name": "한서윤", "role": "owner" }` — A-04 카드만. staff면 화면에 "직원 요청" | 요청자 표시 |
 | `request_text` | A-04 턴의 셀러 메시지 원문(상세에만) | "요청 문장" 칸, 에이전트 해석(`summary`)과 구분 |
 | `assistant_turn_id` | A-04 카드를 만든 턴(상세에만) | — |
-| `draft_blanks` | `draft_reply` 안의 `[…]` 빈칸 목록(예 `["[단가]","[합계]"]`, backend가 정규식 `\[[^\]]{1,10}\]`로 계산) | 빈칸 강조, 채우기 전 승인 버튼 경고 |
+| `draft_blanks` | `draft_reply` 안의 `[…]` 빈칸 목록(예 `["[단가]","[합계]"]`, backend가 정규식 `\[[^\]]{1,30}\]`로 계산) | 빈칸 강조, 채우기 전 승인 버튼 경고 |
 
 `created_by`는 그대로(`agent`/`system`/`monitor`). A-04 카드는 `created_by: "agent"`, `origin: "assistant"`.
 
@@ -807,3 +807,7 @@ fee_text: 판매자 부담이면 `판매자 부담`, 고객 부담이면 `6,000�
 | 에이전트 도구 | 26 | `POST /api/agent-tools/{tool_name}` × 26 (mcp-도구-목록: A-01 18 + A-04 신규 8) |
 | **backend 합계** | **68** | |
 | agent 서비스(:8200) | 3 | `POST /runs`, `POST /assistant-turns`, `GET /health` |
+
+### 추가(D-057)
+- `GET /api/customer/mode`(로그인 없음) → `{ "fake_mode": true }`. backend의 `LLM_FAKE` 기준.
+- backend 시작 시: `agent_runs`의 `queued`·`running` → `failed`(`error_code=SERVER_RESTART`), 문의(closed 제외) → `needs_human` + 알림 `agent_failed`. `assistant_turns`의 `queued`·`running` → `failed`.

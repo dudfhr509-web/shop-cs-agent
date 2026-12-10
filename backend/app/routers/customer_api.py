@@ -7,7 +7,7 @@
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from .. import db
+from .. import config, db
 from ..common import items_summary
 from ..errors import not_found, validation
 from ..services.assistant import ORDER_STATUS_KO
@@ -41,6 +41,11 @@ def customer_orders(customer_id: int):
             raise not_found("고객을 찾을 수 없습니다.", {"customer_id": customer_id})
         rows = db.all_(conn, "SELECT * FROM orders WHERE customer_id = ? ORDER BY paid_at DESC, id DESC", (customer_id,))
         return {"items": [_order_row(conn, o) for o in rows]}
+
+
+@router.get("/mode")
+def mode():
+    return {"fake_mode": config.env("LLM_FAKE") == "1"}
 
 
 @router.get("/customers")

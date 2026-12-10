@@ -248,7 +248,7 @@ def requested_by_obj(conn, user_id):
     return {"id": u["id"], "name": u["name"], "role": u["role"]} if u else None
 
 
-BLANK_RE = __import__("re").compile(r"\[[^\]]{1,10}\]")
+BLANK_RE = __import__("re").compile(r"\[[^\]]{1,30}\]")
 
 
 def draft_blanks(text: str | None) -> list[str]:

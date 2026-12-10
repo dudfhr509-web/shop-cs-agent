@@ -10,7 +10,10 @@ import { tplReturnConfirmed } from '../api/mock/db.js';
 
 const JUDGE: Record<string, string> = { defective: '불량', damaged: '파손', wrong_item: '오배송', change_of_mind: '단순 변심' };
 const FILTERS: [string, string][] = [['pending', '대기'], ['approved,rejected,stale,failed', '결정됨'], ['', '전체']];
-const BLANK = /\[[^\]]{1,10}\]/; // draft_blanks 와 같은 규칙(api-spec 0-4)
+const BLANK = /\[[^\]]{1,30}\]/g; // draft_blanks 와 같은 규칙(api-spec 0-4)
+const blanksOf = (s: string) => Array.from(new Set(s.match(BLANK) || []));
+// 입력한 값만 채운다. 입력값에 적은 대괄호는 지운다.
+const fill = (s: string, v: Record<string, string>) => s.replace(BLANK, (b) => (v[b] || '').replace(/[[\]]/g, '').trim() || b);
 const maker = (a: { created_by: string; origin?: string }) => (a.origin === 'assistant' ? 'A-04 셀러 비서' : a.created_by === 'agent' ? 'A-01' : a.created_by === 'monitor' ? 'A-03 감시' : '시스템(검수 입력)');
 
 export default function Approvals() {
@@ -63,7 +66,9 @@ function Card({ a }: { a: Approval }) {
   const [judge, setJudge] = useState<string>(ed.judgement || a.action?.judgement);
   const [amt, setAmt] = useState<number>(ed.refund_amount ?? a.action?.refund_amount);
   const [amtReason, setAmtReason] = useState<string>(ed.edit_reason || '');
-  const [reply, setReply] = useState<string>(ed.reply_body || a.draft_reply || '');
+  const [base, setReply] = useState<string>(ed.reply_body || a.draft_reply || ''); // 빈칸을 채우기 전 문장
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const reply = fill(base, vals);
   const [touched, setTouched] = useState<boolean>(!!ed.reply_body);
   const [rejOpen, setRejOpen] = useState(false);
   const [rr, setRr] = useState<string>(a.reject_reasons?.[0]?.code || 'manual');
@@ -83,11 +88,13 @@ function Card({ a }: { a: Approval }) {
     const e: Record<string, any> = {};
     if (a.kind === 'AP-01') { if (fee !== a.action.fee_payer) e.fee_payer = fee; if (judge !== a.action.judgement) e.judgement = judge; }
     if (a.kind === 'AP-03' && amt !== a.action.refund_amount) { e.refund_amount = amt; e.edit_reason = amtReason.trim(); }
-    if (reply !== a.draft_reply && (touched || a.kind === 'AP-06')) e.reply_body = reply;
+    if (reply !== a.draft_reply && (touched || a.kind === 'AP-06' || blanksOf(a.draft_reply || '').length)) e.reply_body = reply;
     return e;
   }, [a, fee, judge, amt, amtReason, reply, touched]);
   const changed = Object.keys(edits).filter((k) => k !== 'edit_reason');
-  const hasBlank = BLANK.test(reply);
+  const left = blanksOf(reply);
+  const hasBlank = left.length > 0;
+  const blankReason = hasBlank ? '[ ] 칸을 채워 주세요: ' + left.join(', ') : '';
 
   async function decide(req: Decision, msg: (r: any) => string) {
     setBusy(true); setErr('');
@@ -173,7 +180,7 @@ function Card({ a }: { a: Approval }) {
           <div className="row" style={{ marginTop: 6 }}><span style={{ width: 110 }} className="muted">변경 사유</span><input type="text" style={{ flex: 1 }} placeholder="금액을 바꾸면 필수" value={amtReason} disabled={!pending} onChange={(e) => setAmtReason(e.target.value)} /></div>
         </>}
         {a.kind === 'AP-06' && (hasBlank
-          ? <p className="hint" style={{ margin: 0 }}>아래 답변 문구의 <span className="promise">[ ] 칸</span>을 실제 값으로 바꿔야 승인할 수 있습니다.</p>
+          ? <p className="hint" style={{ margin: 0 }}>아래 입력칸을 채우면 답변 문장에 자동으로 들어갑니다.</p>
           : <p className="hint" style={{ margin: 0 }}>강조된 약속 항목(날짜·금액)을 확인하고, 필요하면 문구를 고친 뒤 승인하세요.</p>)}
         {!['AP-01', 'AP-03', 'AP-06'].includes(a.kind) && <p className="hint" style={{ margin: 0 }}>답변 문구만 고칠 수 있습니다.</p>}
       </div>
@@ -182,7 +189,11 @@ function Card({ a }: { a: Approval }) {
 
       <div className="sec"><h3>승인 후 고객에게 보낼 답변 <small className="muted">(수정 가능)</small></h3>
         <div className="quote" style={{ marginBottom: 6 }}>{highlightPromises(reply)}</div>
-        <textarea value={reply} disabled={!pending} onChange={(e) => { setReply(e.target.value); setTouched(true); }} />
+        {pending && blanksOf(base).map((b) => (
+          <div className="row" key={b} style={{ marginBottom: 6 }}><label htmlFor={'blank' + b} style={{ width: 130 }} className="muted">{b.slice(1, -1)}</label>
+            <input id={'blank' + b} type="text" style={{ flex: 1 }} placeholder="대괄호 없이 입력" value={vals[b] || ''} onChange={(e) => setVals({ ...vals, [b]: e.target.value })} /></div>
+        ))}
+        <textarea value={reply} disabled={!pending} onChange={(e) => { setReply(e.target.value); setVals({}); setTouched(true); }} />
       </div>
 
       {pending ? (
@@ -190,9 +201,9 @@ function Card({ a }: { a: Approval }) {
           {!canDecide && <div className="alert warn">파트타임(staff) 계정은 승인·반려할 수 없습니다. 대표(owner)로 로그인하세요. (API 403)</div>}
           {err && <div className="alert crit">{err}</div>}
           <div className="row">
-            <button className="btn success" disabled={!canDecide || busy || (a.kind === 'AP-06' && hasBlank) || (a.kind === 'AP-03' && 'refund_amount' in edits && !amtReason.trim())} onClick={approve}>{changed.length ? '수정 후 승인' : '승인'}</button>
+            <button className="btn success" disabled={!canDecide || busy || hasBlank || (a.kind === 'AP-03' && 'refund_amount' in edits && !amtReason.trim())} onClick={approve}>{changed.length ? '수정 후 승인' : '승인'}</button>
             <button className="btn danger" disabled={!canDecide || busy} onClick={() => setRejOpen(true)}>반려</button>
-            <span className="hint">{changed.length ? '바뀐 값: ' + changed.join(', ') : a.kind === 'AP-06' && hasBlank ? '빈칸을 채워야 승인할 수 있습니다' : ''}{a.kind === 'AP-03' && 'refund_amount' in edits && !amtReason.trim() ? ' · 금액 변경 사유를 쓰세요' : ''}</span>
+            <span className="hint">{blankReason || (changed.length ? '바뀐 값: ' + changed.join(', ') : '')}{a.kind === 'AP-03' && 'refund_amount' in edits && !amtReason.trim() ? ' · 금액 변경 사유를 쓰세요' : ''}</span>
           </div>
           {rejOpen && <div className="reject-box" style={{ display: 'block' }}><b>반려 사유</b>
             <div className="row" style={{ margin: '6px 0' }}>{(a.reject_reasons || []).map((r: any) => <label key={r.code}><input type="radio" name="rr" checked={rr === r.code} onChange={() => setRr(r.code)} /> {r.label}</label>)}</div>

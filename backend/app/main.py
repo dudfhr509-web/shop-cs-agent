@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import config, db, errors
+from .services import recovery
 from .routers import agent_tools, approvals, assistant, customer_api, auth_api, clock_api, internal, inquiries, notifications, orders
 
 
@@ -12,6 +13,7 @@ from .routers import agent_tools, approvals, assistant, customer_api, auth_api, 
 async def lifespan(_: FastAPI):
     config.check_required()
     db.init_db()
+    recovery.recover_interrupted()
     yield
 
 

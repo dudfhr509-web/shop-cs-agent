@@ -108,22 +108,22 @@ USERS = [
 # SD-01~05. 톡톡 고객은 talktalk_id, 판매자센터/Q&A 고객은 store_account_id
 CUSTOMERS = [
     dict(customer_code="C-101", name="김도윤", phone="010-0000-0101", talktalk_id="tt_c101", store_account_id=None,
-         zip="00101", address1="서울 ○○구 ○○로 101", address2="가상아파트 3동 502호", created_at="2026-10-02T20:11:00+09:00"),
+         zip="00101", address1="서울 ○○구 ○○로 101", address2="새솔아파트 3동 502호", created_at="2026-10-02T20:11:00+09:00"),
     dict(customer_code="C-102", name="이수아", phone="010-0000-0102", talktalk_id="tt_c102", store_account_id=None,
-         zip="00102", address1="인천 ○○구 ○○로 22", address2="가상빌라 201호", created_at="2026-11-15T13:40:00+09:00"),
+         zip="00102", address1="인천 ○○구 ○○로 22", address2="다온빌라 201호", created_at="2026-11-15T13:40:00+09:00"),
     dict(customer_code="C-103", name="박준호", phone="010-0000-0103", talktalk_id=None, store_account_id="ns_c103",
-         zip="00103", address1="대전 ○○구 ○○로 33", address2="가상마을 7단지 104동 1101호", created_at="2026-11-28T09:05:00+09:00"),
+         zip="00103", address1="대전 ○○구 ○○로 33", address2="한울마을 7단지 104동 1101호", created_at="2026-11-28T09:05:00+09:00"),
     dict(customer_code="C-104", name="최하린", phone="010-0000-0104", talktalk_id="tt_c104", store_account_id=None,
-         zip="00104", address1="서울 ○○구 ○○대로 200", address2="가상타워 8층 (회사)", created_at="2026-09-21T12:30:00+09:00"),
+         zip="00104", address1="서울 ○○구 ○○대로 200", address2="누리타워 8층 (회사)", created_at="2026-09-21T12:30:00+09:00"),
     dict(customer_code="C-105", name="정민서", phone="010-0000-0105", talktalk_id=None, store_account_id="ns_c105",
-         zip="00105", address1="경기 ○○시 ○○로 55", address2="가상하이츠 1203호", created_at="2026-11-18T21:02:00+09:00"),
+         zip="00105", address1="경기 ○○시 ○○로 55", address2="해든하이츠 1203호", created_at="2026-11-18T21:02:00+09:00"),
     # SD-06~08 (SC-06 셀러 비서). SD-01~05 바로 뒤(id 6~8)
     dict(customer_code="C-106", name="오세린", phone="010-0000-0106", talktalk_id="tt_c106", store_account_id=None,
          zip="00106", address1="서울 ○○구 ○○로 106", address2="가상오피스 5층", created_at="2026-10-11T15:20:00+09:00"),
     dict(customer_code="C-107", name="문하준", phone="010-0000-0107", talktalk_id="tt_c107", store_account_id=None,
-         zip="00107", address1="부산 ○○구 ○○로 107", address2="가상맨션 702호", created_at="2026-11-02T19:45:00+09:00"),
+         zip="00107", address1="부산 ○○구 ○○로 107", address2="온새맨션 702호", created_at="2026-11-02T19:45:00+09:00"),
     dict(customer_code="C-108", name="배지안", phone="010-0000-0108", talktalk_id="tt_c108", store_account_id=None,
-         zip="00108", address1="대구 ○○구 ○○로 108", address2="가상빌 303호", created_at="2026-11-25T08:30:00+09:00"),
+         zip="00108", address1="대구 ○○구 ○○로 108", address2="라온빌 303호", created_at="2026-11-25T08:30:00+09:00"),
 ]
 
 # SD-10~15. key는 이 파일 안에서만 쓰는 이름
