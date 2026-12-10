@@ -317,6 +317,8 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 - "변심으로 처리"(에이전트-구성 3-1의 AP-01 반려 선택지)는 반려가 아니라 **수정 후 승인** `edits: {"fee_payer": "customer", "judgement": "change_of_mind"}` 이다.
 - 문의가 없는 카드(A-03이 만든 AP-06, A-04가 만든 문의 없는 AP-06 — 시나리오 SC-06-T4)는 문의 상태 변경 없음. 고객은 `order_id`의 주문 고객, 채널은 고객 `talktalk_id`가 있으면 `talktalk`, 없으면 `qna`(messages `kind=reply`, `purpose=notice`).
 
+- **답변 가드 카드 자동 취소(D-056):** `send_reply`가 막혀 생긴 AP-06 카드(`origin=system`)는 같은 문의에서 이후 `send_reply`가 발송되면 `stale`이 되고, 응답에 `cancelled_approval_ids`가 붙는다. 남은 `pending` 카드가 없으면 문의는 `processing`으로 돌아간다. 그 뒤 `set_inquiry_status: awaiting_approval`이 오면 `in_progress`(Q-05) 또는 `answered`로 바꾼다. 에이전트가 직접 만든 카드는 취소하지 않는다.
+
 ### 3-4. 반려 사유 코드
 
 | kind | `reject_reason` | 화면 | 동작 |
@@ -444,10 +446,11 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 처리 순서(backend, 한 트랜잭션, LLM 0회):
 1. 주문 없음 → 404. `relabel_required=0` 또는 주문 상태가 `packed`가 아님 → 409 `PRECONDITION`(`details: {"relabel_required": false, "order_status": "packed"}`).
 2. `orders.relabel_required=0`, `updated_at`.
-3. 이 주문에 연결된(`inquiries.order_id`) 문의 중 `status=in_progress` AND `inquiry_type=Q-05`인 것마다:
+3. 이 주문에 연결된(`inquiries.order_id`) 문의 중 `status`가 `in_progress` 또는 `awaiting_approval`이고 `inquiry_type=Q-05`인 것마다(D-056):
    - `messages` 1행: kind `reply`, channel = 문의 채널, purpose `notice`, template_id `TPL_ADDRESS_CHANGED`(8-2, 현재 배송지로 렌더링), status `sent`, sent_by `seller`. 답변 가드 적용 안 함(고정 템플릿).
    - `inquiry_logs`: actor `seller`(actor_name = 누른 사용자), action `message_sent`, summary "라벨 교체 완료 → 배송지 변경 완료 안내 발송".
-   - 문의 `closed`, `closed_at`.
+   - 그 문의의 `pending` AP-06 카드는 `stale`(자동 취소, `decision_note`에 사유).
+   - 문의 `closed`, `closed_at`. 다른 종류의 `pending` 카드가 남아 있으면 닫지 않는다(`closed_inquiry_ids`에서 빠짐).
 4. 연결된 문의가 없으면(셀러가 직접 바꾼 주소 등) 답변 없이 `relabel_required`만 내리고 `closed_inquiry_ids: []`, `messages: []`.
 5. 같은 주문의 `relabel_required` 알림은 읽음 처리(`is_read=1`). A-03 R5(b) 재알림은 `relabel_required=0`이면 더 생기지 않음.
 - 멱등: 두 번 누르면 2번째는 409 `PRECONDITION`(답변 중복 없음). 화면은 버튼을 숨긴다.

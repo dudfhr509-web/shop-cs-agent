@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from .. import auth, clock, db, policy, templates
 from ..common import (add_log, add_message, approval_summary, csv, in_clause, items_summary, mask_name, order_obj,
-                      page_params, return_obj, set_status)
+                      page_params, pending_count, return_obj, set_status)
 from ..errors import not_found, precondition
 from ..services import approvals as apsvc
 from ..services.executor import phase2
@@ -45,16 +45,21 @@ def relabel_done(order_no: str, user: dict = Depends(auth.seller)):
         cust = db.one(conn, "SELECT * FROM customers WHERE id = ?", (o["customer_id"],))
         address_text = f"{o['address1']} {o['address2']}".strip()
         closed, msgs = [], []
-        for q in db.all_(conn, "SELECT * FROM inquiries WHERE order_id = ? AND status = 'in_progress' AND inquiry_type = 'Q-05' "
-                               "ORDER BY id", (o["id"],)):
+        for q in db.all_(conn, "SELECT * FROM inquiries WHERE order_id = ? AND status IN ('in_progress','awaiting_approval') "
+                               "AND inquiry_type = 'Q-05' ORDER BY id", (o["id"],)):
             body = templates.render("TPL_ADDRESS_CHANGED", customer_name=cust["name"], order_no=order_no,
                                     address_text=address_text)
             mid = add_message(conn, inquiry_id=q["id"], customer_id=cust["id"], kind="reply", channel=q["channel"],
                               body=body, now_iso=now, purpose="notice", template_id="TPL_ADDRESS_CHANGED", sent_by="seller")
             add_log(conn, q["id"], "seller", "message_sent", "라벨 교체 완료 → 배송지 변경 완료 안내 발송", now,
                     actor_name=user["username"], detail={"message_id": mid, "template_id": "TPL_ADDRESS_CHANGED"})
-            set_status(conn, q["id"], "closed", now, actor="seller", actor_name=user["username"], reason="라벨 교체 완료")
-            closed.append(q["id"])
+            # 완료 안내가 나갔으니 남은 답변 확인 카드는 필요 없다. 환불·반품 등 다른 카드는 남기고 문의도 열어 둔다(D-056).
+            for ap in db.all_(conn, "SELECT * FROM approvals WHERE inquiry_id = ? AND kind = 'AP-06' AND status = 'pending'",
+                              (q["id"],)):
+                apsvc.void(conn, ap, "라벨 교체 완료 안내가 발송됨", now)
+            if pending_count(conn, q["id"]) == 0:
+                set_status(conn, q["id"], "closed", now, actor="seller", actor_name=user["username"], reason="라벨 교체 완료")
+                closed.append(q["id"])
             msgs.append({"inquiry_id": q["id"], "message_id": mid, "template_id": "TPL_ADDRESS_CHANGED"})
         conn.execute("UPDATE notifications SET is_read = 1 WHERE order_id = ? AND kind = 'relabel_required'", (o["id"],))
     return {"order_no": order_no, "relabel_required": False, "closed_inquiry_ids": closed, "messages": msgs}

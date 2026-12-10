@@ -450,3 +450,47 @@ def test_fee_burden_guard(client):  # 테스트들이 DB를 공유하므로 마�
     for bad in ("왕복 배송비 6,000원은 당사 부담입니다.", "저희가 부담해 드리겠습니다.", "배송비는 무료로 처리됩니다."):
         r = ag.tool("send_reply", {"body": bad})
         assert r["blocked"] is True and "fee_burden_unconfirmed" in r["reasons"], bad
+
+def test_guard_card_cancelled_and_relabel_done(client):  # DB 공유: 파일 맨 끝에 둔다(D-056)
+    """SC-04 실제 LLM 사례: 첫 답변이 가드에 막히고 다시 쓴 답변이 발송된 뒤 awaiting_approval → relabel-done."""
+    h = login(client)
+    from app import db
+
+    with db.session(write=True) as conn:
+        o = db.one(conn, "SELECT * FROM orders WHERE order_no = 'ORD-20261209-0044'")
+        conn.execute("UPDATE orders SET status = 'packed', relabel_required = 1 WHERE id = ?", (o["id"],))
+    def new_agent():
+        a = reg(client, h, "SC-04")
+        a.start()
+        a.tool("get_order", {"order_no": "ORD-20261209-0044"})  # 문의에 주문을 연결(가드가 relabel_required를 봄)
+        return a
+
+    bad = "배송지를 변경했습니다."
+    good = "배송지 변경 요청을 접수했습니다. 라벨 교체 후 다시 안내드리겠습니다."
+
+    def status(iid):
+        return detail(client, h, iid)["inquiry"]["status"]
+
+    def card(aid):
+        return client.get(f"/api/approvals/{aid}", headers=h).json()
+
+    # 1) 막힘 → 다시 쓴 답변 발송 → 카드 취소, 에이전트가 awaiting_approval이라 해도 in_progress
+    a = new_agent()
+    blocked = a.tool("send_reply", {"body": bad})
+    assert blocked["blocked"] is True and status(a.iid) == "awaiting_approval"
+    sent = a.tool("send_reply", {"body": good})
+    assert sent["sent"] is True and sent["cancelled_approval_ids"] == [blocked["approval_id"]]
+    assert card(blocked["approval_id"])["status"] == "stale" and status(a.iid) == "processing"
+    out = a.tool("set_inquiry_status", {"status": "awaiting_approval", "inquiry_type": "Q-05"})
+    assert out["status"] == "in_progress"
+
+    # 2) 이미 awaiting_approval + pending 카드가 남은 문의(수정 전 데이터) → relabel-done이 답변·닫기·카드 취소
+    b = new_agent()
+    stuck = b.tool("send_reply", {"body": bad})
+    b.tool("set_inquiry_status", {"status": "awaiting_approval", "inquiry_type": "Q-05"})
+    assert status(b.iid) == "awaiting_approval" and card(stuck["approval_id"])["status"] == "pending"
+    r = client.post("/api/orders/ORD-20261209-0044/relabel-done", headers=h)
+    assert r.status_code == 200, r.text
+    assert {a.iid, b.iid} <= set(r.json()["closed_inquiry_ids"])
+    assert status(b.iid) == "closed" and card(stuck["approval_id"])["status"] == "stale"
+    assert any(m["template_id"] == "TPL_ADDRESS_CHANGED" for m in detail(client, h, b.iid)["messages"])

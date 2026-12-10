@@ -1,7 +1,7 @@
 """승인 카드 생성(도구 create_approval, 검수→AP-03, 답변 가드→AP-06 공용)."""
 from .. import clock, templates
 from ..common import add_log, planned_steps, set_status
-from ..db import jdumps, jloads, one
+from ..db import all_, jdumps, jloads, one
 from . import refund
 
 RISK_WARN = {"injection": "injection_suspected", "legal_threat": "legal_threat"}
@@ -11,6 +11,21 @@ def find_pending(conn, inquiry_id, kind):
     if inquiry_id is None:
         return None
     return one(conn, "SELECT * FROM approvals WHERE inquiry_id = ? AND kind = ? AND status = 'pending'", (inquiry_id, kind))
+
+
+def void(conn, a, note, now_iso) -> None:
+    """필요 없어진 pending 카드를 무효(stale)로 만든다. 실행·발송 없음."""
+    conn.execute("UPDATE approvals SET status = 'stale', decision_note = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
+                 (note, now_iso, a["id"]))
+    add_log(conn, a["inquiry_id"], "system", "approval_decided", f"APV-{a['id']}({a['kind']}) 자동 취소: {note}", now_iso,
+            detail={"approval_id": a["id"], "auto_cancelled": True})
+
+
+def guard_cards(conn, inquiry_id, status) -> list:
+    """답변 가드가 막힌 초안으로 만든 AP-06 카드(에이전트·비서가 직접 만든 카드는 제외)."""
+    rows = all_(conn, "SELECT * FROM approvals WHERE inquiry_id = ? AND kind = 'AP-06' AND created_by = 'system' "
+                      "AND status = ? ORDER BY id", (inquiry_id, status))
+    return [r for r in rows if "blocked_reasons" in jloads(r["evidence_json"], {})]
 
 
 def create(conn, *, kind, inquiry_id, order_id, return_id, title, summary, evidence, action, draft_reply,

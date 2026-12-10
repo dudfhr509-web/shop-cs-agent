@@ -488,7 +488,17 @@ def t_send_reply(ctx: Ctx, a: ReplyIn):
     mid = add_message(conn, inquiry_id=iq["id"], customer_id=iq["customer_id"], kind="reply", channel=iq["channel"],
                       body=a.body, now_iso=ctx.now, purpose=a.purpose, sent_by="agent")
     ctx.log_summary = "답변 발송" + ("(확인 질문)" if a.purpose == "clarify" else "")
-    return {"message_id": mid, "sent": True, "blocked": False, "reasons": [], "approval_id": None, "duplicate": False}
+    out = {"message_id": mid, "sent": True, "blocked": False, "reasons": [], "approval_id": None, "duplicate": False}
+    # 가드에 막힌 뒤 다시 쓴 답변이 나갔으면, 막힌 초안의 승인 카드는 필요 없다(D-056).
+    voided = apsvc.guard_cards(conn, iq["id"], "pending")
+    for ap in voided:
+        apsvc.void(conn, ap, "다시 쓴 답변이 발송됨", ctx.now)
+    if voided:
+        out["cancelled_approval_ids"] = [ap["id"] for ap in voided]
+        q = db.one(conn, "SELECT status FROM inquiries WHERE id = ?", (iq["id"],))
+        if q["status"] == "awaiting_approval" and pending_count(conn, iq["id"]) == 0:
+            set_status(conn, iq["id"], "processing", ctx.now, actor="system", reason="막힌 초안 카드 취소")
+    return out
 
 
 # ---------------------------------------------------------------- 알림·기록
@@ -527,6 +537,9 @@ def t_set_inquiry_status(ctx: Ctx, a: StatusIn):
     target = a.status
     if target in ("answered", "in_progress") and pending_count(conn, iq["id"]) > 0:
         target = "awaiting_approval"
+    elif target == "awaiting_approval" and pending_count(conn, iq["id"]) == 0 and apsvc.guard_cards(conn, iq["id"], "stale"):
+        # 에이전트가 취소된 카드를 기다리는 상태로 두려는 경우(D-056)
+        target = "in_progress" if (a.inquiry_type or iq["inquiry_type"]) == "Q-05" else "answered"
     set_status(conn, iq["id"], target, ctx.now, actor="agent", reason=a.reason, inquiry_type=a.inquiry_type)
     if target == "needs_human":
         add_notification(conn, "needs_human", f"문의 #{iq['id']} 사람 확인 필요", ctx.now, severity="warn",
