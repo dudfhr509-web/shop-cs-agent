@@ -1,6 +1,7 @@
 {
   "permissions": {
     "allow": [
+	"PowerShell(git push:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
@@ -26,6 +27,8 @@
       "Read"
     ],
     "deny": [
+	"PowerShell(git push --force:*)",
+      "PowerShell(git push -f:*)",
       "Read(./.env)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
