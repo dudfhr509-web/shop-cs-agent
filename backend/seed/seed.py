@@ -119,7 +119,7 @@ CUSTOMERS = [
          zip="00105", address1="경기 ○○시 ○○로 55", address2="해든하이츠 1203호", created_at="2026-11-18T21:02:00+09:00"),
     # SD-06~08 (SC-06 셀러 비서). SD-01~05 바로 뒤(id 6~8)
     dict(customer_code="C-106", name="오세린", phone="010-0000-0106", talktalk_id="tt_c106", store_account_id=None,
-         zip="00106", address1="서울 ○○구 ○○로 106", address2="가상오피스 5층", created_at="2026-10-11T15:20:00+09:00"),
+         zip="00106", address1="서울 ○○구 ○○로 106", address2="이룸오피스 5층", created_at="2026-10-11T15:20:00+09:00"),
     dict(customer_code="C-107", name="문하준", phone="010-0000-0107", talktalk_id="tt_c107", store_account_id=None,
          zip="00107", address1="부산 ○○구 ○○로 107", address2="온새맨션 702호", created_at="2026-11-02T19:45:00+09:00"),
     dict(customer_code="C-108", name="배지안", phone="010-0000-0108", talktalk_id="tt_c108", store_account_id=None,
