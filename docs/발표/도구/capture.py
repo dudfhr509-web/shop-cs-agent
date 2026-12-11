@@ -158,6 +158,13 @@ async def shots():
             print(name, await b.js(scroll_to(head)))
             await asyncio.sleep(0.5)
             await b.shot(name)
+        # 문의 상세의 다른 탭(탭 전환은 화면 안에서만 일어난다)
+        for name, path, tab in [("관리_문의_SC04_대화", "/inquiries?id=3", "고객 대화"),
+                                ("관리_문의_SC03_대화", "/inquiries?id=2", "고객 대화")]:
+            await b.go(FRONT + "/admin" + path, 3)
+            await b.js("[...document.querySelectorAll('button,a,div,span')].find(e=>e.textContent.trim().startsWith(%s)&&e.textContent.length<20)?.click()" % json.dumps(tab))
+            await asyncio.sleep(1.5)
+            await b.shot(name)
         await b.js("localStorage.clear()")
         print("blocked non-GET requests:", b.blocked)
 
