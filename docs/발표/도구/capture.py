@@ -1,6 +1,6 @@
 """발표 자료용 화면 캡처 + PDF 내보내기 (헤드리스 Chrome, CDP).
 
-  python -X utf8 docs/발표/도구/capture.py shots   # 떠 있는 서버(:8000, :5173)의 화면을 docs/발표/캡처/ 에 저장
+  python -X utf8 docs/발표/도구/capture.py shots [이름,이름]   # 떠 있는 서버(:8000, :5173)의 화면을 docs/발표/캡처/ 에 저장
   python -X utf8 docs/발표/도구/capture.py pdf     # docs/발표/발표자료.html → PDF
 
 - 조회만 한다: 페이지에서 나가는 GET 이 아닌 요청은 모두 차단하고 개수를 출력한다.
@@ -18,6 +18,7 @@ HTML = HERE / "발표자료.html"
 PDF = HERE / "정영록_3강개인과제_1211.pdf"
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 PORT = 9333
+ONLY = set(sys.argv[2].split(",")) if len(sys.argv) > 2 else None   # 지정하면 그 이름만 저장
 FRONT, API = "http://localhost:5173", "http://localhost:8000"
 
 
@@ -87,6 +88,8 @@ class Browser:
         await self.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1.5, mobile=False)
 
     async def shot(self, name, clip=None):
+        if ONLY and name not in ONLY:
+            return
         params = {"format": "png"}
         if clip:
             params["clip"] = {**clip, "scale": 1}
@@ -118,7 +121,7 @@ async def shots():
         await b.js("localStorage.clear()")
         await b.go(FRONT + "/")
         await b.shot("고객_로그인")
-        for cid, code, name, label in [(4, "C-104", "최하린", "SC04"), (5, "C-105", "정민서", "SC05"),
+        for cid, code, name, label in [(1, "C-101", "김도윤", "SC01"), (4, "C-104", "최하린", "SC04"), (5, "C-105", "정민서", "SC05"),
                                        (2, "C-102", "이수아", "SC02"), (3, "C-103", "박준호", "SC03")]:
             await b.js("localStorage.setItem('customer_session', %s)" % json.dumps(
                 json.dumps({"id": cid, "customer_code": code, "name": name}, ensure_ascii=False)))
@@ -147,6 +150,7 @@ async def shots():
             ("관리_당일출고", "/shipping-today", None),
             ("관리_반품검수", "/returns", None),
             ("관리_상품_SC05", "/products?id=6", None),
+            ("관리_승인_AP03", "/approvals?id=6", None),
         ]
         for name, path, _ in pages:
             await b.go(FRONT + "/admin" + path, 3)
@@ -160,7 +164,8 @@ async def shots():
             await b.shot(name)
         # 문의 상세의 다른 탭(탭 전환은 화면 안에서만 일어난다)
         for name, path, tab in [("관리_문의_SC04_대화", "/inquiries?id=3", "고객 대화"),
-                                ("관리_문의_SC03_대화", "/inquiries?id=2", "고객 대화")]:
+                                ("관리_문의_SC03_대화", "/inquiries?id=2", "고객 대화"),
+                                ("관리_문의_SC01_대화", "/inquiries?id=7", "고객 대화")]:
             await b.go(FRONT + "/admin" + path, 3)
             await b.js("[...document.querySelectorAll('button,a,div,span')].find(e=>e.textContent.trim().startsWith(%s)&&e.textContent.length<20)?.click()" % json.dumps(tab))
             await asyncio.sleep(1.5)
