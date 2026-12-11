@@ -1,9 +1,9 @@
 <!doctype html>
-<!-- 발표 자료 원본. PDF: python -X utf8 docs/발표/도구/capture.py pdf  /  근거: docs/발표/발표-원고.md -->
+<!-- 발표 자료 원본. PDF: python -X utf8 docs/발표/도구/capture.py pdf  /  근거: docs/발표/발표-원고.md, docs/00-기획/ -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>새벽살림상점 CS 에이전트 — 3강 개인과제</title>
+<title>새벽살림상점 CS 에이전트 — 3주차 개인과제</title>
 <style>
 @page { size: 1280px 720px; margin: 0; }
 * { box-sizing: border-box; }
@@ -12,45 +12,66 @@ body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; color: #1c1d3a
 .s { width: 1280px; height: 720px; overflow: hidden; position: relative; padding: 40px 56px 36px; page-break-after: always; break-after: page; background: #fff; }
 .s:last-child { page-break-after: auto; break-after: auto; }
 .s::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 8px; background: #4f46e5; }
-h1 { margin: 0; font-size: 30px; line-height: 1.3; }
-.k { color: #4f46e5; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
-.lead { margin: 8px 0 0; font-size: 17px; color: #55577a; }
-.body { margin-top: 20px; font-size: 17px; line-height: 1.6; }
+h1 { margin: 0; font-size: 32px; line-height: 1.3; }
+.k { color: #4f46e5; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
 .no { position: absolute; right: 24px; bottom: 12px; font-size: 12px; color: #a0a2bd; }
-table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.45; }
-th { text-align: left; background: #f1f0fd; padding: 6px 10px; font-weight: 700; }
-td { padding: 5.5px 10px; border-bottom: 1px solid #e6e6f0; vertical-align: top; }
-td.n, th.n { text-align: right; white-space: nowrap; }
-.row { display: flex; gap: 22px; align-items: flex-start; }
-.col { flex: 1; min-width: 0; }
-.card { border: 1px solid #e2e2ef; border-radius: 12px; padding: 14px 18px; background: #fafaff; }
-.card h3 { margin: 0 0 6px; font-size: 18px; }
-.card p, .card ul { margin: 4px 0 0; }
-ul, ol { margin: 0; padding-left: 20px; }
-li { margin: 3px 0; }
-.big { font-size: 20px; }
-.note { font-size: 13.5px; color: #6a6c8e; line-height: 1.5; }
-.callout { background: #f1f0fd; border-left: 5px solid #4f46e5; border-radius: 6px; padding: 10px 16px; }
-.warn { background: #fff7e6; border-left: 5px solid #d99a1f; border-radius: 6px; padding: 9px 14px; font-size: 14.5px; line-height: 1.55; }
-.tag { display: inline-block; font-size: 12.5px; font-weight: 700; border-radius: 20px; padding: 1px 10px; background: #e9e8fc; color: #3730a3; }
-.tag.g { background: #e3f6ea; color: #17663a; }
+.row { display: flex; gap: 24px; align-items: flex-start; }
+.center { text-align: center; }
+.small { font-size: 14px; color: #6a6c8e; }
+.line { font-size: 20px; text-align: center; margin: 22px 0 0; }
+.badge { display: inline-block; font-size: 13px; font-weight: 700; border-radius: 20px; padding: 2px 12px; background: #e9e8fc; color: #3730a3; vertical-align: middle; }
+.badge.g { background: #e3f6ea; color: #17663a; }
+.badge.y { background: #fff1d1; color: #8a5a00; }
+svg.i { width: 56px; height: 56px; fill: none; stroke: #4f46e5; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.card { border: 1.5px solid #e2e2ef; border-radius: 16px; background: #fafaff; }
+/* 막대 */
+.bar { display: grid; align-items: center; column-gap: 14px; font-size: 17px; }
+.bar .t { height: 24px; border-radius: 6px; background: #b9b6f3; }
+.bar .t.hi { background: #4f46e5; }
+.bar .l { text-align: right; }
+.bar .v { color: #55577a; }
+/* 흐름 */
 .flow { display: flex; align-items: stretch; gap: 8px; }
-.flow > div { flex: 1; border: 1.5px solid #c9c7f4; border-radius: 10px; padding: 9px 10px; font-size: 14.5px; line-height: 1.45; text-align: center; background: #fff; }
-.flow > i { align-self: center; font-style: normal; color: #4f46e5; font-weight: 700; }
-code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; padding: 0 4px; border-radius: 4px; }
+.flow > div { flex: 1; border: 1.5px solid #c9c7f4; border-radius: 12px; padding: 10px; font-size: 16px; line-height: 1.4; text-align: center; background: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.flow > i { align-self: center; font-style: normal; color: #4f46e5; font-weight: 700; font-size: 20px; }
+/* 캡처 장 글머리 */
+.pts { list-style: none; margin: 0; padding: 0; font-size: 16.5px; line-height: 1.45; }
+.pts li { display: flex; gap: 10px; margin-bottom: 7px; }
+.pts li b.n { flex: none; width: 23px; height: 23px; border-radius: 50%; background: #4f46e5; color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+.cap { font-size: 13px; color: #6a6c8e; margin: 4px 0 0; }
 /* 캡처 잘라 보여 주기: --w 표시 너비, --x --y --sw --sh 원본 픽셀 영역, --nw 원본 너비 */
 .crop { position: relative; overflow: hidden; width: calc(var(--w) * 1px); height: calc(var(--w) * var(--sh) / var(--sw) * 1px); border: 1px solid #d9d9ea; border-radius: 8px; background: #f6f6fb; flex: none; }
 .crop img { position: absolute; width: calc(var(--nw) * var(--w) / var(--sw) * 1px); left: calc(var(--x) * var(--w) / var(--sw) * -1px); top: calc(var(--y) * var(--w) / var(--sw) * -1px); }
 .cust { --nw: 1140; --x: 0; --sw: 1140; }
 .adm { --nw: 2160; --x: 603; --sw: 1405; }
-.cap { font-size: 12.5px; color: #6a6c8e; margin: 4px 0 0; }
+/* 말풍선 */
+.msg { display: flex; margin-bottom: 14px; gap: 12px; align-items: flex-end; }
+.msg.me { justify-content: flex-end; }
+.msg .b { max-width: 720px; padding: 13px 20px; border-radius: 18px; font-size: 19px; line-height: 1.5; background: #f0f0f8; border-bottom-left-radius: 4px; }
+.msg.me .b { background: #4f46e5; color: #fff; border-radius: 18px; border-bottom-right-radius: 4px; }
+.who { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #e9e8fc; color: #3730a3; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+.msg.me .who { background: #f6d7e3; color: #8c1d4b; }
 </style>
 </head>
 <body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21M8.5 11l2 2 3-3.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3M12 14v2.5"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="12" rx="4"/><path d="M12 3v4M9 12h.01M15 12h.01M9.5 15.5h5M2.5 12v3M21.5 12v3"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a3 3 0 013-2h13v15H7a3 3 0 00-3 3zM4 21V5M9 8h7M9 12h5"/></symbol>
+  <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 005 5L11 20a2.1 2.1 0 01-3-3l8.5-8.5M14.5 6.5a4 4 0 015-3.5l-3 3 .5 2 2 .5 3-3a4 4 0 01-2.5 6"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M7.5 15h9"/></symbol>
+</svg>
 
 <!-- 1 표지 -->
 <section class="s" style="background:#17183a;color:#fff;padding-top:170px">
-  <div style="font-size:18px;color:#b9b6ff;font-weight:700">FDE 과정 3강 개인과제 · 2026.12.11</div>
+  <div style="font-size:18px;color:#b9b6ff;font-weight:700">FDE 과정 3주차 개인과제 · 2026.12.11</div>
   <h1 style="font-size:52px;margin-top:18px;line-height:1.3">새벽살림상점<br>CS 업무 에이전트 전환</h1>
   <p style="font-size:20px;color:#d6d5f3;margin-top:28px">가상 스마트스토어 · 가상 데이터 · 배포 없음 · 비용 0원</p>
   <p style="font-size:22px;margin-top:70px">정영록</p>
@@ -67,27 +88,26 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">가상 기업</div>
   <h1>새벽살림상점 — 두 사람이 운영하는 주방·생활용품 스토어</h1>
-  <div class="body row">
-    <div class="col">
-      <table>
-        <tr><td>업종</td><td>네이버 스마트스토어 주방·생활용품, 약 120 SKU, 3년차</td></tr>
-        <tr><td>월 주문</td><td><b>1,800건</b> (객단가 28,000원)</td></tr>
-        <tr><td>월 CS 문의</td><td><b>360건</b> (주문의 20%)</td></tr>
-        <tr><td>영업시간 외 접수</td><td><b>35%</b> (약 126건)</td></tr>
-        <tr><td>배송</td><td>택배 1개사, 평일 16:00까지 결제분 당일 출고</td></tr>
-        <tr><td>CS 응답</td><td>평일 10~17시, 주말 휴무</td></tr>
-      </table>
+  <div class="row" style="margin-top:34px;gap:36px">
+    <div style="width:360px">
+      <div class="card" style="padding:18px 24px"><div style="font-size:56px;font-weight:700;color:#4f46e5;line-height:1.15">360건</div><div style="font-size:19px">월 CS 문의</div></div>
+      <div class="card" style="padding:18px 24px;margin-top:16px"><div style="font-size:56px;font-weight:700;color:#4f46e5;line-height:1.15">35%</div><div style="font-size:19px">영업시간 외 접수</div></div>
+      <div class="card" style="padding:18px 24px;margin-top:16px"><div style="font-size:56px;font-weight:700;color:#4f46e5;line-height:1.15">2명</div><div style="font-size:19px">운영 인원 · CS 전담 없음</div></div>
     </div>
-    <div class="col">
-      <div class="card"><h3>사람 2명, CS 전담 없음</h3>
-        <ul><li><b>대표 한서윤</b> — 환불·보상 최종 결정, CS 약 40%</li>
-        <li><b>파트타임 민지호</b> — 평일 10~16시, CS 약 60% + 포장</li></ul>
-        <p class="note">13~16시는 포장이 몰려 응답이 밀린다.</p></div>
-      <div class="card" style="margin-top:12px"><h3>문의 유형 7가지</h3>
-        <p>배송조회 30% · 상품문의 22% · 교환·반품 18% · 취소 10% · 환불 8% · 주소변경 7% · 기타 5%</p></div>
+    <div style="flex:1;padding-top:6px">
+      <div style="font-size:19px;font-weight:700;margin-bottom:18px">문의 유형 7가지 (월 건수)</div>
+      <div class="bar" style="grid-template-columns:110px 1fr 120px;row-gap:22px">
+        <div class="l">배송조회</div><div><div class="t hi" style="width:100%"></div></div><div class="v">30% · 108</div>
+        <div class="l">상품문의</div><div><div class="t" style="width:73.1%"></div></div><div class="v">22% · 79</div>
+        <div class="l">교환·반품</div><div><div class="t" style="width:60.2%"></div></div><div class="v">18% · 65</div>
+        <div class="l">주문 취소</div><div><div class="t" style="width:33.3%"></div></div><div class="v">10% · 36</div>
+        <div class="l">환불</div><div><div class="t" style="width:26.9%"></div></div><div class="v">8% · 29</div>
+        <div class="l">주소변경</div><div><div class="t" style="width:23.1%"></div></div><div class="v">7% · 25</div>
+        <div class="l">기타</div><div><div class="t" style="width:16.7%"></div></div><div class="v">5% · 18</div>
+      </div>
     </div>
   </div>
-  <p class="note" style="margin-top:18px">상호·인물·숫자는 모두 가상이다.<br>시연 데이터는 대표 상품 6개.</p>
+  <p class="small" style="position:absolute;left:56px;bottom:26px;margin:0">상호·인물·숫자는 모두 가상 · 시연 데이터는 대표 상품 6개</p>
   <span class="no">3</span>
 </section>
 
@@ -95,34 +115,18 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">AS-IS</div>
   <h1>기존 CS 업무 — 문의 한 건에 화면을 여러 번 옮겨 다닌다</h1>
-  <div class="body">
-    <div class="flow">
-      <div>문의 접수<br><span class="note">톡톡·판매자센터·전화</span></div><i>›</i>
-      <div>영업시간 대기<br><span class="note">밤·주말은 다음 영업일</span></div><i>›</i>
-      <div>주문 검색<br><span class="note">판매자센터</span></div><i>›</i>
-      <div>유형별 처리<br><span class="note">택배사 조회·회수 접수</span></div><i>›</i>
-      <div>금액·예외는<br>대표에게 묻고 대기</div><i>›</i>
-      <div>템플릿 답변<br>+ 구글 시트 기록</div>
-    </div>
-    <div class="row" style="margin-top:20px">
-      <div style="width:660px">
-        <table>
-          <tr><th>업무</th><th class="n">월 건수</th><th class="n">건당</th><th class="n">월 시간</th></tr>
-          <tr><td>배송조회</td><td class="n">108</td><td class="n">5분</td><td class="n">9.0</td></tr>
-          <tr><td>교환·반품</td><td class="n">65</td><td class="n">18분</td><td class="n">19.5</td></tr>
-          <tr><td>환불</td><td class="n">29</td><td class="n">12분</td><td class="n">5.8</td></tr>
-          <tr><td>상품문의</td><td class="n">79</td><td class="n">7분</td><td class="n">9.2</td></tr>
-          <tr><td>주소변경 · 취소 · 기타</td><td class="n">79</td><td class="n">6~10분</td><td class="n">9.9</td></tr>
-          <tr><td><b>합계</b></td><td class="n"><b>360</b></td><td class="n"><b>평균 8.9분</b></td><td class="n"><b>약 53.5</b></td></tr>
-        </table>
-      </div>
-      <div class="col callout">
-        <b>교환·반품 한 건 = 8단계 18분</b><br>
-        톡톡 → 판매자센터 → 택배사 → 문자 → 시트.<br>
-        판매자센터 접수와 택배사 회수 접수가 따로라서 회수 접수를 빠뜨린다.<br><br>
-        영업일 22일 기준 하루 약 2.4시간(화면 전환·대기 시간은 제외).
-      </div>
-    </div>
+  <div class="flow" style="margin-top:28px;height:88px">
+    <div>문의 접수</div><i>›</i><div>영업시간 대기</div><i>›</i><div>주문 검색</div><i>›</i><div>유형별 처리<span class="small">택배사 접수</span></div><i>›</i><div>대표에게<br>묻고 대기</div><i>›</i><div>답변 + 시트 기록</div>
+  </div>
+  <div style="font-size:19px;font-weight:700;margin:34px 0 16px">업무별 월 처리 시간 <span class="small">합계 약 53.5시간 (하루 약 2.4시간)</span></div>
+  <div class="bar" style="grid-template-columns:110px 860px 1fr;row-gap:14px">
+    <div class="l">배송조회</div><div><div class="t" style="width:46.2%"></div></div><div class="v">9.0시간</div>
+    <div class="l"><b>교환·반품</b></div><div><div class="t hi" style="width:100%"></div></div><div class="v"><b>19.5시간</b></div>
+    <div class="l">환불</div><div><div class="t" style="width:29.7%"></div></div><div class="v">5.8시간</div>
+    <div class="l">상품문의</div><div><div class="t" style="width:47.2%"></div></div><div class="v">9.2시간</div>
+    <div class="l">주소변경</div><div><div class="t" style="width:16.9%"></div></div><div class="v">3.3시간</div>
+    <div class="l">주문 취소</div><div><div class="t" style="width:18.5%"></div></div><div class="v">3.6시간</div>
+    <div class="l">기타</div><div><div class="t" style="width:15.4%"></div></div><div class="v">3.0시간</div>
   </div>
   <span class="no">4</span>
 </section>
@@ -130,20 +134,20 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <!-- 5 Pain -->
 <section class="s">
   <div class="k">PAIN POINT</div>
-  <h1>불편한 점 — 빈도·시간·리스크 점수(9점 만점)로 우선순위</h1>
-  <div class="body">
-    <table>
-      <tr><th>#</th><th>불편한 점</th><th>월 근거</th><th class="n">점수</th></tr>
-      <tr><td>P-01</td><td>교환·반품이 여러 화면에 흩어지고 회수 접수를 빠뜨림</td><td>19.5시간, 회수 누락 3건</td><td class="n">8</td></tr>
-      <tr><td>P-02</td><td>영업시간 외 문의는 다음 영업일까지 답이 없음</td><td>126건, 첫 응답 평균 약 15시간</td><td class="n">8</td></tr>
-      <tr><td>P-03</td><td>배송조회가 단순 반복인데 화면 3개를 오감</td><td>108건, 9시간</td><td class="n">7</td></tr>
-      <tr><td>P-04</td><td>금액·판정은 대표 답을 기다리며 멈춤</td><td>73건, 대기 평균 3시간</td><td class="n">6</td></tr>
-      <tr><td>P-05</td><td>마감 직전 주소변경·취소를 못 잡아 재발송</td><td>실수 4건, 약 24,000원</td><td class="n">6</td></tr>
-      <tr><td>P-06</td><td>시트에 또 적고, 진행 상태가 자주 안 맞음</td><td>약 6.5시간</td><td class="n">6</td></tr>
-      <tr><td>P-08</td><td>환불 금액(배송비 차감)을 손으로 계산해 틀림</td><td>29건 중 2건</td><td class="n">5</td></tr>
-      <tr><td>P-07</td><td>상품 정보가 상세페이지 이미지 속에 있음</td><td>2.6시간</td><td class="n">4</td></tr>
-    </table>
+  <h1>불편한 점 — 점수가 높은 3가지부터 푼다</h1>
+  <div class="row" style="margin-top:32px">
+    <div class="card" style="flex:1;padding:22px 26px;height:230px;border-color:#4f46e5"><div style="font-size:60px;font-weight:700;color:#4f46e5;line-height:1">8<span style="font-size:20px">/9점</span></div><div style="font-size:23px;font-weight:700;margin-top:14px">교환·반품이 흩어져<br>회수를 빠뜨림</div><div class="small" style="margin-top:10px">월 19.5시간 · 회수 누락 3건</div></div>
+    <div class="card" style="flex:1;padding:22px 26px;height:230px;border-color:#4f46e5"><div style="font-size:60px;font-weight:700;color:#4f46e5;line-height:1">8<span style="font-size:20px">/9점</span></div><div style="font-size:23px;font-weight:700;margin-top:14px">영업시간 외 문의는<br>다음 날까지 무응답</div><div class="small" style="margin-top:10px">월 126건 · 첫 응답 평균 약 15시간</div></div>
+    <div class="card" style="flex:1;padding:22px 26px;height:230px;border-color:#4f46e5"><div style="font-size:60px;font-weight:700;color:#4f46e5;line-height:1">7<span style="font-size:20px">/9점</span></div><div style="font-size:23px;font-weight:700;margin-top:14px">단순 배송조회에<br>화면 3개를 오감</div><div class="small" style="margin-top:10px">월 108건 · 9시간</div></div>
   </div>
+  <div class="bar" style="grid-template-columns:330px 640px 1fr;row-gap:10px;margin-top:38px;font-size:16px">
+    <div class="l">금액·판정은 대표 답을 기다림</div><div><div class="t" style="width:66.7%;height:18px"></div></div><div class="v">6점</div>
+    <div class="l">마감 직전 주소변경·취소를 놓침</div><div><div class="t" style="width:66.7%;height:18px"></div></div><div class="v">6점</div>
+    <div class="l">시트에 또 적고 상태가 안 맞음</div><div><div class="t" style="width:66.7%;height:18px"></div></div><div class="v">6점</div>
+    <div class="l">환불 금액을 손으로 계산해 틀림</div><div><div class="t" style="width:55.6%;height:18px"></div></div><div class="v">5점</div>
+    <div class="l">상품 정보가 이미지 속에 있음</div><div><div class="t" style="width:44.4%;height:18px"></div></div><div class="v">4점</div>
+  </div>
+  <p class="small" style="margin:22px 0 0">점수 = 빈도·시간·리스크 합 (9점 만점)</p>
   <span class="no">5</span>
 </section>
 
@@ -151,46 +155,49 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">에이전트 구성</div>
   <h1>판단이 필요한 곳에만 AI를 썼다</h1>
-  <div class="body">
-    <div class="row">
-      <div class="col card"><h3>A-01 CS 처리 <span class="tag">LLM</span></h3><p>고객 문의의 뜻을 읽고 유형을 판단 → 조회·접수·주소 변경·답변·기록. 되돌리기 어려운 건은 <b>승인 카드 초안</b>까지.</p></div>
-      <div class="col card"><h3>A-04 셀러 비서 <span class="tag">LLM</span></h3><p>대표·직원의 말을 알아듣고 조회해서 답함. 상태를 바꾸는 일은 <b>승인 카드 초안</b>까지만. 고객 발송 도구 없음.</p></div>
-    </div>
-    <div class="row" style="margin-top:14px">
-      <div class="col card"><h3>A-02 승인 실행기 <span class="tag g">규칙</span></h3><p>대표가 승인한 내용을 그대로 한 번만 실행하고 정해진 문구로 안내.</p></div>
-      <div class="col card"><h3>A-03 상태 감시기 <span class="tag g">규칙</span></h3><p>마감 요약·라벨 미교체 같은 것을 날짜·상태 비교로 알림.</p></div>
-    </div>
-    <div class="callout" style="margin-top:18px">
-      <b>왜 문의 처리 AI는 하나인가</b> — 유형별로 나누면 문의마다 호출이 더 들고(무료 한도 하루 50회), 7개 유형의 단계·도구가 대부분 같다.<br>
-      <b>A-04를 따로 둔 이유</b> — 사용자(셀러), 조회 범위(전체), 권한(발송 없음)이 A-01과 다르다.
-    </div>
-    <p class="note" style="margin-top:10px">현재 구현한 A-03 규칙은 마감 전 요약·라벨 미교체 재알림(R5)이고 수동 실행이다.</p>
-  </div>
+  <svg viewBox="0 0 1168 520" width="1168" height="520" style="margin-top:22px;display:block" font-family="Malgun Gothic" text-anchor="middle">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6a6c8e"/></marker></defs>
+    <g stroke="#6a6c8e" stroke-width="2.2" fill="none" marker-end="url(#ar)">
+      <path d="M190 90 H298"/><path d="M190 390 H298"/>
+      <path d="M520 105 C580 120 580 200 628 222"/><path d="M520 375 C580 360 580 290 628 262"/>
+      <path d="M830 242 H928"/>
+      <path d="M300 55 C260 15 200 20 160 52" stroke-dasharray="6 5"/>
+      <path d="M930 440 C700 505 300 500 130 440" stroke-dasharray="6 5"/>
+    </g>
+    <g fill="#fff" stroke="#c9c7f4" stroke-width="2">
+      <rect x="20" y="55" width="170" height="70" rx="14"/><rect x="20" y="355" width="170" height="80" rx="14"/>
+    </g>
+    <g fill="#4f46e5"><rect x="300" y="50" width="220" height="90" rx="16"/><rect x="300" y="345" width="220" height="90" rx="16"/></g>
+    <rect x="630" y="202" width="200" height="82" rx="16" fill="#fff1d1" stroke="#d99a1f" stroke-width="2.5"/>
+    <g fill="#e3f6ea" stroke="#3c9a62" stroke-width="2"><rect x="930" y="202" width="218" height="82" rx="16"/><rect x="930" y="395" width="218" height="86" rx="16"/></g>
+    <g font-size="21" font-weight="700" fill="#1c1d3a">
+      <text x="105" y="98">고객 문의</text><text x="105" y="402">사장님</text>
+      <text x="730" y="238">승인 카드</text><text x="1039" y="238">A-02 실행</text><text x="1039" y="431">A-03 감시</text>
+    </g>
+    <g font-size="22" font-weight="700" fill="#fff"><text x="410" y="88">A-01 CS 처리 · AI</text><text x="410" y="383">A-04 셀러 비서 · AI</text></g>
+    <g font-size="15" fill="#e4e2ff"><text x="410" y="118">읽고 판단, 조회·답변</text><text x="410" y="413">말을 알아듣고 조회</text></g>
+    <g font-size="15" fill="#55577a">
+      <text x="105" y="424">말로 지시</text>
+      <text x="730" y="264">돈 · 약속만</text><text x="1039" y="264">승인 내용 한 번만 · 규칙</text><text x="1039" y="459">마감·라벨 알림 · 규칙</text>
+      <text x="236" y="16">바로 답변</text><text x="882" y="222">대표 승인</text><text x="545" y="506">알림 (수동 실행)</text>
+      <text x="598" y="140">초안</text><text x="598" y="350">초안</text>
+    </g>
+  </svg>
   <span class="no">6</span>
 </section>
 
 <!-- 7 구조 -->
 <section class="s">
   <div class="k">구조</div>
-  <h1>범용 모델 + 업무 매뉴얼 + 도구 + 회사 데이터 = 업무용 에이전트</h1>
-  <div class="body">
-    <div class="flow">
-      <div><b>범용 모델</b><br>OpenRouter 무료 모델<br><span class="note">nemotron-3-ultra:free</span></div><i>+</i>
-      <div><b>업무 매뉴얼</b><br>시스템 프롬프트<br><span class="note">정책·호출 순서·금지 사항</span></div><i>+</i>
-      <div><b>도구 (MCP)</b><br><code>cs_mcp</code> 17개<br><span class="note">A-01 13개 · A-04 12개</span></div><i>+</i>
-      <div><b>회사 데이터</b><br>SQLite<br><span class="note">상품·주문·배송·문의</span></div>
-    </div>
-    <p style="margin:22px 0 8px"><b>실제 연결 순서</b></p>
-    <div class="flow">
-      <div>화면<br><span class="note">React · :5173<br>고객센터 / 관리자</span></div><i>›</i>
-      <div>백엔드<br><span class="note">FastAPI · :8000<br>A-02·A-03, 가드</span></div><i>›</i>
-      <div>에이전트<br><span class="note">:8200<br>A-01·A-04 루프</span></div><i>›</i>
-      <div>MCP 서버<br><span class="note">문의·대화 1건마다<br>자식 프로세스</span></div><i>›</i>
-      <div>백엔드 도구 API<br><span class="note">범위·상태 검증</span></div>
-    </div>
-    <p style="margin-top:22px;font-size:15px">A-01 도구: <code>get_order</code> <code>get_shipment</code> <code>get_product</code> <code>search_product_faq</code> <code>get_return_request</code> <code>check_return_eligibility</code> <code>calc_refund_amount</code> <code>update_shipping_address</code> <code>create_approval</code> <code>send_reply</code> <code>notify_seller</code> <code>add_inquiry_log</code> <code>set_inquiry_status</code><br>
-    A-04 추가: <code>search_orders</code> <code>list_pending_approvals</code> <code>get_approval</code> <code>list_delayed_shipments</code></p>
+  <h1>범용 모델 + 업무 매뉴얼 + 도구 + 회사 데이터</h1>
+  <div class="flow" style="margin-top:80px;height:270px;gap:14px">
+    <div><svg class="i" style="width:84px;height:84px"><use href="#i-brain"/></svg><b style="font-size:23px;margin-top:18px">범용 모델</b><span class="small">무료 AI 모델</span></div><i>+</i>
+    <div><svg class="i" style="width:84px;height:84px"><use href="#i-book"/></svg><b style="font-size:23px;margin-top:18px">업무 매뉴얼</b><span class="small">프롬프트</span></div><i>+</i>
+    <div><svg class="i" style="width:84px;height:84px"><use href="#i-tool"/></svg><b style="font-size:23px;margin-top:18px">도구 (MCP)</b><span class="small">17개</span></div><i>+</i>
+    <div><svg class="i" style="width:84px;height:84px"><use href="#i-db"/></svg><b style="font-size:23px;margin-top:18px">회사 데이터</b><span class="small">상품·주문·배송·문의</span></div>
   </div>
+  <div class="center" style="font-size:34px;color:#4f46e5;margin-top:36px;font-weight:700">↓</div>
+  <div style="margin:10px auto 0;width:420px;background:#4f46e5;color:#fff;border-radius:18px;padding:18px;text-align:center;font-size:28px;font-weight:700">업무용 에이전트</div>
   <span class="no">7</span>
 </section>
 
@@ -198,36 +205,35 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">설계 원칙</div>
   <h1>판단은 AI, 위험한 실행은 시스템이 막는다</h1>
-  <p class="lead">승인 카드 · 답변 검사 · 도구 제한 — 프롬프트를 믿는 대신 서버에서 막는다.</p>
-  <div class="body row">
-    <div class="col card"><h3>① 승인 카드</h3><p>불량 판정·배송비 부담, 환불 실행, 재입고일·견적 같은 약속은 대표가 눌러야 실행.</p><p class="note">구현: AP-01 반품 판정, AP-03 환불, AP-06 약속 답변</p></div>
-    <div class="col card"><h3>② 답변 검사</h3><p>보내기 직전에 약속 표현, 도구 결과에 없는 금액, 승인 전 배송비 부담 확정, 라벨 교체 전 "변경 완료"를 걸러 발송을 막고 카드로 돌린다.</p></div>
-    <div class="col card"><h3>③ 도구 제한</h3><p>환불·반품 확정 같은 실행 도구는 AI에게 아예 없다.</p><p>A-01은 그 문의 고객의 데이터만, 셀러 비서는 발송·변경 도구 없음.</p></div>
+  <div class="row" style="margin-top:80px;gap:30px">
+    <div class="card center" style="flex:1;padding:44px 24px;height:340px"><svg class="i" style="width:112px;height:112px"><use href="#i-card"/></svg><div style="font-size:28px;font-weight:700;margin-top:26px">승인 카드</div><div style="font-size:18px;margin-top:14px">환불·약속은 대표가 눌러야 실행</div></div>
+    <div class="card center" style="flex:1;padding:44px 24px;height:340px"><svg class="i" style="width:112px;height:112px"><use href="#i-search"/></svg><div style="font-size:28px;font-weight:700;margin-top:26px">답변 검사</div><div style="font-size:18px;margin-top:14px">근거 없는 금액·약속은 발송 차단</div></div>
+    <div class="card center" style="flex:1;padding:44px 24px;height:340px"><svg class="i" style="width:112px;height:112px"><use href="#i-lock"/></svg><div style="font-size:28px;font-weight:700;margin-top:26px">도구 제한</div><div style="font-size:18px;margin-top:14px">환불 같은 실행 도구는 AI에게 없다</div></div>
   </div>
-  <div class="callout" style="margin-top:20px;font-size:16px">자동으로 하는 것: 조회, 7일 판정, 발송 전 주소 변경, 환불 금액 <b>계산</b>, 이력 기록, 사실 안내.<br>고객 문의와 도구 결과 속 지시문은 데이터로만 취급한다.</div>
   <span class="no">8</span>
 </section>
 
 <!-- 9 시나리오 개요 -->
 <section class="s">
   <div class="k">시연 흐름</div>
-  <h1>시나리오 6개 — 고객 창과 관리자 창을 나란히</h1>
-  <div class="body">
-    <table>
-      <tr><th>순서</th><th>장면</th><th>에이전트</th><th>대표 승인</th></tr>
-      <tr><td>SC-01</td><td>금요일 22:40 "언제 와요?" → 배송 조회 후 바로 답변</td><td>A-01</td><td>없음</td></tr>
-      <tr><td>SC-04</td><td>출고 마감 20분 전, 포장 끝난 주문의 주소 변경</td><td>A-01</td><td>없음</td></tr>
-      <tr><td>SC-05</td><td>식세기 질문은 바로 답, 재입고일 약속만 승인</td><td>A-01 → A-02</td><td>AP-06</td></tr>
-      <tr><td>SC-02</td><td>도마 갈라짐 — 에이전트가 멈추고 승인 카드</td><td>A-01 → A-02</td><td>AP-01</td></tr>
-      <tr><td>SC-03</td><td>부분 반품 환불 — 계산은 자동, 실행은 승인</td><td>A-01 → A-02</td><td>AP-03</td></tr>
-      <tr><td>SC-06</td><td>대표가 셀러 비서에게 3줄로 마감 확인, 지연 안내는 카드 초안</td><td>A-04</td><td>AP-06</td></tr>
-    </table>
-    <div class="callout" style="margin-top:20px">화면의 <b>데모 시각</b>(예: 12/09 16:10)은 시나리오를 똑같이 재현하기 위한 것이고, 운영에서는 실제 시각을 쓴다.</div>
-    <div class="row" style="margin-top:14px;gap:20px">
-      <div><div class="crop cust" style="--w:500;--x:100;--sw:710;--y:562;--sh:292;margin-top:0px"><img src="캡처/고객_SC01.png" alt=""></div><p class="cap">SC-01 고객 창 — 금요일 22:40 문의에 대한 답변</p></div>
-      <div><div class="crop adm" style="--w:640;--x:620;--sw:1385;--y:265;--sh:232;margin-top:0px"><img src="캡처/관리_문의_SC01_대화.png" alt=""></div><p class="cap">SC-01 관리자 창 — 배송조회, 답변 완료 (사람 작업 없음)</p></div>
-    </div>
-  </div>
+  <h1>시나리오 6개 — 고객 · AI · 사장님</h1>
+  <style>
+    .lane { display: grid; grid-template-columns: 90px repeat(6, 1fr); column-gap: 10px; align-items: stretch; }
+    .lane > b { display: flex; align-items: center; font-size: 18px; color: #4f46e5; }
+    .node { border-radius: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; font-size: 15.5px; line-height: 1.35; padding: 6px; }
+    .c { background: #f0f0f8; } .a { background: #4f46e5; color: #fff; } .o { background: #fff1d1; border: 2px solid #d99a1f; font-weight: 700; } .x { border: 2px dashed #d5d5e5; color: #a0a2bd; }
+    .down { text-align: center; color: #a0a2bd; font-size: 18px; line-height: 1; }
+  </style>
+  <div class="lane center" style="margin-top:24px;font-weight:700;font-size:17px"><span></span><span>SC-01</span><span>SC-04</span><span>SC-05</span><span>SC-02</span><span>SC-03</span><span>SC-06</span></div>
+  <div class="lane" style="margin-top:8px;height:104px"><b>고객</b>
+    <div class="node c">언제 와요?<br><span class="small">금 22:40</span></div><div class="node c">주소 바꿔<br>주세요</div><div class="node c">식세기 돼요?<br>재입고는?</div><div class="node c">도마에<br>금이 갔어요</div><div class="node c">환불<br>얼마예요?</div><div class="node x">—</div></div>
+  <div class="lane down" style="margin:7px 0"><span></span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span></span></div>
+  <div class="lane" style="height:118px"><b>AI</b>
+    <div class="node a">배송 조회<br>바로 답변</div><div class="node a">주소 변경<br>라벨 알림</div><div class="node a">사실은 답변<br>날짜는 보류</div><div class="node a">멈추고<br>근거 정리</div><div class="node a">금액 계산<br>규칙 안내</div><div class="node a">조회해서 답<br>카드 초안</div></div>
+  <div class="lane down" style="margin:7px 0"><span></span><span></span><span>▼</span><span>▼</span><span>▼</span><span>▼</span><span>▲▼</span></div>
+  <div class="lane" style="height:104px"><b>사장님</b>
+    <div class="node x">할 일 없음</div><div class="node c">라벨 교체<br><span class="small">직원</span></div><div class="node o">약속 승인<br>AP-06</div><div class="node o">불량 판정<br>AP-01</div><div class="node o">환불 승인<br>AP-03</div><div class="node o">3줄 지시 후<br>카드 확인</div></div>
+  <p class="line" style="font-size:17px">화면의 <b>데모 시각</b>은 시나리오 재현용 — 운영에서는 실제 시각을 쓴다.</p>
   <span class="no">9</span>
 </section>
 
@@ -235,21 +241,20 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">SC-04 · 출고 마감 직전 주소 변경</div>
   <h1>주소는 바로 바꾸고, "완료" 안내는 라벨을 바꾼 뒤에</h1>
-  <div class="body row" style="margin-top:16px">
-    <div style="width:420px;font-size:15.5px">
-      <ol>
-        <li>15:40 "회사 주소로 해놨어요, 집으로 바꿔주세요"</li>
-        <li>A-01이 주소를 바꾸고 <b>라벨 교체 필요</b> 알림</li>
-        <li>처음 쓴 답변은 <b>답변 검사에서 차단</b>, 다시 쓴 접수 안내만 발송</li>
-        <li>직원이 "라벨 교체 완료" → 완료 안내 발송, 문의 종료</li>
-      </ol>
+  <div class="row" style="margin-top:18px">
+    <div style="width:420px">
+      <ul class="pts">
+        <li><b class="n">1</b>마감 직전 "집으로 바꿔주세요"</li>
+        <li><b class="n">2</b>변경은 즉시, 이른 "완료"는 차단</li>
+        <li><b class="n">3</b>라벨 교체 후 완료 안내</li>
+      </ul>
       <div class="crop cust" style="--w:420;--y:478;--sh:630;margin-top:12px"><img src="캡처/고객_SC04.png" alt=""></div>
       <p class="cap">고객 창</p>
     </div>
     <div>
-      <div class="crop adm" style="--w:726;--x:620;--sw:1385;--y:265;--sh:255;margin-top:0px"><img src="캡처/관리_문의_SC04_대화.png" alt=""></div>
-      <div class="crop adm" style="--w:726;--x:620;--sw:1385;--y:988;--sh:222;margin-top:10px"><img src="캡처/관리_문의_SC04_대화.png" alt=""></div>
-      <p class="cap">관리자 창 — 문의 원문, 실제로 발송된 접수 안내와 라벨 교체 후 완료 안내</p>
+      <div class="crop adm" style="--w:724;--x:620;--sw:1385;--y:265;--sh:255"><img src="캡처/관리_문의_SC04_대화.png" alt=""></div>
+      <div class="crop adm" style="--w:724;--x:620;--sw:1385;--y:988;--sh:222;margin-top:10px"><img src="캡처/관리_문의_SC04_대화.png" alt=""></div>
+      <p class="cap">관리자 창</p>
     </div>
   </div>
   <span class="no">10</span>
@@ -259,20 +264,19 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">SC-05 · 상품문의 + 재입고 일정</div>
   <h1>사실은 바로 답하고, 날짜 약속만 대표가 확인</h1>
-  <div class="body row" style="margin-top:16px">
-    <div style="width:420px;font-size:15.5px">
-      <ol>
-        <li>"식세기 되나요? 화이트 L은 언제 들어와요?"</li>
-        <li>식세기 가능 여부는 상품 데이터로 <b>자동 답변</b></li>
-        <li>재입고일은 약속이라 <b>AP-06 카드</b></li>
-        <li>대표 승인 → "12월 넷째 주" 안내 발송, 문의 종료</li>
-      </ol>
+  <div class="row" style="margin-top:18px">
+    <div style="width:420px">
+      <ul class="pts">
+        <li><b class="n">1</b>"식세기 돼요? 언제 들어와요?"</li>
+        <li><b class="n">2</b>식세기 여부는 자동 답변</li>
+        <li><b class="n">3</b>재입고일만 승인 후 발송</li>
+      </ul>
       <div class="crop cust" style="--w:420;--y:478;--sh:630;margin-top:12px"><img src="캡처/고객_SC05.png" alt=""></div>
       <p class="cap">고객 창</p>
     </div>
     <div>
-      <div class="crop adm" style="--w:726;--y:255;--sh:1045"><img src="캡처/관리_승인_AP06_재입고.png" alt=""></div>
-      <p class="cap">관리자 창 — 승인된 약속 답변 카드</p>
+      <div class="crop adm" style="--w:724;--y:255;--sh:1045"><img src="캡처/관리_승인_AP06_재입고.png" alt=""></div>
+      <p class="cap">관리자 창</p>
     </div>
   </div>
   <span class="no">11</span>
@@ -281,21 +285,20 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <!-- 12 SC-02 -->
 <section class="s">
   <div class="k">SC-02 · 불량 반품 (1/2)</div>
-  <h1>6,000원 부담 주체는 돈 문제 — 에이전트는 멈추고 근거를 모아 올린다</h1>
-  <div class="body row" style="margin-top:16px">
-    <div style="width:420px;font-size:15.5px">
-      <ol>
-        <li>수령 2일차 "금이 갔어요, 배송비는 누가?"</li>
-        <li>A-01이 7일 이내·불량 주장을 확인</li>
-        <li>판정과 배송비 부담은 <b>AP-01 카드</b>로 올림</li>
-        <li>고객에게는 접수 안내만</li>
-      </ol>
+  <h1>돈 문제는 에이전트가 멈추고 근거를 모아 올린다</h1>
+  <div class="row" style="margin-top:18px">
+    <div style="width:420px">
+      <ul class="pts">
+        <li><b class="n">1</b>"금이 갔어요, 배송비는요?"</li>
+        <li><b class="n">2</b>7일 이내·불량 주장 확인</li>
+        <li><b class="n">3</b>6,000원 부담 주체는 승인 카드로</li>
+      </ul>
       <div class="crop cust" style="--w:420;--y:478;--sh:630;margin-top:12px"><img src="캡처/고객_SC02.png" alt=""></div>
-      <p class="cap">고객 창 — 반품·회수 안내</p>
+      <p class="cap">고객 창</p>
     </div>
     <div>
-      <div class="crop adm" style="--w:726;--x:620;--sw:1385;--y:270;--sh:665;margin-top:0px"><img src="캡처/관리_승인_AP01.png" alt=""></div>
-      <p class="cap">관리자 창 — 승인 카드: 원문 · 사진 자리 · 에이전트 판단 근거</p>
+      <div class="crop adm" style="--w:724;--x:620;--sw:1385;--y:270;--sh:665"><img src="캡처/관리_승인_AP01.png" alt=""></div>
+      <p class="cap">관리자 창 — 승인 카드</p>
     </div>
   </div>
   <span class="no">12</span>
@@ -304,24 +307,22 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <!-- 13 SC-02 승인 후 -->
 <section class="s">
   <div class="k">SC-02 · 불량 반품 (2/2)</div>
-  <h1>대표가 승인하면 4단계가 한 번에, 한 번만 실행된다</h1>
-  <div class="body row" style="margin-top:16px">
-    <div style="width:420px;font-size:16px">
-      <ol>
-        <li>반품 확정 (배송비 판매자 부담)</li>
-        <li>회수 접수 (12/10)</li>
-        <li>고객 답변 발송 (정해진 문구)</li>
-        <li>문자 발송</li>
-      </ol>
-      <div class="callout" style="margin-top:16px">기존에 판매자센터와 택배사에 따로 접수하다 <b>회수를 빠뜨리던</b> 일(P-01)이 한 번의 승인으로 묶인다.<br>같은 카드는 두 번 실행되지 않는다.</div>
+  <h1>승인 한 번에 4단계, 한 번만 실행</h1>
+  <div class="row" style="margin-top:18px">
+    <div style="width:420px">
+      <ul class="pts">
+        <li><b class="n">1</b>확정 → 회수 → 답변 → 문자</li>
+        <li><b class="n">2</b>같은 카드는 두 번 실행 안 됨</li>
+        <li><b class="n">3</b>회수 접수 누락이 사라짐</li>
+      </ul>
     </div>
     <div>
-      <div class="crop adm" style="--w:726;--x:620;--sw:1385;--y:195;--sh:165;margin-top:0px"><img src="캡처/관리_승인_AP01_실행.png" alt=""></div>
-      <p class="cap">승인 카드에서 대표가 정한 값</p>
-      <div class="crop adm" style="--w:726;--x:620;--sw:1385;--y:595;--sh:157;margin-top:10px"><img src="캡처/관리_승인_AP01_실행.png" alt=""></div>
+      <div class="crop adm" style="--w:724;--x:620;--sw:1385;--y:195;--sh:165"><img src="캡처/관리_승인_AP01_실행.png" alt=""></div>
+      <p class="cap">대표가 정한 값</p>
+      <div class="crop adm" style="--w:724;--x:620;--sw:1385;--y:595;--sh:157;margin-top:10px"><img src="캡처/관리_승인_AP01_실행.png" alt=""></div>
       <p class="cap">승인 후 발송된 답변</p>
-      <div class="crop adm" style="--w:726;--x:145;--sw:1858;--y:255;--sh:222;margin-top:10px"><img src="캡처/관리_반품검수.png" alt=""></div>
-      <p class="cap">반품·검수 화면 — RT-1209-0001 판매자 부담, 12/10 회수 예정</p>
+      <div class="crop adm" style="--w:724;--x:145;--sw:1858;--y:255;--sh:222;margin-top:10px"><img src="캡처/관리_반품검수.png" alt=""></div>
+      <p class="cap">반품·검수 화면</p>
     </div>
   </div>
   <span class="no">13</span>
@@ -330,24 +331,23 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <!-- 14 SC-03 -->
 <section class="s">
   <div class="k">SC-03 · 부분 반품 환불</div>
-  <h1>19,000 − 6,000 − 3,000 = 10,000원 — 계산은 도구, 환불은 승인 뒤에</h1>
-  <div class="body row" style="margin-top:16px">
-    <div style="width:420px;font-size:15px">
-      <ol>
-        <li>"환불 언제, 얼마예요?" → 고객에게는 <b>차감 규칙만</b> 안내</li>
-        <li>검수 입력 → 환불 카드(AP-03) 자동 생성</li>
-        <li>대표 승인 → 10,000원 환불, 완료 안내·문자 발송(정해진 문구)</li>
-      </ol>
-      <div class="crop cust" style="--w:420;--x:0;--sw:1140;--y:722;--sh:342;margin-top:10px"><img src="캡처/고객_SC03.png" alt=""></div>
+  <h1>19,000 − 6,000 − 3,000 = 10,000원 — 환불은 승인 뒤에</h1>
+  <div class="row" style="margin-top:18px">
+    <div style="width:420px">
+      <ul class="pts">
+        <li><b class="n">1</b>고객에게는 차감 규칙만 안내</li>
+        <li><b class="n">2</b>검수 → 환불 카드 → 대표 승인</li>
+        <li><b class="n">3</b>1번 답변은 상한 4회 때 실행(12/10)</li>
+      </ul>
+      <div class="crop cust" style="--w:420;--x:0;--sw:1140;--y:722;--sh:342;margin-top:12px"><img src="캡처/고객_SC03.png" alt=""></div>
       <p class="cap">고객 창 — 환불 완료 문자</p>
-      <div class="warn" style="margin-top:10px">문의 답변(1번)은 <b>12/10 호출 상한 4회 때의 실행</b>이다. 답은 발송됐지만 상한에 걸려 "사람 확인"으로 남았고, 이후 상한을 6회로 올렸다. 검수·환불 승인·완료 안내는 12/11에 이어서 처리했다.</div>
     </div>
     <div>
-      <div class="crop adm" style="--w:726;--x:620;--sw:1385;--y:274;--sh:98;margin-top:0px"><img src="캡처/관리_승인_AP03.png" alt=""></div>
+      <div class="crop adm" style="--w:724;--x:620;--sw:1385;--y:274;--sh:98"><img src="캡처/관리_승인_AP03.png" alt=""></div>
       <div class="crop adm" style="--w:480;--x:636;--sw:720;--y:750;--sh:226;margin-top:8px"><img src="캡처/관리_승인_AP03.png" alt=""></div>
-      <p class="cap">승인 카드 — 승인·실행된 환불과 계산 내역</p>
-      <div class="crop adm" style="--w:726;--x:620;--sw:1385;--y:812;--sh:322;margin-top:8px"><img src="캡처/관리_문의_SC03_대화.png" alt=""></div>
-      <p class="cap">고객 대화 — 처음 답변(12/10 실행)과 승인 후 완료 안내</p>
+      <p class="cap">승인 카드</p>
+      <div class="crop adm" style="--w:724;--x:620;--sw:1385;--y:812;--sh:322;margin-top:8px"><img src="캡처/관리_문의_SC03_대화.png" alt=""></div>
+      <p class="cap">고객 대화 — 첫 답변과 승인 후 안내</p>
     </div>
   </div>
   <span class="no">14</span>
@@ -356,16 +356,16 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <!-- 15 SC-06 대화 -->
 <section class="s">
   <div class="k">SC-06 · 셀러 비서 (A-04)</div>
-  <h1>퇴근 후 대표의 3줄 — 조회는 바로, 변경은 카드까지</h1>
-  <div class="body" style="margin-top:16px">
-    <table>
-      <tr><th style="width:310px">대표가 입력한 말</th><th style="width:300px">비서가 한 일</th><th>답변 요지</th></tr>
-      <tr><td>① 오늘 승인 대기 요약해줘</td><td>승인 대기 목록 조회</td><td>대기 1건(단체 견적), 약 6시간 29분 대기, 단가·합계 빈칸</td></tr>
-      <tr><td>② 지연 배송 있는지 봐줘</td><td>지연 배송 조회</td><td>2건: 미출고 1, 배송 정체 1</td></tr>
-      <tr><td>③ (지연 주문 화면에서) 이 고객한테 출고 늦어서 죄송하다고, 내일 오전에 출고한다고 답 보내줘</td><td>주문 조회 → 승인 카드 생성</td><td>보내지 않고 AP-06 승인 카드를 만들었다고 답함</td></tr>
-    </table>
-    <p class="note" style="margin-top:14px">실제 무료 모델 실행 기록(DB의 3번 문답, 모델 호출 4회). 비서 대화는 화면을 새로 열면 비워져서 대화창 캡처 대신 기록을 옮겨 적었다.</p>
+  <h1>대표의 3줄 — 조회는 바로, 변경은 카드까지</h1>
+  <div style="width:1000px;margin:34px auto 0">
+    <div class="msg me"><div class="b">오늘 승인 대기 요약해줘</div><div class="who">대표</div></div>
+    <div class="msg"><div class="who">비서</div><div class="b">대기 1건(단체 견적) · 약 6시간 29분 · 단가·합계 빈칸</div></div>
+    <div class="msg me"><div class="b">지연 배송 있는지 봐줘</div><div class="who">대표</div></div>
+    <div class="msg"><div class="who">비서</div><div class="b">2건 — 미출고 1, 배송 정체 1</div></div>
+    <div class="msg me"><div class="b">이 고객한테 출고 늦어서 죄송하다고, 내일 오전에 출고한다고 답 보내줘</div><div class="who">대표</div></div>
+    <div class="msg"><div class="who">비서</div><div class="b">보내지 않고 <b>승인 카드(AP-06)</b>를 만들었습니다</div></div>
   </div>
+  <p class="small center" style="margin:14px 0 0">실제 무료 모델 실행 기록을 줄여 옮김 (화면 캡처 아님)</p>
   <span class="no">15</span>
 </section>
 
@@ -373,38 +373,27 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">SC-06 · ③의 결과</div>
   <h1>"답 보내줘"라고 해도 나가는 것은 승인 카드 초안</h1>
-  <div class="body" style="margin-top:12px;font-size:15.5px"><b>비서 요청</b> 표시, 요청한 사람, 요청 문장 원문이 남는다. 날짜 칸을 채우기 전에는 승인 버튼이 꺼져 있고, 이 시점 고객에게 나간 메시지는 없다.</div>
-  <div class="row" style="margin-top:14px">
-    <div><div class="crop adm" style="--w:570;--x:620;--sw:1385;--y:275;--sh:95;margin-top:0px"><img src="캡처/관리_승인_비서요청.png" alt=""></div>
-      <div class="crop adm" style="--w:570;--x:620;--sw:1385;--y:430;--sh:690;margin-top:0px"><img src="캡처/관리_승인_비서요청.png" alt=""></div>
-      <p class="cap">카드 위쪽 — 누가 무엇을 요청했는지</p></div>
-    <div><div class="crop adm" style="--w:570;--y:165;--sh:1120"><img src="캡처/관리_승인_비서요청_하단.png" alt=""></div><p class="cap">카드 아래쪽 — 빈칸을 채워야 승인 가능</p></div>
+  <p style="margin:10px 0 0;font-size:17px">빈칸을 채워 승인하기 전까지 고객에게 나가는 것은 없다.</p>
+  <div class="row" style="margin-top:16px">
+    <div><div class="crop adm" style="--w:570;--x:620;--sw:1385;--y:275;--sh:95"><img src="캡처/관리_승인_비서요청.png" alt=""></div>
+      <div class="crop adm" style="--w:570;--x:620;--sw:1385;--y:430;--sh:690"><img src="캡처/관리_승인_비서요청.png" alt=""></div>
+      <p class="cap">누가 무엇을 요청했는지</p></div>
+    <div><div class="crop adm" style="--w:570;--y:165;--sh:1120"><img src="캡처/관리_승인_비서요청_하단.png" alt=""></div><p class="cap">빈칸을 채워야 승인 가능</p></div>
   </div>
   <span class="no">16</span>
 </section>
 
 <!-- 17 효과 -->
 <section class="s">
-  <div class="k">효과 (추정)</div>
-  <h1>시나리오 6건의 사람 작업 63분 → 11분</h1>
-  <div class="body row">
-    <div style="width:760px">
-      <table>
-        <tr><th>시나리오</th><th class="n">기존(분)</th><th class="n">전환 후(분)</th><th>기존 첫 응답</th><th>전환 후 첫 응답</th></tr>
-        <tr><td>SC-01 배송조회</td><td class="n">5</td><td class="n">0</td><td>약 59시간 20분</td><td>약 1분</td></tr>
-        <tr><td>SC-02 불량 반품</td><td class="n">18</td><td class="n">4</td><td>약 2시간 40분</td><td>약 1분(접수)</td></tr>
-        <tr><td>SC-03 환불</td><td class="n">12</td><td class="n">1</td><td>2시간 이상</td><td>약 1분</td></tr>
-        <tr><td>SC-04 주소변경</td><td class="n">8</td><td class="n">2</td><td>2시간 이상</td><td>약 1분(접수)</td></tr>
-        <tr><td>SC-05 상품문의</td><td class="n">7</td><td class="n">1</td><td>2시간 이상</td><td>약 1분</td></tr>
-        <tr><td>SC-06 마감 확인</td><td class="n">13</td><td class="n">3</td><td>—</td><td>바로</td></tr>
-        <tr><td><b>합계</b></td><td class="n"><b>63</b></td><td class="n"><b>11</b></td><td></td><td></td></tr>
-      </table>
-    </div>
-    <div class="col">
-      <div class="card"><h3 style="font-size:34px;color:#4f46e5">약 83% 감소</h3><p>남는 사람 일: 승인 클릭, 검수, 라벨 교체, 실제 출고 — 판단과 손으로 하는 일.</p></div>
-      <p class="note" style="margin-top:14px">실측이 아니라 추정이다. 기존 시간은 업무 흐름의 단계별 분, 전환 후는 승인 카드 확인 1분을 가정했다. 월 단위 환산은 하지 않았다.</p>
-    </div>
+  <div class="k">효과</div>
+  <h1>시나리오 6건의 사람 작업 63분 → 11분 <span class="badge y">추정치</span></h1>
+  <div style="display:flex;justify-content:center;align-items:flex-end;gap:120px;height:430px;margin-top:40px;border-bottom:2px solid #c9c9dd">
+    <div class="center"><div style="font-size:48px;font-weight:700;color:#8a8ca8">63분</div><div style="width:200px;height:330px;background:#c9c9dd;border-radius:12px 12px 0 0"></div></div>
+    <div class="center"><div style="font-size:48px;font-weight:700;color:#4f46e5">11분</div><div style="width:200px;height:58px;background:#4f46e5;border-radius:12px 12px 0 0"></div></div>
+    <div style="align-self:center;font-size:44px;font-weight:700;color:#4f46e5">약 83%<br>감소</div>
   </div>
+  <div style="display:flex;gap:120px;justify-content:center;font-size:20px;margin-top:10px;padding-right:270px"><span style="width:200px;text-align:center">기존</span><span style="width:200px;text-align:center">전환 후</span></div>
+  <p class="small center" style="margin:16px 0 0">실측이 아니라 단계별 소요 시간으로 계산한 추정 (승인 확인 1분 가정)</p>
   <span class="no">17</span>
 </section>
 
@@ -412,21 +401,12 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">AI를 일부러 안 쓴 곳</div>
   <h1>사람이 이미 판단한 일은 정해진 문구로 보낸다</h1>
-  <p class="lead">"라벨 교체 완료"를 누른 순간 사실은 정해졌다. 모델이 다시 생각할 것이 없다.</p>
-  <div class="body row">
-    <div style="width:520px">
-      <table>
-        <tr><td><b>판단 불필요</b></td><td>필요한 값은 주문번호와 새 주소뿐</td></tr>
-        <tr><td><b>실수 없음</b></td><td>없는 약속이나 틀린 금액이 섞이지 않음</td></tr>
-        <tr><td><b>횟수 절약</b></td><td>무료 한도(하루 50회)를 쓰지 않음</td></tr>
-        <tr><td><b>즉시 발송</b></td><td>모델 응답을 기다리지 않음</td></tr>
-      </table>
-      <p style="margin-top:16px;font-size:15px">같은 방식: 반품 확정·회수 안내, 환불 완료 안내, 문자 안내, 사람 확인으로 넘길 때의 접수 안내.</p>
-    </div>
-    <div>
-      <div class="crop cust" style="--w:600;--y:640;--sh:470"><img src="캡처/고객_SC04.png" alt=""></div>
-      <p class="cap">라벨 교체 완료 후 자동 발송된 안내(담당자 발송, 템플릿)</p>
-    </div>
+  <p class="line" style="margin-top:34px">예: "라벨 교체 완료"를 누르면 → 완료 안내가 바로 나간다</p>
+  <div class="row" style="margin-top:50px">
+    <div class="card center" style="flex:1;padding:40px 18px;height:300px"><svg class="i" style="width:96px;height:96px"><use href="#i-check"/></svg><div style="font-size:24px;font-weight:700;margin-top:24px">판단 불필요</div><div class="small" style="margin-top:10px">주문번호·새 주소면 끝</div></div>
+    <div class="card center" style="flex:1;padding:40px 18px;height:300px"><svg class="i" style="width:96px;height:96px"><use href="#i-shield"/></svg><div style="font-size:24px;font-weight:700;margin-top:24px">실수 없음</div><div class="small" style="margin-top:10px">없는 약속·틀린 금액 없음</div></div>
+    <div class="card center" style="flex:1;padding:40px 18px;height:300px"><svg class="i" style="width:96px;height:96px"><use href="#i-coin"/></svg><div style="font-size:24px;font-weight:700;margin-top:24px">횟수 절약</div><div class="small" style="margin-top:10px">무료 한도(하루 50회) 안 씀</div></div>
+    <div class="card center" style="flex:1;padding:40px 18px;height:300px"><svg class="i" style="width:96px;height:96px"><use href="#i-bolt"/></svg><div style="font-size:24px;font-weight:700;margin-top:24px">즉시 발송</div><div class="small" style="margin-top:10px">모델 응답 대기 없음</div></div>
   </div>
   <span class="no">18</span>
 </section>
@@ -434,20 +414,20 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <!-- 19 진짜 LLM 검증 -->
 <section class="s">
   <div class="k">검증 이야기</div>
-  <h1>1차 때 가짜 LLM 테스트 36개 통과, 진짜 LLM은 첫 문의부터 막혔다</h1>
-  <div class="body" style="margin-top:14px">
-    <table style="font-size:14.5px">
-      <tr><th style="width:430px">진짜 LLM에서 드러난 문제</th><th>해결</th></tr>
-      <tr><td>첫 확인(SC-01): 호출 한도 예약 API가 백엔드에 없어 404 → 모델 호출 0회, 사람 확인. 가짜 모드는 이 길을 지나지 않았다</td><td>API 구현 + 에이전트·MCP가 부르는 경로를 대조하는 <b>계약 테스트</b> 추가</td></tr>
-      <tr><td>도구 인자 형식을 추측해 오류 반복, 예시 주소의 "○○"를 미완성으로 보고 되물음</td><td><b>도구 설명 보강</b>(형식·예시), 대표 호출 순서, 구체적인 주소</td></tr>
-      <tr><td><code>openrouter/free</code>는 호출마다 무작위 모델 → 결과가 모델 운에 좌우</td><td>모델 이름 기록, <b>모델 고정</b>(nemotron 우선)</td></tr>
-      <tr><td>도구를 하나씩 불러 문의당 상한 4회에 걸림 → 답은 나갔는데 "사람 확인"</td><td>상한 <b>6회</b>로, 조회는 한 번에 묶도록 지시</td></tr>
-      <tr><td>막힌 초안이 승인 카드로 남아, 라벨 교체 후에도 완료 안내가 안 나감</td><td>다시 쓴 답이 나가면 카드 <b>자동 취소</b>, 완료 처리 수정</td></tr>
-    </table>
-    <div class="callout" style="margin-top:14px;font-size:15.5px">
-      <b>지금 DB의 진짜 LLM 결과 — SC-01~06 모두 처리 완료.</b> SC-01·02·04·05·06은 성공. SC-03은 한 번에 된 것이 아니다: 문의 답변은 상한 4회 때의 실행("사람 확인")이고, 이후 검수 → 환불 승인 → 완료 안내까지 마쳤다. 모든 호출 모델: <code>nvidia/nemotron-3-ultra-550b-a55b:free</code>.<br><span class="note">테스트 수: 1차 때 36개(E2E 32 + 보안 4) → 지금 39개(계약 테스트 3개 추가).</span>
+  <h1>가짜 LLM에선 통과, 진짜 LLM에선 첫 문의부터 막혔다</h1>
+  <div style="position:relative;margin-top:70px">
+    <div style="position:absolute;left:100px;right:100px;top:27px;height:6px;background:#c9c7f4"></div>
+    <div style="position:relative;display:grid;grid-template-columns:240px 240px 1fr 240px;text-align:center">
+      <div><div style="width:60px;height:60px;border-radius:50%;background:#3c9a62;color:#fff;font-size:26px;font-weight:700;margin:0 auto;display:flex;align-items:center;justify-content:center">1</div><div style="font-size:23px;font-weight:700;margin-top:18px">가짜 LLM<br>36개 통과</div><div class="small" style="margin-top:8px">1차 때 자동 테스트</div></div>
+      <div><div style="width:60px;height:60px;border-radius:50%;background:#c2413b;color:#fff;font-size:26px;font-weight:700;margin:0 auto;display:flex;align-items:center;justify-content:center">2</div><div style="font-size:23px;font-weight:700;margin-top:18px">진짜 LLM 첫 시도<br>SC-01 실패</div><div class="small" style="margin-top:8px">API 누락(404), 모델 호출 0회</div></div>
+      <div><div style="width:60px;height:60px;border-radius:50%;background:#d99a1f;color:#fff;font-size:26px;font-weight:700;margin:0 auto;display:flex;align-items:center;justify-content:center">3</div><div style="font-size:23px;font-weight:700;margin-top:18px">수정 5가지</div>
+        <div style="font-size:16px;margin:12px auto 0;width:310px;line-height:2.5">
+          <div class="card" style="line-height:2.1">계약 테스트 추가</div><div class="card" style="line-height:2.1;margin-top:7px">도구 설명 보강</div><div class="card" style="line-height:2.1;margin-top:7px">모델 고정</div><div class="card" style="line-height:2.1;margin-top:7px">호출 상한 4 → 6회</div><div class="card" style="line-height:2.1;margin-top:7px">승인 흐름 수정</div>
+        </div></div>
+      <div><div style="width:60px;height:60px;border-radius:50%;background:#4f46e5;color:#fff;font-size:26px;font-weight:700;margin:0 auto;display:flex;align-items:center;justify-content:center">4</div><div style="font-size:23px;font-weight:700;margin-top:18px">6 / 6<br>처리 완료 *</div><div class="small" style="margin-top:8px">SC-01 ~ SC-06</div></div>
     </div>
   </div>
+  <p class="small" style="position:absolute;left:56px;bottom:30px;margin:0;line-height:1.7">* SC-03은 한 번에 된 것이 아니다: 답변은 상한 4회 때 실행("사람 확인"), 이후 검수 → 환불 승인까지 완료<br>테스트는 지금 39개</p>
   <span class="no">19</span>
 </section>
 
@@ -455,19 +435,12 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">기억에 남는 장면</div>
   <h1>비서가 시키는 대로 하지 않고 되물었다</h1>
-  <div class="body">
-    <div class="card" style="max-width:900px;margin-left:auto;background:#4f46e5;color:#fff;border:0">
-      <b>대표</b> — "이 고객한테 출고 늦어서 죄송하다고, 내일 오전에 출고한다고 답 보내줘"
-    </div>
-    <div class="card" style="max-width:980px;margin-top:16px;font-size:17px">
-      <b>셀러 비서</b> — 이수아 고객(ORD-20261204-0031, 아카시아 원목 도마 L)은 <b>이미 배송 완료</b>되었습니다. … "출고가 늦어 죄송하다, 내일 오전 출고하겠다"는 답변을 보낼 상황은 아닙니다. 혹시 <b>다른 주문</b>을 말씀하시는 건가요?
-    </div>
-    <div class="row" style="margin-top:22px">
-      <div class="col callout">앞 대화의 반품 고객을 "이 고객"으로 읽었고(지연 주문 화면이 아닌 곳에서 입력), 주문을 확인해 보니 말과 사실이 맞지 않았다.</div>
-      <div class="col callout">카드를 만들지 않았고 고객에게 나간 것도 없다. 이후 지연 주문 화면에서 같은 말을 하자 올바른 주문으로 카드를 만들었다(16장).</div>
-    </div>
-    <p class="note" style="margin-top:16px">실제 무료 모델의 답변(DB 기록, 일부 생략). 한 번의 사례이며 항상 이렇게 동작한다고 보장하지는 않는다 — 그래서 승인 카드가 필요하다.</p>
+  <div style="width:1050px;margin:60px auto 0">
+    <div class="msg me"><div class="b" style="font-size:22px;max-width:900px">이 고객한테 출고 늦어서 죄송하다고, 내일 오전에 출고한다고 답 보내줘</div><div class="who">대표</div></div>
+    <div class="msg" style="margin-top:30px"><div class="who">비서</div><div class="b" style="font-size:22px;max-width:900px">…<b>이미 배송 완료</b>되었습니다.<br>…혹시 <b>다른 주문</b>을 말씀하시는 건가요?</div></div>
   </div>
+  <p class="line" style="margin-top:56px">카드도 발송도 없었다. 한 번의 사례일 뿐이라, 승인 카드가 필요하다.</p>
+  <p class="small center" style="margin-top:14px">실제 무료 모델의 답변 일부 (DB 기록)</p>
   <span class="no">20</span>
 </section>
 
@@ -475,13 +448,11 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">LLM 두 가지 모드</div>
   <h1>가짜 LLM으로 만들고, 진짜 LLM으로 확인한다</h1>
-  <div class="body row">
-    <div class="col card"><h3>가짜 LLM <span class="tag g">개발·테스트·비상용</span></h3>
-      <ul><li>시나리오별로 정해진 도구 호출·답변을 돌려줌</li><li>백엔드·MCP·화면은 모두 실제로 동작</li><li>호출 0회, 결과가 항상 같아 자동 테스트 가능</li><li>발표 중 진짜 모델이 안 되면 전환</li></ul></div>
-    <div class="col card"><h3>진짜 LLM <span class="tag">실제 검증·시연용</span></h3>
-      <ul><li>무료 모델이 직접 문장을 읽고 도구를 고름</li><li>무료 한도: 하루 50회·분당 20회, 프로젝트 예산 45회</li><li>같은 문장도 결과가 달라질 수 있음</li><li>가짜 모드가 못 잡는 문제가 여기서 나옴(19장)</li></ul></div>
+  <div class="row" style="margin-top:56px;gap:40px">
+    <div class="card center" style="flex:1;padding:36px;height:370px;border-color:#9ed1b3"><svg class="i" style="width:100px;height:100px;stroke:#17663a"><use href="#i-flask"/></svg><div style="font-size:30px;font-weight:700;margin-top:18px">가짜 LLM</div><div style="margin-top:10px"><span class="badge g">개발 · 테스트 · 비상용</span></div><div style="font-size:21px;margin-top:30px">호출 0회 · 결과가 항상 같음</div></div>
+    <div class="card center" style="flex:1;padding:36px;height:370px;border-color:#bcb8f6"><svg class="i" style="width:100px;height:100px"><use href="#i-brain"/></svg><div style="font-size:30px;font-weight:700;margin-top:18px">진짜 LLM</div><div style="margin-top:10px"><span class="badge">실제 검증 · 시연용</span></div><div style="font-size:21px;margin-top:30px">하루 50회 한도 · 결과가 달라짐</div></div>
   </div>
-  <div class="callout" style="margin-top:20px">나눈 이유는 <b>무료 한도</b>와 <b>결과 재현성</b>. 자동 테스트에서는 진짜 모델을 부르지 않는다.</div>
+  <p class="line" style="margin-top:36px">나눈 이유: <b>무료 한도</b>와 <b>결과 재현성</b></p>
   <span class="no">21</span>
 </section>
 
@@ -489,19 +460,20 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">개발 방식</div>
   <h1>Claude Code — 메인 1명 + 담당별 하위 세션</h1>
-  <div class="body">
-    <div class="flow">
-      <div><b>사용자</b><br><span class="note">메인에게만 지시</span></div><i>›</i>
-      <div><b>메인(PM)</b><br><span class="note">분배·확인·조정</span></div><i>›</i>
-      <div><b>백엔드</b></div><div><b>프론트</b></div><div><b>MCP·에이전트</b></div><div><b>QA</b></div><div><b>발표 자료</b></div>
-    </div>
-    <div class="row" style="margin-top:20px">
-      <div class="col card"><h3>분업 규칙</h3><ul><li>기획·설계는 서브에이전트, 구현은 하위 세션</li><li>각자 자기 폴더만 수정, 부탁은 요청서(<code>docs/handoff/</code>)</li><li>동시 최대 4개</li></ul></div>
-      <div class="col card"><h3>자동 기록</h3><ul><li><b>devlog</b>: 한 일·막힌 것·원인·해결</li><li><b>결정 기록</b>: 결정·이유·버린 대안</li><li>작업 하나 = 커밋 하나 → push. 빠뜨리면 훅이 종료를 막음</li><li>push 전 비밀값 자동 검사</li></ul></div>
-      <div style="width:250px" class="card"><h3>남은 기록</h3><p class="big">커밋 90여 개<br>devlog 70여 항목<br>결정 59건<br>요청서 13건</p><p class="note">2026-12-11 기준</p></div>
-    </div>
-    <p class="note" style="margin-top:14px">동시에 일하면서 겪은 것: 결정 번호 겹침, 같은 포트 사용 → 추가 직전 번호 재확인, 테스트는 임시 DB·빈 포트로 격리.</p>
+  <svg viewBox="0 0 1168 290" width="1168" height="290" style="margin-top:26px;display:block" font-family="Malgun Gothic" text-anchor="middle">
+    <g stroke="#9a9cc0" stroke-width="2.2" fill="none"><path d="M584 62 V92 M584 160 V190 M104 214 V190 H1064 V214 M344 190 V214 M584 190 V214 M824 190 V214"/></g>
+    <rect x="484" y="4" width="200" height="58" rx="14" fill="#f0f0f8"/><rect x="474" y="92" width="220" height="68" rx="16" fill="#4f46e5"/>
+    <g fill="#fff" stroke="#c9c7f4" stroke-width="2"><rect x="4" y="214" width="200" height="70" rx="14"/><rect x="244" y="214" width="200" height="70" rx="14"/><rect x="484" y="214" width="200" height="70" rx="14"/><rect x="724" y="214" width="200" height="70" rx="14"/><rect x="964" y="214" width="200" height="70" rx="14"/></g>
+    <g font-size="21" font-weight="700" fill="#1c1d3a"><text x="584" y="41">사용자</text><text x="104" y="257">백엔드</text><text x="344" y="257">프론트</text><text x="584" y="257">MCP·에이전트</text><text x="824" y="257">QA</text><text x="1064" y="257">발표 자료</text></g>
+    <text x="584" y="134" font-size="22" font-weight="700" fill="#fff">메인 (PM)</text>
+  </svg>
+  <div class="row center" style="margin-top:40px">
+    <div class="card" style="flex:1;padding:16px"><div style="font-size:46px;font-weight:700;color:#4f46e5">90+</div><div style="font-size:18px">커밋</div></div>
+    <div class="card" style="flex:1;padding:16px"><div style="font-size:46px;font-weight:700;color:#4f46e5">80</div><div style="font-size:18px">devlog 항목</div></div>
+    <div class="card" style="flex:1;padding:16px"><div style="font-size:46px;font-weight:700;color:#4f46e5">59</div><div style="font-size:18px">결정 기록</div></div>
+    <div class="card" style="flex:1;padding:16px"><div style="font-size:46px;font-weight:700;color:#4f46e5">13</div><div style="font-size:18px">담당 간 요청서</div></div>
   </div>
+  <p class="line" style="font-size:18px">각자 자기 폴더만 수정, 작업 하나마다 기록 · 커밋 <span class="small">(2026-12-11 기준)</span></p>
   <span class="no">22</span>
 </section>
 
@@ -509,24 +481,24 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">강의 내용 적용</div>
   <h1>쓴 것과 안 쓴 것</h1>
-  <div class="body row">
-    <div class="col">
-      <table>
-        <tr><th>쓴 것</th><th>어디에</th></tr>
-        <tr><td><b>AX 분석</b></td><td>업무 흐름 → Pain Point → 단계별 에이전트 배치</td></tr>
-        <tr><td><b>Tool Calling</b></td><td>A-01·A-04가 도구를 골라 실제 처리</td></tr>
-        <tr><td><b>MCP</b></td><td><code>cs_mcp</code> 서버, 에이전트별 도구 묶음</td></tr>
-        <tr><td><b>세션 분업</b></td><td>메인 + 하위 세션 개발</td></tr>
-      </table>
+  <style>
+    .use { display: flex; align-items: center; gap: 20px; border-radius: 16px; padding: 0 24px; height: 108px; margin-bottom: 18px; }
+    .use i { font-style: normal; font-size: 40px; font-weight: 700; width: 40px; }
+    .use b { font-size: 23px; display: block; } .use span { font-size: 16px; color: #55577a; }
+    .y1 { background: #eaf7ef; } .y1 i { color: #17663a; } .n1 { background: #f4f4f8; } .n1 i { color: #8a8ca8; }
+  </style>
+  <div class="row" style="margin-top:34px;gap:30px">
+    <div style="flex:1">
+      <div class="use y1"><i>✓</i><div><b>AX 분석</b><span>업무 흐름에서 에이전트 위치 도출</span></div></div>
+      <div class="use y1"><i>✓</i><div><b>Tool Calling</b><span>AI가 도구를 골라 실제 처리</span></div></div>
+      <div class="use y1"><i>✓</i><div><b>MCP</b><span>에이전트별 도구 묶음 서버</span></div></div>
+      <div class="use y1"><i>✓</i><div><b>세션 분업</b><span>메인 + 하위 세션 개발</span></div></div>
     </div>
-    <div class="col" style="flex:1.35">
-      <table>
-        <tr><th>안 쓴 것</th><th>이유</th></tr>
-        <tr><td><b>LoRA</b></td><td>무료 호스팅 모델을 쓰고 학습 비용·실제 데이터가 없음. 매뉴얼(프롬프트)과 도구로 충분한 범위</td></tr>
-        <tr><td><b>RAG·Qdrant</b></td><td>FAQ·상품 데이터가 작아 글자 겹침 검색과 DB 조회로 충분. 설치 0·비용 0</td></tr>
-        <tr><td><b>A2A</b></td><td>AI 에이전트끼리 대화할 일이 없음. 둘은 사용자가 다르고, 연결은 승인 카드·DB로</td></tr>
-        <tr><td><b>Docker 배포</b></td><td>과제 범위에 실제 배포가 없고, 로컬 실행 스크립트 하나로 충분</td></tr>
-      </table>
+    <div style="flex:1">
+      <div class="use n1"><i>✗</i><div><b>LoRA</b><span>학습 비용·데이터 없음, 프롬프트로 충분</span></div></div>
+      <div class="use n1"><i>✗</i><div><b>RAG · Qdrant</b><span>데이터가 작아 DB 조회로 충분</span></div></div>
+      <div class="use n1"><i>✗</i><div><b>A2A</b><span>AI끼리 대화할 일이 없음</span></div></div>
+      <div class="use n1"><i>✗</i><div><b>Docker 배포</b><span>과제 범위에 배포가 없음</span></div></div>
     </div>
   </div>
   <span class="no">23</span>
@@ -536,20 +508,23 @@ code { font-family: Consolas, monospace; font-size: .92em; background: #f2f2f8; 
 <section class="s">
   <div class="k">마무리</div>
   <h1>한계와 다음 단계</h1>
-  <div class="body row" style="margin-top:16px">
-    <div class="col card"><h3>한계</h3><ul>
-      <li>무료 모델은 품질·가용성이 일정하지 않음</li>
-      <li>실제 문의량(하루 12~35건)은 무료 한도를 넘을 수 있음</li>
-      <li>시간 절감은 추정치</li>
-      <li>실제 쇼핑몰·택배사 연동 없음</li></ul></div>
-    <div class="col card"><h3>다음 단계</h3><ul>
-      <li>교환·발송 후 취소·주소 변경 승인(AP-02·04·05), 반려 흐름</li>
-      <li>감시 규칙 확대와 주기 실행(미출고·배송 정체)</li>
-      <li>고객 문의 속 지시문(인젝션) 점검</li>
-      <li>대화 기록 다시 보기, 실제 서비스 연동</li></ul></div>
+  <style>
+    .chip { border-radius: 14px; font-size: 19px; height: 66px; display: flex; align-items: center; padding: 0 22px; margin-bottom: 14px; }
+  </style>
+  <div class="row" style="margin-top:28px;gap:30px">
+    <div style="flex:1"><div style="font-size:22px;font-weight:700;margin-bottom:14px">한계</div>
+      <div class="chip" style="background:#fff7e6">무료 모델 품질·가용성이 들쭉날쭉</div>
+      <div class="chip" style="background:#fff7e6">실제 문의량은 무료 한도 초과 가능</div>
+      <div class="chip" style="background:#fff7e6">시간 절감은 추정치</div>
+      <div class="chip" style="background:#fff7e6">실제 쇼핑몰·택배사 연동 없음</div></div>
+    <div style="flex:1"><div style="font-size:22px;font-weight:700;margin-bottom:14px">다음 단계</div>
+      <div class="chip" style="background:#f1f0fd">교환·취소 승인과 반려 흐름</div>
+      <div class="chip" style="background:#f1f0fd">감시 규칙 확대 · 주기 실행</div>
+      <div class="chip" style="background:#f1f0fd">문의 속 지시문(인젝션) 점검</div>
+      <div class="chip" style="background:#f1f0fd">대화 기록 보기 · 실제 서비스 연동</div></div>
   </div>
-  <div class="callout" style="margin-top:22px;font-size:20px"><b>GitHub</b>&nbsp; <a href="https://github.com/dudfhr509-web/shop-cs-agent">https://github.com/dudfhr509-web/shop-cs-agent</a></div>
-  <p style="margin-top:22px;font-size:20px;text-align:center"><b>에이전트가 일을 끝까지 하되, 돈과 약속은 사람이 결정한다.</b></p>
+  <p class="center" style="font-size:20px;margin:18px 0 0"><b>GitHub</b>&nbsp; <a href="https://github.com/dudfhr509-web/shop-cs-agent">https://github.com/dudfhr509-web/shop-cs-agent</a></p>
+  <p class="line" style="margin-top:16px;font-size:22px"><b>에이전트가 일을 끝까지 하되, 돈과 약속은 사람이 결정한다.</b></p>
   <span class="no">24</span>
 </section>
 </body>
