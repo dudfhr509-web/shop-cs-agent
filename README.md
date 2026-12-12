@@ -7,6 +7,20 @@
 - 설계: `docs/01-설계/` (에이전트 구성, 아키텍처, DB, API, MCP 도구, 결정 기록)
 - 작업 일지: `docs/devlog/`
 
+## 다른 PC에서 받아서 바로 실행 (설정 자동)
+
+```powershell
+git clone https://github.com/dudfhr509-web/shop-cs-agent.git
+cd shop-cs-agent
+.\run-all.ps1
+```
+
+- 필요한 것: Python 3, Node.js, git. 그 외 설정은 스크립트가 합니다.
+- 처음 실행하면 `.venv`를 만들고 패키지를 설치하며, `.env`가 없으면 `.env.example`을 복사해 `SEED_PASSWORD`·`JWT_SECRET`·`SERVICE_TOKEN`만 무작위로 채웁니다(가짜 LLM 모드). 관리자 비밀번호는 그때 화면에 한 번 나옵니다.
+- 이미 있는 `.env`는 건드리지 않습니다. 설정만 하고 싶으면 `.\run-all.ps1 -SetupOnly`.
+- **진짜 LLM(OpenRouter 키, Qwen·Gemma 주소·키)과 Agora 값은 레포가 Public이라 git에 없습니다.** 쓰려면 그 PC의 `.env`에 직접 채우세요. 안 채워도 가짜 모드로 시연은 됩니다.
+- DB(`backend/data/shop.db`)도 git에 없고 시드로 새로 만들어집니다. 이 PC의 문의 기록은 따라가지 않습니다.
+
 ## 처음 한 번 설치
 
 ```powershell
