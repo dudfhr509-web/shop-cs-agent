@@ -430,13 +430,14 @@ backend는 **모든 변경 도구 호출, 상태 변경, 메시지, 승인 결�
 | 컬럼 | 타입 | 설명 |
 |---|---|---|
 | id | INTEGER PK | |
-| agent | TEXT | `A-01` / `A-04` (몫 구분, D-037) |
+| agent | TEXT | `A-01` / `A-04` / `A-05` (몫 구분, D-037·D-075). A-05(외부 응대)는 run·inquiry·turn·user가 모두 NULL |
 | is_reserve | INTEGER | A-01 수동 재처리(`run.trigger=reprocess`) 예비 몫이면 1 |
 | run_id | INTEGER FK NULL | A-01 |
 | inquiry_id | INTEGER FK NULL | A-01 |
 | turn_id | INTEGER FK NULL | A-04 |
 | user_id | INTEGER FK NULL | A-04 턴 사용자(직원 1인 몫 계산) |
-| model | TEXT | |
+| model | TEXT | 예약 때 `custom:이름`, 결과 보고(PATCH)에서 실제 모델 이름으로 바뀔 수 있음 |
+| provider | TEXT | `openrouter`(기본) / `custom`. **예약 때 정해지고 PATCH가 model을 덮어써도 바뀌지 않는다**(집계 기준, D-075) |
 | kst_date | TEXT | `YYYY-MM-DD` (하루 집계 키) |
 | result | TEXT | `reserved` / `ok` / `error` / `rate_limited` |
 | created_at, updated_at | TEXT | |

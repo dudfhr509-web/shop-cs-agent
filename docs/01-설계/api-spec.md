@@ -615,16 +615,17 @@ Message   // sent_by "seller", 답변 가드 적용 안 함(사람이 쓴 문장
 
 ### `POST /api/internal/llm-calls` — 실제 LLM 호출 1회 예약
 ```json
-// 요청 (A-01: run_id, A-04: turn_id — 둘 중 하나만)
+// 요청 (A-01: run_id, A-04: turn_id, A-05(외부 응대): external — 셋 중 정확히 하나만, 아니면 422)
 { "run_id": 31, "model": "모델ID:free" }
 { "turn_id": 14, "model": "모델ID:free" }
+{ "external": true, "model": "모델ID:free" }   // A-05(D-075). model이 custom:으로 시작하면 아래 custom 검사만 적용
 // 200 허용
 { "allowed": true, "call_id": 88, "agent": "A-01", "is_reserve": false, "used_today": 13, "limit": 45 }
 // 200 거부
 { "allowed": false, "reason": "daily_limit", "used_today": 45, "limit": 45 }
-// reason: daily_limit | paused | agent_limit | reserve_limit | assistant_limit | staff_limit
+// reason: daily_limit | paused | agent_limit | reserve_limit | assistant_limit | staff_limit | external_limit | custom_daily_limit
 ```
-KST **실제** 날짜 기준. 예약하면 결과와 무관하게 1회로 센다. backend가 `llm_calls`에 `agent`(`A-01`/`A-04`)·`is_reserve`·`user_id`·`turn_id`를 채운다(D-037). 검사 순서(하나라도 넘으면 거부):
+KST **실제** 날짜 기준. 예약하면 결과와 무관하게 1회로 센다. backend가 `llm_calls`에 `agent`(`A-01`/`A-04`/`A-05`)·`is_reserve`·`user_id`·`turn_id`를 채운다(D-037). 검사 순서(하나라도 넘으면 거부):
 
 | 검사 | 세는 행 | 상한 |
 |---|---|---|
@@ -634,6 +635,8 @@ KST **실제** 날짜 기준. 예약하면 결과와 무관하게 1회로 센다
 | A-04 | `agent='A-04'` | `ASSISTANT_DAILY_LIMIT`(기본 12) → `assistant_limit` |
 | A-04 직원 1인 | `agent='A-04' AND user_id=턴 사용자`(턴 role `staff`일 때만) | `ASSISTANT_STAFF_DAILY_LIMIT`(기본 6) → `staff_limit` |
 | 중지 | A-01은 `agent_paused_date`, A-04는 `assistant_paused_date`가 오늘 | → `paused` |
+| A-05 외부 응대 | `agent='A-05'` (run·inquiry·turn·user는 NULL) | `EXTERNAL_DAILY_LIMIT`(기본 10) → `external_limit`. 하루 전체 한도에는 포함, 문의·비서 중지(`paused`)의 영향은 받지 않음(D-075) |
+| `custom:` 모델 | `provider='custom'` | `LLM_CUSTOM_DAILY_LIMIT`(기본 200) → `custom_daily_limit`. **이 검사만 적용**(전체·몫·예비·중지 검사 없음). 응답의 `limit`·`used_today`는 custom 기준. OpenRouter 집계와 A-04 예산 조회(`assistant_used`)에서 custom 행은 뺀다(D-075) |
 
 몫끼리 빌려 쓰지 않는다(에이전트-구성 5-3). 1차는 `LLM_FAKE=1`이라 이 API를 부르지 않는다(2차).
 
