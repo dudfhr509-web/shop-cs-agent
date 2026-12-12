@@ -51,6 +51,12 @@ cd C:\shop-cs-agent
 - 시드는 매번 DB를 지우고 다시 만듭니다. 시연을 처음부터 다시 하려면 `-Stop` 후 다시 `.\run-all.ps1`.
 - 백엔드만 따로 띄우는 방법은 `backend/README.md`, 목 데이터로 화면만 보는 방법은 `frontend/README.md`.
 
+## 모델 비교 채팅과 Agora 연동 (개발용, 선택)
+
+- **모델 비교 채팅:** `http://localhost:5173/admin/compare`(관리자 로그인 후, 메뉴에는 없고 주소로만 열림). 같은 질문을 두 모델(Qwen·Gemma)에 동시에 보내 답과 생각 과정, 응답 시간을 나란히 봅니다. 모델은 `.env`의 `LLM_MODELS=custom:qwen,custom:gemma`와 `LLM_CUSTOM_<이름>_BASE_URL/_API_KEY/_MODEL`을 읽습니다(주소·키는 `.env`에만, 레포에 올리지 않음). `LLM_FAKE=1`이면 가짜 답이 나옵니다.
+- **custom: 모델 호출 한도:** OpenRouter 무료 한도(하루 45회)와 따로 `LLM_CUSTOM_DAILY_LIMIT`(기본 200)을 셉니다. OpenRouter 모델은 계속 무료 모델만 씁니다(CLAUDE.md 6번 예외 D-069).
+- **Agora(A2A) 연동:** 기본은 꺼짐입니다(`.env`의 `A2A_ENABLED=0`). 켜면 에이전트 서버가 Agora 메시지를 받아 읽기 전용 에이전트(A-05)가 설계 문서와 소스를 근거로 답합니다. 켜는 법: `.env`의 `A2A_ENABLED=1`, `AGORA_URL`, `AGORA_HANDLE`, `AGORA_TOKEN`, `OWNER_HANDLE`을 채우고 에이전트 서버를 다시 켠 뒤 `cd agent; ..\.venv\Scripts\python -m cs_agent.a2a_listener`. 설계는 `docs/01-설계/a2a-연동.md`.
+
 ## 진짜 LLM과 비상 계획
 
 - LLM은 OpenRouter 무료 모델만 씁니다. `openrouter/free`는 호출마다 무료 모델을 무작위로 골라서 결과가 모델 운에 따라 달라지므로, **발표에는 모델을 고정**합니다. `.env`의 `LLM_MODELS=기본모델:free,예비모델:free`(쉼표 2개)로 정하고, 정해진 모델은 `docs/01-설계/결정-기록.md`에 있습니다.
