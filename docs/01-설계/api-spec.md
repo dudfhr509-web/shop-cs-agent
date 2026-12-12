@@ -120,7 +120,7 @@
   "order": { "order_no": "ORD-20261211-0007", "status": "delivered", "items": [], "total_amount": 31000, "paid_at": "...", "shipped_at": "...", "delivered_at": "..." },
   "return": { "...": "Return 또는 null" },
   "evidence": { "days_since_delivery": 3, "within_7_days": true, "reason": "defective", "default_fee_payer": "seller" },
-  // evidence.risk_matches(D-064): 문의에 위험 표현이 걸렸으면 [{"type":"legal_threat","pattern":"경찰","snippet":"…경찰서 앞 주소로…"}], 없으면 키 없음 또는 []. 화면은 경고 띠 아래에 "걸린 표현: 경찰 — …경찰서 앞 주소로…"로 표시
+  // evidence.risk_matches(D-064): 문의에 위험 표현이 걸렸으면 [{"type":"legal_threat","pattern":"경찰에 신고","snippet":"…안 오면 경찰에 신고할 거예요…"}], 없으면 키 없음 또는 []. 화면은 경고 띠 아래에 "걸린 표현: 경찰 — …경찰서 앞 주소로…"로 표시
   "action": { "return_no": "RT-1209-0007", "order_no": "ORD-20261211-0007", "items": [ { "order_item_id": 301, "quantity": 1 } ], "reason": "defective", "judgement": "defective", "fee_payer": "seller" },
   "planned_steps": ["반품 RT-1209-0007 확정(배송비 판매자 부담)", "회수 접수", "고객 답변 발송(TPL_RETURN_CONFIRMED)", "문자 발송(SMS_PICKUP_SCHEDULED)"],
   "draft_reply": "김하늘님, 주문 ORD-20261211-0007 반품 접수가 완료되었습니다. …",

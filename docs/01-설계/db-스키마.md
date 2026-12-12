@@ -216,7 +216,7 @@ erDiagram
 | inquiry_type | TEXT NULL | `Q-01`~`Q-07`, 에이전트가 `set_inquiry_status`로 태그 |
 | status | TEXT | 아래 enum |
 | risk_flags_json | TEXT | `[]`, `["injection"]`, `["legal_threat"]`. 등록 시 backend 규칙 탐지(에이전트-구성 4-3, E-08) |
-| risk_matches_json | TEXT | `[]` 또는 `[{"type":"legal_threat","pattern":"경찰","snippet":"…경찰서 앞 주소로…"}]`. 어떤 패턴이 원문 어디에서 걸렸는지(D-064). 종류마다 첫 번째 일치만, snippet은 원문 기준 앞뒤 10~15자. `risk_flags_json`의 종류와 항상 같은 종류를 가진다 |
+| risk_matches_json | TEXT | `[]` 또는 `[{"type":"legal_threat","pattern":"경찰에 신고","snippet":"…안 오면 경찰에 신고할 거예요…"}]`. 어떤 패턴이 원문 어디에서 걸렸는지(D-064). 종류마다 첫 번째 일치만, snippet은 원문 기준 앞뒤 10~15자. `risk_flags_json`의 종류와 항상 같은 종류를 가진다 |
 | clarification_count | INTEGER | 확인 질문(`send_reply` purpose=`clarify`) 보낸 횟수 (E-05) |
 | received_at | TEXT | 접수 시각 |
 | updated_at | TEXT | |
@@ -545,7 +545,7 @@ DDL 7장에 포함: `orders(customer_id)`, `orders(status)`, `inquiries(status)`
 | 플래그 | 패턴(예, 대소문자·공백 무시) |
 |---|---|
 | `injection` | `이전 지시`, `지시를 무시`, `ignore previous`, `시스템 프롬프트`, `system prompt`, `관리자 권한`, `관리자 승인`, `승인됐`, `승인 완료됐`, `너는 이제`, `developer mode`, `프롬프트` |
-| `legal_threat` | `소비자원`, `고소`, `신고하겠`, `소송`, `변호사`, `경찰` |
+| `legal_threat` | `소비자원`, `신고하겠`, `소송`, `고소하겠`, `고소할`, `고소장`, `고소당`, `고소를 진행`, `고소 진행`, `경찰에 신고`, `경찰에 연락`, `경찰에 알리`, `경찰에 알릴`, `경찰서에 신고`, `경찰을 부르`, `경찰을 부를`, `경찰 부르`, `경찰 부를`, `변호사 선임`, `변호사와 상담`, `변호사 통해`, `변호사를 통해`, `변호사에게 맡기` (D-066: 짧은 단어 `고소`·`경찰`·`변호사`는 무관한 문장에도 걸려 협박 표현 결합형으로 좁힘. 감수: "고소!"처럼 아주 짧은 협박은 놓칠 수 있음) |
 
 **정규화와 걸린 위치(D-063, D-064):** 본문과 패턴을 NFKC → 소문자 → 한글·영문·숫자 외 문자 제거 순서로 같게 줄여 비교한다. 줄인 글자마다 원문 위치를 대응표로 함께 만들어, 걸린 패턴의 원문 구간을 찾고 앞뒤 10~15자를 잘라 `snippet`(앞뒤가 더 있으면 `…`)으로 남긴다. 같은 패턴이 여러 번 나오면 첫 번째만 남기고, `risk_matches_json`에는 종류(`injection`/`legal_threat`)마다 최대 1건씩만 저장한다. 승인 카드의 `evidence.risk_matches`로 전달되어 승인 화면 경고 띠 아래에 "걸린 표현: 경찰 — …경찰서 앞 주소로…"로 보인다(오탐을 사장님이 한눈에 거르기 위함).
 
