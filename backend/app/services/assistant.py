@@ -34,11 +34,11 @@ def _int_env(name, default):
 
 def budget(conn, user_id: int, role: str) -> dict:
     today = clock.real_now().date().isoformat()  # LLM 사용량은 실제 날짜
-    used = db.one(conn, "SELECT COUNT(*) n FROM llm_calls WHERE agent = 'A-04' AND kst_date = ?", (today,))["n"]
+    used = db.one(conn, "SELECT COUNT(*) n FROM llm_calls WHERE agent = 'A-04' AND provider = 'openrouter' AND kst_date = ?", (today,))["n"]
     out = {"assistant_used": used, "assistant_limit": _int_env("ASSISTANT_DAILY_LIMIT", 12), "my_used": None,
            "my_limit": None, "fake_mode": config.env("LLM_FAKE") == "1"}
     if role == "staff":
-        out["my_used"] = db.one(conn, "SELECT COUNT(*) n FROM llm_calls WHERE agent = 'A-04' AND kst_date = ? AND user_id = ?",
+        out["my_used"] = db.one(conn, "SELECT COUNT(*) n FROM llm_calls WHERE agent = 'A-04' AND provider = 'openrouter' AND kst_date = ? AND user_id = ?",
                                 (today, user_id))["n"]
         out["my_limit"] = _int_env("ASSISTANT_STAFF_DAILY_LIMIT", 6)
     return out

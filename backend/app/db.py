@@ -32,6 +32,38 @@ def migrate(conn) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(inquiries)")}
     if "risk_matches_json" not in cols:  # D-064
         conn.execute("ALTER TABLE inquiries ADD COLUMN risk_matches_json TEXT NOT NULL DEFAULT '[]'")
+    _migrate_llm_calls(conn)
+
+
+_LLM_CALLS_DDL = """CREATE TABLE llm_calls_new (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent TEXT NOT NULL DEFAULT 'A-01' CHECK (agent IN ('A-01','A-04','A-05')),
+  is_reserve INTEGER NOT NULL DEFAULT 0,
+  run_id INTEGER REFERENCES agent_runs(id),
+  inquiry_id INTEGER REFERENCES inquiries(id),
+  turn_id INTEGER REFERENCES assistant_turns(id),
+  user_id INTEGER REFERENCES users(id),
+  model TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'openrouter' CHECK (provider IN ('openrouter','custom')),
+  kst_date TEXT NOT NULL,
+  result TEXT NOT NULL DEFAULT 'reserved' CHECK (result IN ('reserved','ok','error','rate_limited')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+)"""
+
+
+def _migrate_llm_calls(conn) -> None:
+    """D-074: agent CHECK에 A-05, provider 컬럼(openrouter|custom). CHECK는 ALTER로 못 바꿔 표를 새로 만들어 옮긴다."""
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'llm_calls'").fetchone()
+    if not row or ("'A-05'" in row[0] and "provider" in row[0]):
+        return
+    conn.executescript(
+        "BEGIN;\n" + _LLM_CALLS_DDL + ";\n"
+        "INSERT INTO llm_calls_new(id, agent, is_reserve, run_id, inquiry_id, turn_id, user_id, model, provider, kst_date, result, "
+        "created_at, updated_at) SELECT id, agent, is_reserve, run_id, inquiry_id, turn_id, user_id, model, "
+        "CASE WHEN model LIKE 'custom:%' THEN 'custom' ELSE 'openrouter' END, kst_date, result, created_at, updated_at FROM llm_calls;\n"
+        "DROP TABLE llm_calls;\nALTER TABLE llm_calls_new RENAME TO llm_calls;\n"
+        "CREATE INDEX IF NOT EXISTS idx_llm_calls_date ON llm_calls(kst_date);\nCOMMIT;")
 
 
 @contextmanager

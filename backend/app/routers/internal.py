@@ -173,6 +173,7 @@ def patch_assistant_turn(turn_id: int, body: TurnPatch):
 class LlmReserveIn(BaseModel):
     run_id: int | None = None
     turn_id: int | None = None
+    external: bool = False  # A-05 외부 응대(문의·비서 턴이 아님)
     model: str = Field(min_length=1, max_length=200)
 
 
@@ -186,8 +187,9 @@ def _limit(name: str, default: int) -> int:
 @router.post("/llm-calls")
 def reserve_llm_call(body: LlmReserveIn):
     """실제 LLM 호출 1회 예약. KST 실제 날짜 기준, 예약하면 결과와 무관하게 1회로 센다. 몫끼리 빌려 쓰지 않는다."""
-    if (body.run_id is None) == (body.turn_id is None):
-        raise validation("run_id 또는 turn_id 중 하나만 보내 주세요.", {"run_id": "one_of", "turn_id": "one_of"})
+    if (body.run_id is not None) + (body.turn_id is not None) + bool(body.external) != 1:
+        raise validation("run_id, turn_id, external 중 하나만 보내 주세요.",
+                         {"run_id": "one_of", "turn_id": "one_of", "external": "one_of"})
     real = clock.real_now()
     today = real.date().isoformat()
     with db.session(write=True) as conn:
@@ -197,11 +199,14 @@ def reserve_llm_call(body: LlmReserveIn):
             if not r:
                 raise not_found("run을 찾을 수 없습니다.", {"run_id": body.run_id})
             agent, is_reserve, inquiry_id = "A-01", r["trigger"] == "reprocess", r["inquiry_id"]
-        else:
+        elif body.turn_id is not None:
             t = db.one(conn, "SELECT * FROM assistant_turns WHERE id = ?", (body.turn_id,))
             if not t:
                 raise not_found("비서 턴을 찾을 수 없습니다.", {"turn_id": body.turn_id})
             agent, is_reserve, user_id = "A-04", False, t["user_id"]
+        else:
+            agent, is_reserve = "A-05", False
+        custom = body.model.startswith("custom:")  # 개인 엔드포인트는 OpenRouter 한도와 따로 센다(D-074)
 
         total_limit = _limit("LLM_DAILY_LIMIT", 45)
         agent_limit = _limit("AGENT_DAILY_LIMIT", 30)
@@ -209,12 +214,24 @@ def reserve_llm_call(body: LlmReserveIn):
         staff_limit = _limit("ASSISTANT_STAFF_DAILY_LIMIT", 6)
         reserve_limit = max(total_limit - agent_limit - assistant_limit, 0)
 
-        def count(where: str = "", params: tuple = ()):
-            return db.one(conn, f"SELECT COUNT(*) n FROM llm_calls WHERE kst_date = ?{where}", (today, *params))["n"]
+        def count(where: str = "", params: tuple = (), provider: str = "openrouter"):
+            return db.one(conn, f"SELECT COUNT(*) n FROM llm_calls WHERE kst_date = ? AND provider = ?{where}",
+                          (today, provider, *params))["n"]
 
-        total = count()
-        checks = [("daily_limit", total, total_limit)]
-        if agent == "A-01" and not is_reserve:
+        if custom:
+            custom_limit = _limit("LLM_CUSTOM_DAILY_LIMIT", 200)
+            used = count(provider="custom")
+            if used >= custom_limit:
+                return {"allowed": False, "reason": "custom_daily_limit", "used_today": used, "limit": custom_limit}
+            checks, total, total_limit = [], used, custom_limit
+        else:
+            total = count()
+            checks = [("daily_limit", total, total_limit)]
+        if custom:
+            pass  # 개인 엔드포인트는 custom 한도만 본다
+        elif agent == "A-05":
+            checks.append(("external_limit", count(" AND agent = 'A-05'"), _limit("EXTERNAL_DAILY_LIMIT", 10)))
+        elif agent == "A-01" and not is_reserve:
             checks.append(("agent_limit", count(" AND agent = 'A-01' AND is_reserve = 0"), agent_limit))
         elif agent == "A-01":
             checks.append(("reserve_limit", count(" AND agent = 'A-01' AND is_reserve = 1"), reserve_limit))
@@ -226,14 +243,15 @@ def reserve_llm_call(body: LlmReserveIn):
             if used >= limit:
                 return {"allowed": False, "reason": reason, "used_today": used, "limit": limit}
         paused_key = "agent_paused_date" if agent == "A-01" else "assistant_paused_date"
-        if db.get_setting(conn, paused_key) == today:
+        if agent != "A-05" and not custom and db.get_setting(conn, paused_key) == today:
             return {"allowed": False, "reason": "paused", "used_today": total, "limit": total_limit}
 
         now = clock.iso(real)
         cid = conn.execute(
-            "INSERT INTO llm_calls(agent, is_reserve, run_id, inquiry_id, turn_id, user_id, model, kst_date, result, created_at, "
-            "updated_at) VALUES (?,?,?,?,?,?,?,?, 'reserved', ?, ?)",
-            (agent, int(is_reserve), body.run_id, inquiry_id, body.turn_id, user_id, body.model, today, now, now)).lastrowid
+            "INSERT INTO llm_calls(agent, is_reserve, run_id, inquiry_id, turn_id, user_id, model, provider, kst_date, result, "
+            "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?, 'reserved', ?, ?)",
+            (agent, int(is_reserve), body.run_id, inquiry_id, body.turn_id, user_id, body.model,
+             "custom" if custom else "openrouter", today, now, now)).lastrowid
         return {"allowed": True, "call_id": cid, "agent": agent, "is_reserve": is_reserve, "used_today": total + 1,
                 "limit": total_limit}
 

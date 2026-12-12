@@ -279,13 +279,14 @@ CREATE TABLE IF NOT EXISTS tool_calls (
 
 CREATE TABLE IF NOT EXISTS llm_calls (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  agent TEXT NOT NULL DEFAULT 'A-01' CHECK (agent IN ('A-01','A-04')),
+  agent TEXT NOT NULL DEFAULT 'A-01' CHECK (agent IN ('A-01','A-04','A-05')),
   is_reserve INTEGER NOT NULL DEFAULT 0,
   run_id INTEGER REFERENCES agent_runs(id),
   inquiry_id INTEGER REFERENCES inquiries(id),
   turn_id INTEGER REFERENCES assistant_turns(id),
   user_id INTEGER REFERENCES users(id),
   model TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'openrouter' CHECK (provider IN ('openrouter','custom')),
   kst_date TEXT NOT NULL,
   result TEXT NOT NULL DEFAULT 'reserved' CHECK (result IN ('reserved','ok','error','rate_limited')),
   created_at TEXT NOT NULL,

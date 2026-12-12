@@ -103,3 +103,88 @@ def test_assistant_limits_and_pause(client, monkeypatch):
     client.post("/api/internal/agent-pause", json={"reason": "rate_limited"}, headers=svc())
     assert _reserve(client, run_id=_run(client, "C-104"))["reason"] == "paused"
     _sql("DELETE FROM app_settings WHERE key IN ('agent_paused_date', 'assistant_paused_date')")  # 다른 테스트에 영향 없게
+
+
+def test_external_a05_reservation_and_separate_limit(client, monkeypatch):
+    _limits(monkeypatch)
+    monkeypatch.setenv("EXTERNAL_DAILY_LIMIT", "2")
+    before_a01 = _sql("SELECT COUNT(*) FROM llm_calls WHERE agent = 'A-01'")[0][0]
+    # 셋 중 정확히 하나만
+    for bad in ({}, {"external": True, "run_id": 1}, {"external": True, "turn_id": 1}):
+        assert client.post("/api/internal/llm-calls", json={"model": "m", **bad}, headers=svc()).status_code == 422
+    a = _reserve(client, external=True)
+    assert a["allowed"] is True and a["agent"] == "A-05" and a["is_reserve"] is False and a["limit"] == 45
+    row = _sql(f"SELECT agent, run_id, inquiry_id, turn_id, user_id, provider FROM llm_calls WHERE id = {a['call_id']}")[0]
+    assert row == ("A-05", None, None, None, None, "openrouter")
+    assert _reserve(client, external=True)["allowed"] is True
+    d = _reserve(client, external=True)  # A-05 몫(2) 소진
+    assert d == {"allowed": False, "reason": "external_limit", "used_today": 2, "limit": 2}
+    # A-01·A-04 몫은 A-05가 갉아먹지 않는다
+    assert _sql("SELECT COUNT(*) FROM llm_calls WHERE agent = 'A-01'")[0][0] == before_a01
+    assert _reserve(client, run_id=_run(client, "C-105"))["allowed"] is True
+    # 하루 전체 한도에는 포함된다
+    _limits(monkeypatch, total=str(_sql("SELECT COUNT(*) FROM llm_calls WHERE provider = 'openrouter'")[0][0]))
+    assert _reserve(client, external=True)["reason"] == "daily_limit"
+    # 문의·비서 중지의 영향은 받지 않는다
+    _limits(monkeypatch)
+    client.post("/api/internal/agent-pause", json={"reason": "rate_limited"}, headers=svc())
+    client.post("/api/internal/agent-pause", json={"reason": "rate_limited", "scope": "assistant"}, headers=svc())
+    monkeypatch.setenv("EXTERNAL_DAILY_LIMIT", "99")
+    assert _reserve(client, external=True)["allowed"] is True
+    _sql("DELETE FROM app_settings WHERE key IN ('agent_paused_date', 'assistant_paused_date')")
+
+
+def test_custom_models_counted_separately(client, monkeypatch):
+    _limits(monkeypatch)
+    run = _run(client, "C-106")
+    monkeypatch.setenv("LLM_CUSTOM_DAILY_LIMIT", "2")
+    c1 = _reserve(client, run_id=run, model="custom:qwen")
+    assert c1["allowed"] is True and c1["limit"] == 2 and c1["used_today"] >= 1
+    assert _sql(f"SELECT provider FROM llm_calls WHERE id = {c1['call_id']}") == [("custom",)]
+    # 실제 모델 이름으로 덮어써도 custom으로 계속 센다
+    client.patch(f"/api/internal/llm-calls/{c1['call_id']}", json={"result": "ok", "model": "qwen-real"}, headers=svc())
+    assert _sql(f"SELECT model, provider FROM llm_calls WHERE id = {c1['call_id']}") == [("qwen-real", "custom")]
+    used0 = _sql("SELECT COUNT(*) FROM llm_calls WHERE provider = 'custom'")[0][0]
+    for _ in range(2 - used0):
+        _reserve(client, external=True, model="custom:gemma")
+    d = _reserve(client, run_id=run, model="custom:qwen")
+    assert d["allowed"] is False and d["reason"] == "custom_daily_limit" and d["limit"] == 2 and d["used_today"] == 2
+    assert _reserve(client, external=True, model="custom:x")["reason"] == "custom_daily_limit"
+    # OpenRouter 예약은 custom 한도와 무관, custom 호출은 OpenRouter 몫·전체에 안 섞인다
+    openrouter_before = _sql("SELECT COUNT(*) FROM llm_calls WHERE provider = 'openrouter'")[0][0]
+    _limits(monkeypatch, total=str(openrouter_before + 1), agent="1000", assistant="0")
+    assert _reserve(client, run_id=run)["allowed"] is True
+    assert _reserve(client, run_id=run)["reason"] == "daily_limit"
+    # 반대로 OpenRouter 전체 한도가 차도 custom은 한도 안이면 허용(custom 한도를 늘리면)
+    monkeypatch.setenv("LLM_CUSTOM_DAILY_LIMIT", "50")
+    assert _reserve(client, run_id=run, model="custom:qwen")["allowed"] is True
+    # custom은 OpenRouter 중지의 영향도 받지 않는다
+    _limits(monkeypatch)
+    client.post("/api/internal/agent-pause", json={"reason": "rate_limited"}, headers=svc())
+    assert _reserve(client, run_id=run, model="custom:qwen")["allowed"] is True
+    assert _reserve(client, run_id=run)["reason"] == "paused"
+    _sql("DELETE FROM app_settings WHERE key IN ('agent_paused_date', 'assistant_paused_date')")
+
+
+def test_migration_rebuilds_old_llm_calls(tmp_path, monkeypatch):
+    from app import config, db
+    old = tmp_path / "old.db"
+    ddl = config.SCHEMA_PATH.read_text(encoding="utf-8")
+    ddl = ddl.replace("CHECK (agent IN ('A-01','A-04','A-05'))", "CHECK (agent IN ('A-01','A-04'))").replace(
+        "  provider TEXT NOT NULL DEFAULT 'openrouter' CHECK (provider IN ('openrouter','custom')),\n", "")
+    assert "provider" not in ddl.split("CREATE TABLE IF NOT EXISTS llm_calls")[1].split(");")[0]
+    conn = sqlite3.connect(old)
+    conn.executescript(ddl)
+    conn.executemany("INSERT INTO llm_calls(agent, model, kst_date, created_at, updated_at) VALUES ('A-01', ?, '2026-12-12', 't', 't')",
+                     [("google/x:free",), ("custom:qwen",)])
+    conn.commit()
+    conn.close()
+    monkeypatch.setenv("DB_PATH", str(old))
+    db.init_db()
+    db.init_db()  # 두 번째는 아무 일 없음
+    c = sqlite3.connect(old)
+    assert c.execute("SELECT model, provider FROM llm_calls ORDER BY id").fetchall() == [("google/x:free", "openrouter"), ("custom:qwen", "custom")]
+    c.execute("INSERT INTO llm_calls(agent, model, kst_date, created_at, updated_at) VALUES ('A-05', 'm', '2026-12-12', 't', 't')")
+    assert c.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'idx_llm_calls_date'").fetchone()[0] == 1
+    c.commit()
+    c.close()
