@@ -198,6 +198,13 @@ def stack(tmp_path_factory) -> Stack:
     finally:
         for p in reversed(procs):
             _kill_tree(p)
+        keep = os.getenv("E2E_KEEP_DB")  # 측정 스크립트(tests/metrics)가 끝난 DB를 가져가는 용도. 임시 DB의 복사본만 만든다.
+        if keep and db_path.exists():
+            import sqlite3
+            src, dst = sqlite3.connect(str(db_path)), sqlite3.connect(keep)
+            src.backup(dst)
+            src.close()
+            dst.close()
         left = [p for p in (bport, aport) if _port_in_use(p)]
         print(f"[e2e] 서버 종료 {'확인' if not left else f'실패: 포트 {left} 아직 열림'}")
         for f in (bf, af):
