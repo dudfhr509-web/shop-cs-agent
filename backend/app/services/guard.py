@@ -101,6 +101,71 @@ def detect_risk_matches(body: str) -> list[dict]:
     return out
 
 
+# ---- 금액 표기 인식(D-067) -------------------------------------------------------------------------
+# 숫자+원(AMOUNT_RE) 외에 한글·혼합 표기(3만 5천원, 십만원, 만원)와 통화 표기(₩10,000, 10,000 KRW, 10000won)를 정수 원으로 바꾼다.
+# 원·₩·KRW·won이 붙은 경우만 금액으로 본다. 모호하면(순수 한자어 숫자+원: 사원·삼원색·일원, 범위 안내) 잡지 않는다.
+_KD = {"일": 1, "이": 2, "삼": 3, "사": 4, "오": 5, "육": 6, "칠": 7, "팔": 8, "구": 9}
+_UNIT = {"십": 10, "백": 100, "천": 1000, "만": 10_000, "억": 100_000_000}
+_ITEM = r"(?:\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구]|[십백천만억])"
+_EXPR = rf"{_ITEM}(?:(?<![일이삼사오육칠팔구]) ?{_ITEM}|{_ITEM})*"
+_CUR_SUFFIX = r"(?: ?(?:원|(?i:krw)(?![a-z])|(?i:won)(?![a-z])))"
+_CUR_PREFIX = r"(?:[₩￦] ?|(?i:krw) ?)"
+KO_AMOUNT_RE = re.compile(rf"(?<![\d,.])(?:{_CUR_PREFIX}(?P<pre>{_EXPR})(?: ?원)?|(?P<suf>{_EXPR}){_CUR_SUFFIX})")
+RANGE_AFTER_RE = re.compile(r"\s?(?:대|이하|이상|미만|초과|안팎)")
+
+
+def _parse_amount(expr: str) -> int | None:
+    """'3만 5천'→35000, '십만'→100000, '10,000'→10000. 해석이 안 되거나 순수 한자어 숫자(단위 없음)면 None."""
+    toks = re.findall(r"\d[\d,]*(?:\.\d+)?|[일이삼사오육칠팔구]|[십백천만억]", expr)
+    if not toks:
+        return None
+    total = section = 0.0
+    cur, prev_kd, has_unit, has_kd = None, False, False, False
+    for t in toks:
+        if t[0].isdigit():
+            if cur is not None:
+                return None
+            cur, prev_kd = float(t.replace(",", "")), False
+        elif t in _KD:
+            if cur is not None:
+                return None
+            cur, prev_kd, has_kd = float(_KD[t]), True, True
+        else:
+            has_unit = True
+            u = _UNIT[t]
+            if u in (10, 100, 1000):
+                section += (cur if cur is not None else 1) * u
+            else:
+                val = (section + (cur or 0)) or 1
+                total += val * u
+                section = 0
+            cur, prev_kd = None, False
+    total += section + (cur or 0)
+    if has_kd and not has_unit:
+        return None
+    return int(round(total))
+
+
+def extract_amounts(body: str) -> list[tuple[int, tuple[int, int]]]:
+    """금액 표기를 (정수 원, 원문 구간)으로 돌려준다. 숫자+원과 새 표기를 함께 다루고 겹치면 긴 쪽만 남긴다."""
+    found: list[tuple[int, tuple[int, int]]] = []
+    for m in KO_AMOUNT_RE.finditer(body):
+        expr = m.group("pre") if m.group("pre") is not None else m.group("suf")
+        start = m.start("pre") if m.group("pre") is not None else m.start("suf")
+        if not expr[0].isdigit() and start > 0 and "가" <= body[start - 1] <= "힣":
+            continue  # 한글 단어 속("제천원룸", "사만원")
+        if RANGE_AFTER_RE.match(body, m.end()):
+            continue  # '3만원대', '1만원 이하' 같은 범위 안내
+        v = _parse_amount(expr)
+        if v:
+            found.append((v, m.span()))
+    for m in AMOUNT_RE.finditer(body):
+        v = int(m.group(1).replace(",", ""))
+        if v and not any(a <= m.start() and m.end() <= b for _, (a, b) in found):
+            found.append((v, m.span()))
+    return found
+
+
 def _walk(obj, nums: set, dates: set):
     if isinstance(obj, bool) or obj is None:
         return
@@ -147,8 +212,7 @@ def check_reply(conn, inquiry, body: str) -> list[str]:
     reasons: list[str] = []
     nums, dates, refund_amounts = tool_facts(conn, inquiry["id"])
 
-    amounts = [int(m.group(1).replace(",", "")) for m in AMOUNT_RE.finditer(body)]
-    amounts = [a for a in amounts if a > 0]
+    amounts = sorted({v for v, _ in extract_amounts(body)})
     if any(a not in nums and a not in policy.POLICY_AMOUNTS for a in amounts):
         reasons.append("amount_not_in_tool_results")
     if any(a in refund_amounts for a in amounts):
