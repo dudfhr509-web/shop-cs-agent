@@ -504,9 +504,9 @@ function build() {
     summary: '고객 문의에 위법 위협 표현이 있어 자동 처리를 멈췄습니다. 대표가 문구를 확인한 뒤 직접 응대하세요.',
     inquiry: { id: 7, channel: 'talktalk', body: q7.body, received_at: q7.received_at, has_attachment: false, attachment_note: null },
     customer: { id: 104, name: mask('최하린') }, order: null, return: null,
-    evidence: { kv: [['위험 플래그', 'legal_threat']], risk_matches: RM7 },
+    evidence: { risk_matches: RM7 },
     action: { reply_body: d7, promises: [], order_no: null }, planned_steps: ['확인한 문장으로 고객 답변 발송'],
-    draft_reply: d7, warnings: ['위법 위협 표현 감지(경찰)'], editable_fields: ['reply_body'],
+    draft_reply: d7, warnings: ['legal_threat'], editable_fields: ['reply_body'],
     reject_reasons: [{ code: 'manual', label: '사람이 직접 처리', template_id: null }],
     created_by: 'agent', created_at: T('2026-12-09T10:21:00'), inquiry_id: 7, order_no: null });
 

@@ -1,0 +1,12 @@
+// 위험·경고 코드의 한글 라벨(한 곳에서 관리). 승인 카드 warnings, 문의 risk_flags, 걸린 표현 종류가 모두 이 상수를 쓴다.
+// 코드 출처: api-spec/db-스키마 warnings_json, backend guard(risk_flags: injection|legal_threat).
+export const RISK_LABEL: Record<string, string> = {
+  injection_suspected: '인젝션 의심', injection: '인젝션 의심',
+  legal_threat: '위법 위협',
+  policy_exception: '정책 예외',
+  amount_exceeds_paid: '결제 금액 초과',
+  state_changed: '상태 변경',
+};
+export const riskLabel = (code: string) => RISK_LABEL[code] || '확인 필요';
+// 알 수 없는 코드는 '확인 필요'로 보이고, 원문 코드는 title 툴팁에 남긴다.
+export const riskTitle = (code: string) => (RISK_LABEL[code] ? code : `원문 코드: ${code}`);

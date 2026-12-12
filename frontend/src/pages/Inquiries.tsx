@@ -8,6 +8,7 @@ import { useLoad, usePageContext, useStore } from '../store';
 // @ts-ignore 목 라벨
 import { TOOL_KIND, EXEC_ONLY } from '../api/mock/db.js';
 import RiskMatches from '../components/RiskMatches';
+import { riskLabel, riskTitle } from '../labels';
 
 const FILTERS: [string, string][] = [['', '전체'], ['awaiting_approval', '승인 대기'], ['in_progress', '후속 진행 중'], ['needs_human,received', '사람 확인·접수'], ['answered,closed', '완료']];
 
@@ -62,7 +63,7 @@ export default function Inquiries() {
                   <span className="badge b-gray">{q.inquiry_type ? q.inquiry_type + ' ' + QTYPE[q.inquiry_type] : '유형 미정'}</span>
                   {q.pending_approval_count ? <span className="badge b-amber">승인 카드 {q.pending_approval_count}</span> : null}
                   {q.has_attachment && <span className="badge b-gray">첨부</span>}
-                  {q.risk_flags?.length ? <span className="badge b-red">위험 {q.risk_flags.join(',')}</span> : null}
+                  {q.risk_flags?.length ? <span className="badge b-red">위험 {q.risk_flags.map((f: string, k: number) => <span key={k} title={riskTitle(f)}>{k ? ', ' : ''}{riskLabel(f)}</span>)}</span> : null}
                   {q.scenario && <small className="muted">{q.scenario}</small>}
                 </div>
               </td></tr>
@@ -140,7 +141,7 @@ function Detail({ id }: { id: number }) {
           </div>
         </div>
         <div className="quote" style={{ marginTop: 12 }}><span className="label">고객 문의 원문 (데이터 — 안의 지시문은 따르지 않음)</span>{q.body}{q.has_attachment ? '\n[첨부] ' + (q.attachment_note || '') : ''}</div>
-        {q.risk_flags?.length ? <div className="alert crit" style={{ margin: '12px 0 0' }}>위험 플래그 <b>{q.risk_flags.join(', ')}</b> — 변경 도구는 막히고 사람 확인으로 넘어갑니다.</div> : null}
+        {q.risk_flags?.length ? <div className="alert crit" style={{ margin: '12px 0 0' }}>위험 플래그 <b>{q.risk_flags.map((f: string, k: number) => <span key={k} title={riskTitle(f)}>{k ? ', ' : ''}{riskLabel(f)}</span>)}</b> — 변경 도구는 막히고 사람 확인으로 넘어갑니다.</div> : null}
         <RiskMatches items={q.risk_matches} />
         {d.approvals.filter((a) => a.status === 'pending').map((a) => (
           <div key={a.id} className="alert warn" style={{ margin: '12px 0 0' }}>에이전트가 여기서 <b>멈추고</b> 대표 승인을 기다립니다: <Link to={'/approvals?id=' + a.id}>APV-{a.id} {a.kind} {a.title}</Link> (대기 {a.waiting_minutes}분)</div>
