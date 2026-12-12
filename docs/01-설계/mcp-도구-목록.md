@@ -352,8 +352,9 @@ cs_mcp 하나가 프로필에 따라 **다른 도구 목록**을 노출한다. �
 | `risk_flagged` | 문의 `risk_flags`에 `injection`이 있음(내용과 무관하게 자동 발송 금지) |
 | `legal_threat` | 문의 `risk_flags`에 `legal_threat`가 있음 → 카드 없이 문의 `needs_human` |
 | `address_change_not_final` | 이 문의의 주문이 `relabel_required=1`인데 본문에 "변경되었/변경했/변경 완료/변경해 드렸" 등 완료 표현이 있음(D-017. 완료 안내는 `relabel-done`이 보냄) |
-| `foreign_script_in_reply` | 본문에 한자(CJK)·일본어 가나가 있음(D-079. 영문 알파벳은 검사 안 함) |
+| `foreign_script_in_reply` | 본문에 한글·영문·숫자·기호가 아닌 문자 체계(한자·가나·키릴·그리스·아랍·태국 등)가 있음(D-079, D-080에서 확장) |
 | `degenerate_repeat` | 같은 단어·구(1~4단어)가 3번 이상 연속 반복됨(D-079. 구두점 무시, 숫자만 있는 토큰 제외) |
+| `english_word_in_reply` | 한글 문장 속 영문 단어(4글자 이상)가 도구 호출·결과, 같은 고객의 문의 본문·첨부 메모, 주문 상품명·옵션명에 없음(D-080. 3글자 이하·전부 대문자·코드형·URL 제외) |
 
 - 차단 시: `messages`(status `blocked`) 저장 → `legal_threat` 외에는 **AP-06 카드 자동 생성**(created_by `system`, `draft_reply` = 이 본문, warnings에 사유) → 문의 `awaiting_approval`.
 - `purpose=clarify`: 문의 `clarification_count`가 이미 1 이상이면 409 `PRECONDITION`(E-05: 두 번째 확인 질문은 `needs_human`). 성공 시 +1.
