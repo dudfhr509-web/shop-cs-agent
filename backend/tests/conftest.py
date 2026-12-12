@@ -22,6 +22,7 @@ os.environ["SEED_PASSWORD"] = PASSWORD
 os.environ["APP_NOW"] = ""
 os.environ["AGENT_URL"] = "http://127.0.0.1:9"
 os.environ["LLM_FAKE"] = "1"
+os.environ["DUPLICATE_WINDOW_MIN"] = "0"  # 중복 감지는 test_intake에서만 켠다(시나리오 테스트가 같은 문의를 되풀이 등록)
 for _k in ("ASSISTANT_DAILY_LIMIT", "ASSISTANT_STAFF_DAILY_LIMIT", "ASSISTANT_MAX_LLM_CALLS"):
     os.environ[_k] = ""  # 기본값(12·6·3)으로 테스트. .env 값에 흔들리지 않게
 

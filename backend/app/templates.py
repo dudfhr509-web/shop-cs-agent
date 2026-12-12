@@ -28,6 +28,7 @@ TEMPLATES = {
         "포장된 상품의 송장도 새 주소로 교체를 마쳤습니다. 감사합니다."
     ),
     "TPL_HANDOFF_ACK": "문의 남겨 주셔서 감사합니다. 확인 후 답변드릴게요. {contact_text}",
+    "TPL_CLOSING_ACK": "도움이 되었다니 다행입니다. 더 필요한 점이 있으면 편하게 남겨 주세요.",
     "SMS_PICKUP_SCHEDULED": (
         "[" + STORE_NAME + "] 주문 {order_no}의 반품 회수가 {pickup_date} 예정입니다({carrier}). "
         "상품을 포장해 두시면 기사님이 방문합니다."

@@ -4,11 +4,11 @@ from typing import Literal
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 
-from .. import auth, clock, db
-from ..common import (approval_summary, csv, in_clause, inquiry_obj, log_obj, mask_phone, message_obj, order_obj,
-                      page_params, return_obj, run_obj, tool_call_obj)
+from .. import auth, clock, db, templates
+from ..common import (add_log, add_message, approval_summary, csv, in_clause, inquiry_obj, log_obj, mask_phone, message_obj, order_obj,
+                      page_params, reply_channel, return_obj, run_obj, tool_call_obj)
 from ..errors import not_found
-from ..services import agent_client, guard
+from ..services import agent_client, guard, intake
 
 router = APIRouter(prefix="/api", tags=["inquiries"], dependencies=[Depends(auth.seller)])
 
@@ -63,15 +63,42 @@ def create_inquiry_for(body: InquiryIn, order_id: int | None = None):
         if body.parent_inquiry_id and not db.one(conn, "SELECT id FROM inquiries WHERE id = ?", (body.parent_inquiry_id,)):
             raise not_found("앞 문의를 찾을 수 없습니다.", {"parent_inquiry_id": body.parent_inquiry_id})
         now = clock.now_iso(conn)
+        # 접수 단계 규칙(D-071): 마무리 인사·같은 말 반복은 에이전트를 돌리지 않는다. 위험 표현이 있으면 둘 다 적용하지 않는다.
+        mode = "normal"
+        dup = None
+        if body.auto_process:
+            if intake.is_closing_greeting(body.body, body.has_attachment) and intake.has_prior_reply(conn, body.customer_id):
+                mode = "closing"
+            else:
+                dup = intake.find_duplicate(conn, body.customer_id, body.body, now)
+                if dup:
+                    mode = "duplicate"
+        parent_id = dup["id"] if dup else body.parent_inquiry_id
         cur = conn.execute(
             "INSERT INTO inquiries(customer_id, parent_inquiry_id, order_id, channel, body, has_attachment, attachment_note, "
-            "status, risk_flags_json, risk_matches_json, received_at, updated_at) VALUES (?,?,?,?,?,?,?, 'received', ?, ?, ?, ?)",
-            (body.customer_id, body.parent_inquiry_id, order_id, body.channel, body.body, int(body.has_attachment),
-             body.attachment_note, db.jdumps(guard.detect_risks(body.body)), db.jdumps(guard.detect_risk_matches(body.body)), now, now),
+            "status, risk_flags_json, risk_matches_json, received_at, updated_at, closed_at) "
+            "VALUES (?,?,?,?,?,?,?, ?, ?, ?, ?, ?, ?)",
+            (body.customer_id, parent_id, order_id, body.channel, body.body, int(body.has_attachment),
+             body.attachment_note, "closed" if mode != "normal" else "received",
+             db.jdumps(guard.detect_risks(body.body)), db.jdumps(guard.detect_risk_matches(body.body)), now, now,
+             now if mode != "normal" else None),
         )
         iid = cur.lastrowid
         run_id = None
-        if body.auto_process:
+        if mode == "closing":
+            add_log(conn, iid, "system", "note", "마무리 인사로 보고 에이전트를 돌리지 않음", now,
+                    detail={"event": "closing_greeting"})
+            if not intake.human_pending(conn, body.customer_id) and not intake.closing_ack_already_sent(conn, body.customer_id):
+                mid = add_message(conn, inquiry_id=iid, customer_id=body.customer_id, kind="reply",
+                                  channel=reply_channel(conn, iid, body.customer_id), body=templates.render("TPL_CLOSING_ACK"),
+                                  now_iso=now, purpose="notice", template_id="TPL_CLOSING_ACK", sent_by="executor")
+                add_log(conn, iid, "system", "message_sent", "마무리 인사 안내 자동 발송(TPL_CLOSING_ACK)", now,
+                        detail={"message_id": mid, "template_id": "TPL_CLOSING_ACK"})
+        elif mode == "duplicate":
+            for target in (iid, dup["id"]):
+                add_log(conn, target, "system", "note", f"같은 내용 반복 접수: 문의 #{iid}가 #{dup['id']}와 거의 같아 에이전트를 다시 돌리지 않음",
+                        now, detail={"event": "duplicate_message", "inquiry_id": iid, "duplicate_of": dup["id"]})
+        elif body.auto_process:
             run_id = conn.execute(
                 "INSERT INTO agent_runs(inquiry_id, trigger, status, created_at) VALUES (?, 'auto', 'queued', ?)", (iid, now)
             ).lastrowid
