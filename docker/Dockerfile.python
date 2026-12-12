@@ -1,0 +1,9 @@
+# backend와 agent가 함께 쓰는 이미지. agent가 mcp/ 서버와 docs/·소스를 루트 기준 상대 경로로 읽으므로 레포 전체를 /app에 둔다.
+FROM python:3.13-slim
+ENV PYTHONUTF8=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY backend/requirements.txt backend/requirements.txt
+COPY mcp/requirements.txt mcp/requirements.txt
+COPY agent/requirements.txt agent/requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt -r mcp/requirements.txt -r agent/requirements.txt
+COPY . .

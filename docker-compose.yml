@@ -1,0 +1,32 @@
+# 서버에서: git clone 후 ./docker-up.sh (또는 docker compose up -d --build). .env는 docker-up.sh가 없으면 만들어 준다.
+services:
+  backend:
+    build: { context: ., dockerfile: docker/Dockerfile.python }
+    working_dir: /app/backend
+    command: sh -c "[ -f /app/backend/data/shop.db ] || python /app/backend/seed/seed.py; exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    env_file: .env
+    environment:
+      AGENT_URL: http://agent:8200
+    volumes:
+      - dbdata:/app/backend/data
+    restart: unless-stopped
+
+  agent:
+    build: { context: ., dockerfile: docker/Dockerfile.python }
+    working_dir: /app/agent
+    command: uvicorn cs_agent.server:app --host 0.0.0.0 --port 8200
+    env_file: .env
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on: [backend]
+    restart: unless-stopped
+
+  frontend:
+    build: { context: ., dockerfile: docker/Dockerfile.frontend }
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on: [backend]
+    restart: unless-stopped
+
+volumes:
+  dbdata:
