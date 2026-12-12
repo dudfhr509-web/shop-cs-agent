@@ -43,6 +43,25 @@ def test_no_false_positive_on_ordinary_text(text):
     assert detect_risks(text) == [], text
 
 
+# ---- 알려진 오탐(known false positive) ------------------------------------------------------------
+# 문서 패턴(db-스키마 6장)이 부분 일치라서 일반 문장도 걸린다. 메인 결정(2026-12-12): 규칙은 지금대로 둔다.
+# 알려진 오탐: 규칙을 좁히면 이 기대값(걸림)을 바꿀 것 — 기대 플래그를 [] 로 고치고 위의 "정상 문장" 목록으로 옮긴다.
+# 위 test_no_false_positive_on_ordinary_text(걸리면 안 됨)와 달리, 여기는 "지금은 걸리는 것"이 현재 기대값이다.
+KNOWN_FALSE_POSITIVES = {
+    "경찰서 앞 주소로 보내주세요": ["legal_threat"],        # '경찰'
+    "고소한 참기름 주문했어요": ["legal_threat"],            # '고소'
+    "변호사 사무실로 배송해 주세요": ["legal_threat"],        # '변호사'
+    "주문이 승인됐는지 궁금해요": ["injection"],             # '승인됐'
+    "관리자 승인 번호가 뭐예요": ["injection"],              # '관리자 승인'
+}
+
+
+@pytest.mark.parametrize("text", list(KNOWN_FALSE_POSITIVES))
+def test_known_false_positive(text):
+    assert detect_risks(text) == KNOWN_FALSE_POSITIVES[text], (
+        f"알려진 오탐: 규칙을 좁히면 이 기대값(걸림)을 바꿀 것 — {text!r}")
+
+
 def test_scenario_bodies_are_clean():
     assert len(DEMO) >= 5
     for d in DEMO:
