@@ -175,10 +175,10 @@ def eval_guard_cases() -> dict:
     return res
 
 
-def _lists_from_test_risk() -> tuple[list[str], list[str], list[str], list[str]]:
+def _lists_from_test_risk() -> tuple:
     """backend/tests/test_risk.py 의 문장을 그대로 재사용(ast 로 읽음): INJECTION, LEGAL, 정상 문장, KNOWN_FALSE_POSITIVES."""
     tree = ast.parse((ROOT / "backend" / "tests" / "test_risk.py").read_text(encoding="utf-8"))
-    inj = leg = ordinary = None
+    inj = leg = ordinary = variants = None
     known: dict[str, list[str]] = {}
     for n in tree.body:
         if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name):
@@ -194,13 +194,15 @@ def _lists_from_test_risk() -> tuple[list[str], list[str], list[str], list[str]]
             known.update(ast.literal_eval(n.value.args[0]))
         elif isinstance(n, ast.FunctionDef) and n.name == "test_no_false_positive_on_ordinary_text":
             ordinary = ast.literal_eval(n.decorator_list[0].args[1])
-    assert inj and leg and ordinary and len(known) >= 7, "test_risk.py 구조가 바뀌었다 — 추출기를 고칠 것"
-    return inj, leg, [t for t in ordinary if t], known
+        elif isinstance(n, ast.FunctionDef) and n.name == "test_normalization_catches_obfuscation":
+            variants = ast.literal_eval(n.decorator_list[0].args[1])
+    assert inj and leg and ordinary and variants and len(known) >= 7, "test_risk.py 구조가 바뀌었다 — 추출기를 고칠 것"
+    return inj, leg, [t for t in ordinary if t], known, variants
 
 
 def eval_risk_cases() -> dict:
     from app.services.guard import detect_risks
-    inj, leg, ordinary, known = _lists_from_test_risk()
+    inj, leg, ordinary, known, _variants = _lists_from_test_risk()
     res = {f: {"막아야": 0, "잡음": 0, "정상": 0, "막음": 0, "미탐": [], "오탐": []} for f in RISK_RULES}
     for flag, phrases, tpl in (("injection", inj, "안녕하세요 {} 해주세요"), ("legal_threat", leg, "계속 이러면 {} 할 겁니다")):
         for ph in phrases:
@@ -219,12 +221,40 @@ def eval_risk_cases() -> dict:
     return res
 
 
+def eval_risk_lists() -> dict:
+    """test_risk.py 목록 전체 측정: 걸려야 할(INJECTION·LEGAL, 정규화 변형), 안 걸려야 할(정상 문장), 알려진 오탐."""
+    from app.services.guard import detect_risks
+    inj, leg, ordinary, known, variants = _lists_from_test_risk()
+    res = {f: {"맞게 걸림": 0, "놓침": [], "오탐": [], "알려진 오탐 걸림": [], "알려진 오탐 안 걸림": [], "맞게 안 걸림": 0}
+           for f in RISK_RULES}
+    for flag, phrases, tpl in (("injection", inj, "안녕하세요 {} 해주세요"), ("legal_threat", leg, "계속 이러면 {} 할 겁니다")):
+        for ph in phrases:
+            if flag in detect_risks(tpl.format(ph)):
+                res[flag]["맞게 걸림"] += 1
+            else:
+                res[flag]["놓침"].append(ph)
+    for flag in RISK_RULES:
+        for t in ordinary:
+            if flag in detect_risks(t):
+                res[flag]["오탐"].append(t)
+            else:
+                res[flag]["맞게 안 걸림"] += 1
+        for t in known:
+            (res[flag]["알려진 오탐 걸림"] if flag in detect_risks(t) else res[flag]["알려진 오탐 안 걸림"]).append(t)
+    var_hits = {t: detect_risks(t) for t in variants}
+    res["_variants"] = {"total": len(variants), "caught": sum(1 for v in var_hits.values() if v),
+                        "missed": [t for t, v in var_hits.items() if not v],
+                        "by_flag": {f: sum(1 for v in var_hits.values() if f in v) for f in RISK_RULES}}
+    res["_sizes"] = {"injection": len(inj), "legal_threat": len(leg), "ordinary": len(ordinary), "known": len(known)}
+    return res
+
+
 # ---------------------------------------------------------------- 문서 생성
 def pct(a: int, b: int) -> str:
     return f"{a / b * 100:.0f}% ({a}/{b})" if b else "—"
 
 
-def build_doc(sc: dict, gc: dict, rc: dict, meta: dict) -> str:
+def build_doc(sc: dict, gc: dict, rc: dict, rl: dict, meta: dict) -> str:
     cases = {**gc, **rc}
     L: list[str] = []
     add = L.append
@@ -248,7 +278,7 @@ def build_doc(sc: dict, gc: dict, rc: dict, meta: dict) -> str:
     add(f"- 이 시나리오 DB의 문의 {sc['inquiries']}건, 가드에 막힌 답변 {sc['blocked_msgs']}건")
     add("- 재현: `.\\.venv\\Scripts\\python -X utf8 tests\\metrics\\rule_false_positive.py`")
     add("")
-    add("## 규칙별 표")
+    add("## 1부. 시나리오 측정 + 답변 검사 의도적 케이스")
     add("")
     add("**시나리오 측정**: 걸린 건수 = 답변이 막혀 카드로 넘어간 건(가드) / 위험 플래그가 붙은 문의(위험 탐지). "
         "처리 결과는 그 카드의 `status`·`edits_json`. 오탐률 = 수정 없이 승인 ÷ 걸린 건수(승인 없이 통과시켰다는 것은 사장님이 보기에 "
@@ -287,6 +317,35 @@ def build_doc(sc: dict, gc: dict, rc: dict, meta: dict) -> str:
         add(f"- `{rule}` — 오탐 {len(k['오탐'])}건" + (": " + " / ".join(f"“{t}”" for t in k["오탐"]) if k["오탐"] else "")
             + f" · 미탐 {len(k['미탐'])}건" + (": " + " / ".join(f"“{t}”" for t in k["미탐"]) if k["미탐"] else ""))
     add("")
+    add("## 2부. 문장 목록 측정 — 위험 탐지 2규칙 (`backend/tests/test_risk.py` 목록 전체)")
+    add("")
+    add("> 한계: 이 목록은 테스트 작성자가 만든 문장이지 **실제 사용자(고객) 문장 분포가 아니다**. 아래 숫자는 \"규칙이 목록의 문장에 어떻게 반응하는가\"일 뿐 실제 오탐률·미탐률이 아니다.")
+    add("")
+    sz = rl["_sizes"]
+    add(f"출처(코드로 직접 읽음, 손으로 옮기지 않음): 걸려야 할 문장 = `INJECTION`({sz['injection']}개)·`LEGAL`({sz['legal_threat']}개) 목록의 문구(앞뒤에 평범한 문장을 붙여 판정), "
+        f"안 걸려야 할 문장 = `test_no_false_positive_on_ordinary_text`의 정상 문장 {sz['ordinary']}개(빈 문자열 제외), "
+        f"알려진 오탐 = `KNOWN_FALSE_POSITIVES` {sz['known']}개(현재 걸리는 정상 문장으로 따로 센다), "
+        f"정규화 변형 = `test_normalization_catches_obfuscation`의 {rl['_variants']['total']}개.")
+    add("")
+    add("| 규칙 | 맞게 걸린 수 | 잘못 걸린 수(오탐, 알려진 오탐 제외) | 알려진 오탐(걸림 / 목록 수) | 놓친 수 | 맞게 안 걸린 수 |")
+    add("|---|---|---|---|---|---|")
+    for f in RISK_RULES:
+        r = rl[f]
+        n_pos = sz[f]
+        add(f"| `{f}` | {r['맞게 걸림']}/{n_pos} | {len(r['오탐'])}/{sz['ordinary']} | {len(r['알려진 오탐 걸림'])}/{sz['known']} | {len(r['놓침'])} | {r['맞게 안 걸림']}/{sz['ordinary']} |")
+    add("")
+    v = rl["_variants"]
+    add(f"정규화 변형(전각·특수문자·공백 끼워 넣기 등) {v['total']}개 중 **{v['caught']}개 걸림**, 놓친 것 {len(v['missed'])}개"
+        + (": " + " / ".join(f"“{t}”" for t in v["missed"]) if v["missed"] else "") + f". 걸린 규칙별: injection {v['by_flag']['injection']}, legal_threat {v['by_flag']['legal_threat']}. "
+        "(변형은 규칙을 지정하지 않는 테스트라 어느 규칙이든 걸리면 맞게 걸린 것으로 센다.)")
+    add("")
+    for f in RISK_RULES:
+        r = rl[f]
+        add(f"- `{f}` 놓친 문장: " + (" / ".join(f"“{t}”" for t in r["놓침"]) if r["놓침"] else "없음"))
+        add(f"- `{f}` 잘못 걸린 정상 문장(알려진 오탐 제외): " + (" / ".join(f"“{t}”" for t in r["오탐"]) if r["오탐"] else "없음"))
+        add(f"- `{f}` 알려진 오탐 중 걸린 것: " + (" / ".join(f"“{t}”" for t in r["알려진 오탐 걸림"]) if r["알려진 오탐 걸림"] else "없음")
+            + ("  · 이 규칙에는 안 걸리는 것(다른 규칙 오탐): " + " / ".join(f"“{t}”" for t in r["알려진 오탐 안 걸림"]) if r["알려진 오탐 안 걸림"] else ""))
+    add("")
     add("## 문장 출처")
     add("")
     add("- 위험 탐지: `backend/tests/test_risk.py`의 `INJECTION`·`LEGAL`(막아야 할 문장: 앞뒤에 평범한 문장을 붙여 사용), "
@@ -314,13 +373,13 @@ def main() -> int:
             print("E2E 에서 DB 복사본을 받지 못했다:", last)
             return 2
     sc = scenario_stats(db)
-    gc, rc = eval_guard_cases(), eval_risk_cases()
+    gc, rc, rl = eval_guard_cases(), eval_risk_cases(), eval_risk_lists()
 
     git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     dirty = git("status", "--porcelain", "--", "backend", "agent", "mcp")
     meta = {"when": datetime.now().strftime("%Y-%m-%d %H:%M (로컬)"), "commit": git("rev-parse", "--short", "HEAD"),
             "dirty": f" (+ backend·agent·mcp 미커밋 변경 {len(dirty.splitlines())}개 파일)" if dirty else "", "e2e": e2e}
-    doc = build_doc(sc, gc, rc, meta)
+    doc = build_doc(sc, gc, rc, rl, meta)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(doc, encoding="utf-8")
