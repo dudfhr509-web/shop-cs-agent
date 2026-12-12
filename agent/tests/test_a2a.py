@@ -33,7 +33,7 @@ def tree(tmp_path: Path) -> Path:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
     w("README.md", "# 프로젝트\n재검사 설명\n")
-    w("docs/01-설계/a.md", "# 설계\n승인 시점 재검사는 STATE_CHANGED로 막는다\nOPENROUTER_KEY=" + FAKE_LEAK + "\nSERVICE_" + "SVC=abcdefghijklmnop1234567890\n")
+    w("docs/01-설계/a.md", "# 설계\n승인 시점 재검사는 STATE_CHANGED로 막는다\nOPENROUTER_KEY=" + FAKE_LEAK + "\nSERVICE_" + "TOKEN=abcdefghijklmnop1234567890\n")
     w("docs/handoff/x.md", "내부 요청서")
     w("docs/devlog/2026-12-12.md", "로그")
     w("backend/app/main.py", "print('hi')\n")
@@ -434,8 +434,8 @@ def test_listener_survives_local_failure():
 
 
 def test_listener_config_off_by_default_and_problems(monkeypatch):
-    for k in ("A2A_ENABLED", "AGORA_URL", "AGORA_HANDLE", "AGORA_CRED"):
+    for k in ("A2A_ENABLED", "AGORA_URL", "AGORA_HANDLE", "AGORA_TOKEN"):
         monkeypatch.delenv(k, raising=False)
     c = ListenerConfig.from_env()
-    assert c.enabled is False and "AGORA_CRED가 비어 있습니다" in c.problems()
+    assert c.enabled is False and "AGORA_TOKEN가 비어 있습니다" in c.problems()
     assert AGORA_CRED not in repr(CFG)
