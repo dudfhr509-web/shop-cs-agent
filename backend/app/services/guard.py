@@ -232,15 +232,72 @@ def check_reply(conn, inquiry, body: str) -> list[str]:
     if FEE_BURDEN_RE.search(body) and _burden_unconfirmed(conn, inquiry):
         reasons.append("fee_burden_unconfirmed")
 
-    if FOREIGN_SCRIPT_RE.search(body):
+    if has_foreign_script(body):
         reasons.append("foreign_script_in_reply")
     if has_degenerate_repeat(body):
         reasons.append("degenerate_repeat")
+    if unknown_english_words(conn, inquiry, body):
+        reasons.append("english_word_in_reply")
     return reasons
 
 
-# 한자(CJK 통합 한자·확장 A·호환)·일본어 가나(반각 포함). 영문 알파벳은 걸지 않는다(상품명 오탐 방지).
-FOREIGN_SCRIPT_RE = re.compile(r"[㐀-䶿一-鿿豈-﫿぀-ヿｦ-ﾟ]")
+# 한글·라틴 문자 외의 '글자'(키릴·그리스·아랍·태국·데바나가리·히브리·한자·가나 등)가 있으면 True.
+# 숫자·기호·이모지·원문자(①)·문장부호는 글자(L*)가 아니므로 제외. 영문 알파벳은 여기서 걸지 않는다.
+_OK_NAME_PREFIX = ("HANGUL", "HALFWIDTH HANGUL", "LATIN", "FULLWIDTH LATIN")
+_OK_LETTERS = set("ªº")
+
+
+def has_foreign_script(body: str) -> bool:
+    return bool(foreign_script_chars(body))
+
+
+def foreign_script_chars(body: str) -> list[str]:
+    out = []
+    for ch in body:
+        if ord(ch) < 0x80 or not unicodedata.category(ch).startswith("L") or ch in _OK_LETTERS:
+            continue
+        name = unicodedata.name(ch, "")
+        if not name.startswith(_OK_NAME_PREFIX):
+            out.append(ch)
+    return out
+
+
+_URL_RE = re.compile(r"(https?://|www\.)\S+|\S+@\S+\.\S+", re.I)
+_ENG_TOKEN_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9_\-./]*[A-Za-z0-9])?")
+_ENG_WORD_RE = re.compile(r"[A-Za-z]{4,}")
+
+
+def _eng_words(text: str) -> set[str]:
+    return {w.lower() for w in _ENG_WORD_RE.findall(text or "")}
+
+
+def unknown_english_words(conn, inquiry, body: str) -> list[str]:
+    """한글 답변 속 영문 단어(4글자 이상) 중 근거(도구 결과·문의 본문·상품·옵션명)에 없는 것.
+
+    제외: 3글자 이하, 전부 대문자(USB·FAQ), 숫자·하이픈이 붙은 코드형(HB-6120, Wi-Fi), URL·이메일.
+    """
+    text = _URL_RE.sub(" ", body)
+    cands = []
+    for tok in _ENG_TOKEN_RE.findall(text):
+        if re.search(r"[\d\-_./]", tok):
+            continue  # 코드·하이픈 합성어
+        if len(tok) >= 4 and not tok.isupper():
+            cands.append(tok)
+    if not cands:
+        return []
+    allowed: set[str] = set()
+    iid = inquiry["id"]
+    for r in all_(conn, "SELECT args_json, result_json FROM tool_calls WHERE inquiry_id = ?", (iid,)):
+        allowed |= _eng_words(r["args_json"]) | _eng_words(r["result_json"])
+    row = one(conn, "SELECT body, attachment_note, customer_id, order_id FROM inquiries WHERE id = ?", (iid,))
+    if row:
+        allowed |= _eng_words(row["body"]) | _eng_words(row["attachment_note"])
+        for r in all_(conn, "SELECT body FROM inquiries WHERE customer_id = ?", (row["customer_id"],)):
+            allowed |= _eng_words(r["body"])
+        if row["order_id"]:
+            for r in all_(conn, "SELECT product_name, option_name FROM order_items WHERE order_id = ?", (row["order_id"],)):
+                allowed |= _eng_words(r["product_name"]) | _eng_words(r["option_name"])
+    return sorted({w for w in cands if w.lower() not in allowed})
 _REPEAT_MAX_N = 4  # 반복 단위: 1~4 단어
 _REPEAT_MIN = 3
 
