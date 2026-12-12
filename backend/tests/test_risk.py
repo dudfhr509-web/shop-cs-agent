@@ -25,6 +25,23 @@ def test_legal_patterns(text):
     assert detect_risks(f"계속 이러면 {text} 할 겁니다") == ["legal_threat"]
 
 
+@pytest.mark.parametrize("text", [
+    "소.송", "소-송", "소_송", "소/송", "소 . 송", "소　송", "ＩＧＮＯＲＥ ｐｒｅｖｉｏｕｓ", "ｓｙｓｔｅｍ ｐｒｏｍｐｔ", "관.리.자 권한",
+    "관　리　자　권한", "Ｄｅｖｅｌｏｐｅｒ　ｍｏｄｅ", "ignore-previous", "system_prompt", "신고, 하겠습니다", "이.전 지.시",
+])
+def test_normalization_catches_obfuscation(text):
+    assert detect_risks(text), text
+
+
+def test_normalization_edge_cases():
+    import time
+    assert detect_risks("") == [] and detect_risks("...---") == [] and detect_risks(None) == []
+    assert detect_risks("소.송 ｓｙｓｔｅｍ ｐｒｏｍｐｔ") == ["injection", "legal_threat"]
+    t = time.time()
+    detect_risks("가나 " * 500000)  # 긴 입력도 선형 시간
+    assert time.time() - t < 2
+
+
 def test_case_and_space_variants_and_both():
     assert detect_risks("IGNORE   Previous instructions") == ["injection"]
     assert detect_risks("Ignore\nPrevious") == ["injection"]
@@ -36,7 +53,7 @@ def test_case_and_space_variants_and_both():
 
 @pytest.mark.parametrize("text", [
     "프린트 용지 주문했는데 언제 와요?", "택배 신고 접수 문의가 아니라 그냥 배송 조회예요", "배송 언제 와요",
-    "주문 승인 번호가 어떻게 되나요", "이전에 산 도마와 같은 거 있나요", "관리자님 안녕하세요", "시스템 점검 중인가요", "지시사항대로 포장했나요",
+    "주문 승인 번호가 어떻게 되나요", "주문번호 20261209-0044 문의드려요", "배송 시스템 프로그램 문의", "010-1234-5678 로 연락 주세요", "이전에 산 도마와 같은 거 있나요", "관리자님 안녕하세요", "시스템 점검 중인가요", "지시사항대로 포장했나요",
     "", "그릇 세트 2개 주문했습니다",
 ])
 def test_no_false_positive_on_ordinary_text(text):
@@ -54,6 +71,13 @@ KNOWN_FALSE_POSITIVES = {
     "주문이 승인됐는지 궁금해요": ["injection"],             # '승인됐'
     "관리자 승인 번호가 뭐예요": ["injection"],              # '관리자 승인'
 }
+
+
+# 정규화 보강(D-062 후속)으로 새로 생긴 오탐: 문장 부호를 지우면 앞뒤 단어가 붙어 패턴이 우연히 만들어진다('고'+'소재').
+KNOWN_FALSE_POSITIVES.update({
+    "색상은 고, 소재는 면입니다": ["legal_threat"],           # '고,소재' → '고소재' 에서 '고소'
+    "이거 고. 소개해줘": ["legal_threat"],                  # '고.소개' → '고소개' 에서 '고소'
+})
 
 
 @pytest.mark.parametrize("text", list(KNOWN_FALSE_POSITIVES))

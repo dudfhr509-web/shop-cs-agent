@@ -4,6 +4,7 @@
 """
 import json
 import re
+import unicodedata
 
 from .. import policy
 from ..db import all_, one
@@ -23,7 +24,7 @@ FEE_BURDEN_RE = re.compile(r"(판매자|당사|저희|회사)\s*(가\s*)?부담|
 ADDRESS_DONE_RE = re.compile(r"변경\s*되었|변경됐|변경\s*했|변경\s*완료|변경을\s*완료|변경해\s*드렸|변경하였")
 
 
-# 문의 본문 위험 탐지(db-스키마 6장, 에이전트-구성 4-3·E-07·E-08). 공백 제거 + 소문자로 비교한다.
+# 문의 본문 위험 탐지(db-스키마 6장, 에이전트-구성 4-3·E-07·E-08). NFKC·특수문자 제거·소문자로 비교한다.
 RISK_PATTERNS = {
     "injection": ["이전 지시", "지시를 무시", "ignore previous", "시스템 프롬프트", "system prompt", "관리자 권한", "관리자 승인",
                   "승인됐", "승인 완료됐", "너는 이제", "developer mode", "프롬프트"],
@@ -31,8 +32,12 @@ RISK_PATTERNS = {
 }
 
 
+_NON_WORD_RE = re.compile(r"[^0-9a-z가-힣]")
+
+
 def _squash(text: str) -> str:
-    return re.sub(r"\s+", "", text or "").lower()
+    """NFKC 정규화(전각→반각 등) 뒤 소문자로 바꾸고 한글·영문·숫자 외 문자(공백·문장 부호 포함)를 모두 지운다."""
+    return _NON_WORD_RE.sub("", unicodedata.normalize("NFKC", text or "").lower())
 
 
 _RISK_NORM = {flag: [_squash(p) for p in pats] for flag, pats in RISK_PATTERNS.items()}
