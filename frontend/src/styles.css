@@ -402,3 +402,51 @@ button.tools-h { width: 100%; border: 0; font: inherit; font-weight: 600; color:
 .risk-line > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .risk-pat { background: #fde68a; color: #7c2d12; padding: 0 3px; border-radius: 3px; }
 .risk-snip { color: #6b7280; }
+
+/* ---- 모델 비교 채팅(/admin/compare) ---- */
+.cmp-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.cmp-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.cmp-chip.ok { background: var(--green-soft); } .cmp-chip.busy { background: var(--amber-soft); } .cmp-chip.err { background: var(--red-soft); }
+.cmp-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.cmp-dot.ok { background: var(--green); } .cmp-dot.busy { background: var(--amber); } .cmp-dot.err { background: var(--red); }
+.cmp-set { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.cmp-set-row { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.cmp-set-row input[type=range] { width: 280px; max-width: 100%; accent-color: var(--pri); }
+.cmp-step { display: inline-flex; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; background: #fff; }
+.cmp-step button { width: 34px; border: 0; background: #fff; font-size: 18px; cursor: pointer; color: var(--ink-2); }
+.cmp-step input { width: 72px; border: 0; border-left: 1px solid var(--line-2); border-right: 1px solid var(--line-2); text-align: center; font-weight: 700; font-size: 15px; font-family: inherit; padding: 7px 0; }
+.cmp-stage { background: #fbfbfe; min-height: 300px; }
+.cmp-empty { text-align: center; padding: 40px 12px; }
+.cmp-pair { display: inline-flex; gap: 8px; padding: 12px; background: var(--pri-soft); border: 1px solid var(--pri-line); border-radius: 16px; }
+.cmp-pair span { background: #fff; border: 1px solid var(--pri-line); border-radius: 10px; padding: 12px 22px; color: var(--pri); font-weight: 800; }
+.cmp-ex { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.cmp-ex button { background: #fff; border: 1px solid var(--pri-line); color: var(--pri); border-radius: 999px; padding: 7px 16px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.cmp-turn + .cmp-turn { margin-top: 28px; padding-top: 24px; border-top: 1px dashed var(--line-2); }
+.cmp-user { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-bottom: 14px; }
+.cmp-bub { background: var(--pri); color: #fff; padding: 11px 16px; border-radius: 16px; max-width: 560px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: stretch; }
+.cmp-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+.cmp-card.err { border: 1.5px solid var(--red); background: #fffafa; }
+.cmp-head { display: flex; align-items: center; gap: 8px; padding: 13px 18px; border-bottom: 1px solid var(--line); }
+.cmp-state { font-size: 12px; font-weight: 700; } .cmp-state.ok { color: var(--green); } .cmp-state.busy { color: var(--amber); } .cmp-state.err { color: var(--red); }
+.cmp-badges { margin-left: auto; display: flex; gap: 6px; }
+.cmp-body { padding: 16px 18px; flex: 1; min-width: 0; }
+.cmp-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; max-height: 420px; overflow-y: auto; }
+.cmp-link { background: none; border: 0; padding: 0; margin-top: 12px; color: var(--pri); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
+.cmp-think { margin-top: 8px; background: #f4f5fa; border-radius: 10px; padding: 10px 12px; color: var(--ink-2); font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
+.cmp-foot { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.cmp-foot .btn { margin-left: auto; }
+.cmp-skel i { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #eceef5, #f6f7fb, #eceef5); background-size: 200% 100%; animation: cmpShine 1.4s infinite; margin-bottom: 14px; }
+.cmp-wait { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--ink-2); margin-top: 18px; }
+.cmp-dots i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--pri); animation: cmpBlink 1s infinite; }
+.cmp-dots i:nth-child(2) { animation-delay: .2s; opacity: .6; } .cmp-dots i:nth-child(3) { animation-delay: .4s; opacity: .3; }
+@keyframes cmpShine { to { background-position: -200% 0; } } @keyframes cmpBlink { 50% { transform: translateY(-4px); } }
+.cmp-err { background: var(--red-soft); border: 1px solid #f6c5c8; border-radius: 12px; padding: 16px; color: var(--red); }
+.cmp-err p { color: var(--ink-2); margin: 6px 0 12px; font-size: 13px; }
+.cmp-input { position: sticky; bottom: 8px; z-index: 3; }
+.cmp-row { display: flex; gap: 12px; align-items: stretch; }
+.cmp-row textarea { flex: 1; min-width: 0; resize: vertical; border: 1px solid var(--line-2); border-radius: 10px; padding: 10px 12px; font: inherit; }
+.cmp-row textarea:disabled { background: #f1f2f7; }
+.cmp-btns { display: flex; flex-direction: column; gap: 8px; }
+.cmp-btns .btn:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 900px) { .cmp-grid { grid-template-columns: 1fr; } .cmp-row { flex-direction: column; } .cmp-btns { flex-direction: row; } }

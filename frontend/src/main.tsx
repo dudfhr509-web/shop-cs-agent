@@ -10,6 +10,7 @@ import Login from './pages/Login';
 import { Products, Returns, ShippingToday } from './pages/Ops';
 import { OrderDetail, Orders } from './pages/Orders';
 import Customer from './pages/Customer';
+import Compare from './pages/Compare';
 import { StoreProvider, useStore } from './store';
 import './styles.css';
 
@@ -40,6 +41,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/returns" element={<Returns />} />
               <Route path="/products" element={<Products />} />
               <Route path="/clock" element={<ClockPage />} />
+              <Route path="/compare" element={<Compare />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

@@ -4,8 +4,9 @@ import { http, qs, TOKEN_KEY } from './client';
 import * as DB from './mock/db.js';
 import * as MA from './mock/assistant';
 import * as MC from './mock/customer';
+import * as MP from './mock/compare';
 import type {
-  Approval, ApprovalSummary, Clock, Customer, Inquiry, InquirySummary, Order, Page, PageContext, Return,
+  Approval, ApprovalSummary, Clock, CompareResult, Customer, Inquiry, InquirySummary, Order, Page, PageContext, Return,
   TurnCreated, TurnEvents, User,
 } from '../types';
 
@@ -104,6 +105,8 @@ export const api = {
   customerMode: (): Promise<{ fake_mode: boolean }> => (MODE === 'real' ? http('GET', '/customer/mode') : m(() => ({ fake_mode: true }))),
   customerClock: (now: string | null): Promise<{ now: string; source: string }> => (MODE === 'real' ? http('POST', '/customer/clock', { now }) : m(() => (now ? MOCK.putClock(now) : MOCK.deleteClock()))),
   customerOrders: (cid: number): Promise<{ items: any[] }> => (MODE === 'real' ? http('GET', `/customer/customers/${cid}/orders`) : m(() => MC.orders(cid))),
+  compare: (message: string, thinking_budget: number): Promise<{ results: CompareResult[] }> =>
+    (MODE === 'real' ? http('POST', '/dev/compare', { message, thinking_budget }) : MP.compare(message, thinking_budget)),
   customerSend: (b: { customer_id: number; body: string; has_attachment: boolean; attachment_note: string | null; demo_at: string | null; order_no?: string | null }): Promise<{ inquiry_id: number; message_id: number }> =>
     (MODE === 'real' ? http('POST', '/customer/messages', b) : m(() => MC.send(b))),
   customerMessages: (cid: number, after: number): Promise<{ items: any[]; inquiry_status: string | null }> =>

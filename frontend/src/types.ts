@@ -49,3 +49,8 @@ export interface TurnEvents { turn_id: number; status: string; mode: string; don
 export interface TurnCreated { turn_id: number; conversation_id: number; mode: string; status: string }
 
 export interface ApiError { code: string; message: string; details?: any }
+
+// 모델 비교 채팅 (api-spec 7장 POST /api/dev/compare)
+export type CompareResult =
+  | { model: string; label: string; ok: true; answer: string; thinking?: string; elapsed_sec: number; tokens: number; chars: number }
+  | { model: string; label: string; ok: false; error_code: string; error_message?: string };
