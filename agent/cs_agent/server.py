@@ -1,4 +1,5 @@
 """agent 서비스 :8200 (api-spec 7장). `POST /runs`(A-01), `POST /assistant-turns`(A-04), `GET /health`.
+모델 비교(D-076): `POST /compare`.
 A2A 입구(D-070): `GET /.well-known/agent-card.json`, `POST /a2a/agora`(A-05 읽기 전용).
 
 실행: cd agent; ..\\.venv\\Scripts\\python -m uvicorn cs_agent.server:app --port 8200
@@ -17,6 +18,7 @@ from pydantic import BaseModel
 from .a2a import A2AService, agent_card
 from .assistant_loop import run_assistant_turn
 from .backend import BackendClient
+from .compare import DEFAULT_BUDGET, MAX_BUDGET, MAX_MESSAGE, TIMEOUT_SEC, compare, targets
 from .config import Settings
 from .loop import run_inquiry
 from .mcp_session import McpServerSpec
@@ -42,7 +44,7 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 def create_app(settings: Settings | None = None, mcp_spec: McpServerSpec | None = None,
                backend: BackendClient | None = None, model_factory: Any = None,
                assistant_model_factory: Any = None, a05_model_factory: Any = None,
-               a2a_config: Any = None, a2a_clock: Any = None) -> FastAPI:
+               a2a_config: Any = None, a2a_clock: Any = None, compare_timeout: float = TIMEOUT_SEC) -> FastAPI:
     settings = settings or Settings.from_env()
     settings.validate()  # 비밀값 비었거나 :free 아닌 모델(실제 모드)이면 시작 실패
     mcp_spec = mcp_spec or McpServerSpec()
@@ -102,6 +104,24 @@ def create_app(settings: Settings | None = None, mcp_spec: McpServerSpec | None 
         except Exception:
             return _error(422, "VALIDATION", "turn_id(정수)가 필요합니다.")
         return _submit(TurnJob(body.turn_id))
+
+    @app.post("/compare")
+    async def post_compare(req: Request, x_service_token: str | None = Header(default=None)):
+        """개발용 모델 비교(D-076): custom: 모델 2개에 같은 메시지를 동시에. 도구·이전 대화 없음."""
+        if not _authorized(x_service_token):
+            return _error(401, "UNAUTHORIZED", "서비스 토큰이 없거나 틀렸습니다.")
+        try:
+            body = await req.json()
+            msg = body["message"]
+            budget = body.get("thinking_budget", DEFAULT_BUDGET)
+            if (not isinstance(msg, str) or not 1 <= len(msg.strip()) <= MAX_MESSAGE or isinstance(budget, bool)
+                    or not isinstance(budget, int) or not 0 <= budget <= MAX_BUDGET):
+                raise ValueError
+        except Exception:
+            return _error(422, "VALIDATION", f"message(1~{MAX_MESSAGE}자)와 thinking_budget(0~{MAX_BUDGET} 정수)가 필요합니다.")
+        if not settings.fake and not targets(settings):
+            return _error(409, "NO_CUSTOM_MODEL", "LLM_MODELS에 custom: 모델이 없습니다.")
+        return JSONResponse(content=await compare(settings, backend, msg.strip(), budget, timeout=compare_timeout))
 
     @app.get("/.well-known/agent-card.json")
     async def get_agent_card(req: Request):

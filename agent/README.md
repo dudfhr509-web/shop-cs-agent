@@ -48,3 +48,9 @@ cd C:\shop-cs-agent\agent; ..\.venv\Scripts\python -m pytest -q tests
 - 가짜 LLM(`LLM_FAKE=1`): `search_docs` → `read_doc` → 문서 줄을 인용한 답(모르면 "확인하지 못했습니다"). 실제 LLM 모드의 예약은 `external`(backend 요청서 `20261212-MCP-to-백엔드-A05외부응대예약.md` 전에는 한도 안내문으로 답함).
 - `a2a_listener.py` — 선택. `A2A_ENABLED=1`일 때만. Agora SSE의 `a2a_message`만 받아 로컬 `/a2a/agora`로 넘기고 `SendMessage`로 답, 답이 없으면 `CancelTask`+`noReply`. 켜는 법: `.env`에 `A2A_ENABLED=1`, `AGORA_URL`, `AGORA_HANDLE`, `AGORA_TOKEN`을 채우고 agent 서버를 띄운 뒤 `cd agent; ..\.venv\Scripts\python -m cs_agent.a2a_listener`. Agora 규격(SSE `a2a_message`, `POST /a2a`의 `SendMessage`·`CancelTask`, `A2A-Version: 1.0`)은 공개 예제 README 기준이다. `message.created`·`a2a_reply`는 무시하고 taskId 중복은 한 번만 처리한다. 끊기면 3초 뒤 재접속. 반응 이모지·`end_conversation`(MCP)은 2차.
 - 테스트 `test_a2a.py`: 경로 탈출·민감 파일 거부, 비밀값 마스킹, 인사·감사 무응답, 속도·턴·반복, Agent Card 모양, message/send 왕복(가짜 LLM), 리스너(가짜 Agora).
+
+## POST /compare — 개발용 모델 비교 (D-076)
+`X-Service-Token` 필요. 요청 `{message(1~4000자), thinking_budget(0~8192, 기본 1024, 0=생각 끔)}`. `LLM_MODELS`의 `custom:` 항목(최대 2개)에 같은 메시지를 `asyncio.gather`로 동시에 보낸다(도구·이전 대화·시스템 프롬프트 없음). 응답 `{results:[{model,label,ok,answer,thinking,elapsed_sec,tokens,chars} | {model,label,ok:false,error_code,error_message}]}`. 한쪽이 실패해도 다른 쪽은 정상. 호출마다 backend에 예약(`external`, `custom:이름`)·PATCH 보고(custom 일일 상한 초과 → 그 모델만 `daily_limit`). 모델별 타임아웃 120초, 재시도 없음. `LLM_FAKE=1`이면 모델을 부르지 않고 가짜 답·생각·시간(메시지에 `오류테스트`가 있으면 두 번째 모델만 timeout). 구현은 `compare.py`.
+- 생각 길이 전달 방식은 `.env`의 `LLM_CUSTOM_<이름>_THINKING_MODE`: `chat_template`(기본: `chat_template_kwargs.enable_thinking` + `thinking_budget`), `budget_field`(`thinking_budget`만), `none`(보내지 않음). 서버가 거절하면(400) `bad_request`로 알리고 파라미터를 빼고 다시 보내지 않는다. 라벨은 `LLM_CUSTOM_<이름>_LABEL`(없으면 이름 첫 글자 대문자).
+- 생각 과정: 응답 `reasoning_content`(없으면 `reasoning`)를 쓰고, 없으면 본문 `<think>…</think>`를 `thinking`으로 떼어 `answer`에서 뺀다. `tokens`는 `usage.completion_tokens`(없으면 null).
+
