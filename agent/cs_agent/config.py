@@ -59,9 +59,49 @@ def is_free_model(model: str) -> bool:
     return model.endswith(":free") or model in FREE_ROUTER_IDS
 
 
+CUSTOM_PREFIX = "custom:"
+
+
+def is_custom_model(model: str) -> bool:
+    """사용자 지정 개인 엔드포인트(D-069). `custom:이름` 형식."""
+    return model.startswith(CUSTOM_PREFIX) and len(model) > len(CUSTOM_PREFIX)
+
+
+@dataclass(frozen=True)
+class CustomEndpoint:
+    """`.env`의 LLM_CUSTOM_<이름>_BASE_URL/_API_KEY/_MODEL. repr·로그에 값이 나오지 않게 한다."""
+    name: str
+    base_url: str = field(repr=False)
+    api_key: str = field(repr=False)
+    model: str = field(repr=False)
+
+    def __repr__(self) -> str:  # 값 마스킹
+        return f"CustomEndpoint(name={self.name!r})"
+
+
+def custom_env_prefix(name: str) -> str:
+    return "LLM_CUSTOM_" + "".join(c if c.isalnum() else "_" for c in name).upper() + "_"
+
+
+def load_custom_endpoint(model: str) -> CustomEndpoint:
+    """`custom:qwen` → 환경변수에서 읽는다. 비어 있으면 ConfigError(메시지에는 변수 '이름'만, 값은 절대 넣지 않는다)."""
+    name = model[len(CUSTOM_PREFIX):]
+    prefix = custom_env_prefix(name)
+    base = (os.getenv(prefix + "BASE_URL") or "").strip().rstrip("/")
+    key = (os.getenv(prefix + "API_KEY") or "").strip()
+    real = (os.getenv(prefix + "MODEL") or "").strip()
+    missing = [n for n, v in (("BASE_URL", base), ("MODEL", real)) if not v]
+    if missing:
+        raise ConfigError(f"{model}: .env에 {', '.join(prefix + m for m in missing)} 값이 필요합니다.")
+    if not base.startswith(("http://", "https://")):
+        raise ConfigError(f"{model}: {prefix}BASE_URL은 http:// 또는 https://로 시작해야 합니다.")
+    return CustomEndpoint(name=name, base_url=base, api_key=key, model=real)
+
+
 def check_free_models(models: list[str]) -> list[str]:
-    """무료가 아닌 모델 ID 목록을 돌려준다(CLAUDE.md 6번: `:free`로 끝나거나 `openrouter/free`)."""
-    return [m for m in models if not is_free_model(m)]
+    """무료가 아닌 모델 ID 목록을 돌려준다(CLAUDE.md 6번: `:free`로 끝나거나 `openrouter/free`).
+    `custom:` 항목만 검사에서 뺀다(D-069 예외). OpenRouter 모델은 그대로 무료만."""
+    return [m for m in models if not is_custom_model(m) and not is_free_model(m)]
 
 
 @dataclass
@@ -75,6 +115,7 @@ class Settings:
     assistant_max_llm_calls: int = 3  # A-04 턴당 상한(ASSISTANT_MAX_LLM_CALLS)
     min_interval_sec: float = 3.0
     mcp_mock: str = ""
+    custom_daily_limit: int = 200  # custom: 전용 일일 상한(LLM_CUSTOM_DAILY_LIMIT, OpenRouter 한도와 별개)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -89,6 +130,7 @@ class Settings:
             assistant_max_llm_calls=_int("ASSISTANT_MAX_LLM_CALLS", 3),
             min_interval_sec=_float("LLM_MIN_INTERVAL_SEC", 3.0),
             mcp_mock=(os.getenv("MCP_MOCK") or "").strip(),
+            custom_daily_limit=_int("LLM_CUSTOM_DAILY_LIMIT", 200),
         )
         return s
 
@@ -111,5 +153,10 @@ class Settings:
             raise ConfigError(f"LLM_MODELS에는 ':free' 모델과 openrouter/free만 쓸 수 있습니다. 무료가 아닌 모델 {len(bad)}개: {bad}")
         if not self.models:
             raise ConfigError("LLM_FAKE=0인데 LLM_MODELS가 비어 있습니다.")
-        if not self.openrouter_key:
+        for m in self.models:
+            if is_custom_model(m):
+                load_custom_endpoint(m)  # 값이 비어 있으면 여기서 실패(변수 이름만 알림)
+        if any(not is_custom_model(m) for m in self.models) and not self.openrouter_key:
             raise ConfigError("LLM_FAKE=0인데 OPENROUTER_KEY가 비어 있습니다(.env).")
+        if self.custom_daily_limit < 1:
+            raise ConfigError("LLM_CUSTOM_DAILY_LIMIT는 1 이상이어야 합니다.")

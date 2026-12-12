@@ -67,7 +67,8 @@ def default_assistant_factory(settings: Settings, backend: BackendClient) -> Ass
             return FakeAssistant(ctx)
         from .llm import OpenRouterLLM  # 가짜 모드에서는 import도 안 한다
         return OpenRouterLLM(settings.models, settings.openrouter_key, backend, run_id=None, turn_id=turn_id,
-                             min_interval_sec=settings.min_interval_sec)
+                             min_interval_sec=settings.min_interval_sec,
+                             custom_daily_limit=settings.custom_daily_limit)
     return make
 
 
