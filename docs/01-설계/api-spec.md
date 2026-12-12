@@ -120,6 +120,7 @@
   "order": { "order_no": "ORD-20261211-0007", "status": "delivered", "items": [], "total_amount": 31000, "paid_at": "...", "shipped_at": "...", "delivered_at": "..." },
   "return": { "...": "Return 또는 null" },
   "evidence": { "days_since_delivery": 3, "within_7_days": true, "reason": "defective", "default_fee_payer": "seller" },
+  // evidence.risk_matches(D-064): 문의에 위험 표현이 걸렸으면 [{"type":"legal_threat","pattern":"경찰","snippet":"…경찰서 앞 주소로…"}], 없으면 키 없음 또는 []. 화면은 경고 띠 아래에 "걸린 표현: 경찰 — …경찰서 앞 주소로…"로 표시
   "action": { "return_no": "RT-1209-0007", "order_no": "ORD-20261211-0007", "items": [ { "order_item_id": 301, "quantity": 1 } ], "reason": "defective", "judgement": "defective", "fee_payer": "seller" },
   "planned_steps": ["반품 RT-1209-0007 확정(배송비 판매자 부담)", "회수 접수", "고객 답변 발송(TPL_RETURN_CONFIRMED)", "문자 발송(SMS_PICKUP_SCHEDULED)"],
   "draft_reply": "김하늘님, 주문 ORD-20261211-0007 반품 접수가 완료되었습니다. …",
@@ -134,6 +135,8 @@
 }
 ```
 `ApprovalSummary`(목록) = `id, kind, status, title, inquiry_id, order_no, customer{id,name(마스킹)}, warnings, created_by, origin, requested_by, created_at, waiting_minutes`.
+
+**위험 표현 근거(D-064):** 문의 등록 시 `risk_flags`(종류)와 함께 `risk_matches`(`[{type, pattern, snippet}]`, 종류마다 첫 일치 1건, snippet은 원문 앞뒤 10~15자)를 저장하고, `GET /api/inquiries/{id}` 응답의 `inquiry.risk_matches`와 승인 카드 `evidence.risk_matches`로 내려 준다. 에이전트용 context API는 기존 `risk_flags`만 주고 `risk_matches`는 주지 않는다(모델이 걸린 표현을 근거로 삼지 않게).
 
 승인 카드의 A-04 관련 필드(D-037, db-스키마 3-10):
 
