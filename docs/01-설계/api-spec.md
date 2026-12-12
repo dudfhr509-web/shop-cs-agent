@@ -819,7 +819,7 @@ fee_text: 판매자 부담이면 `판매자 부담`, 고객 부담이면 `6,000�
 
 ---
 
-## 9. 엔드포인트 요약 (backend 68개 + agent 3개)
+## 9. 엔드포인트 요약 (backend 68개 + 추가분 + agent 6개)
 
 | 그룹 | 수 | 엔드포인트 |
 |---|---|---|
@@ -833,7 +833,10 @@ fee_text: 판매자 부담이면 `판매자 부담`, 고객 부담이면 `6,000�
 | 내부(agent용) | 7 | `GET /api/internal/inquiries/{id}/context`, `PATCH /api/internal/agent-runs/{run_id}`, `POST /api/internal/llm-calls`, `PATCH /api/internal/llm-calls/{call_id}`, `POST /api/internal/agent-pause`, `GET /api/internal/assistant-turns/{turn_id}/context`, `PATCH /api/internal/assistant-turns/{turn_id}` |
 | 에이전트 도구 | 26 | `POST /api/agent-tools/{tool_name}` × 26 (mcp-도구-목록: A-01 18 + A-04 신규 8) |
 | **backend 합계** | **68** | |
-| agent 서비스(:8200) | 3 | `POST /runs`, `POST /assistant-turns`, `GET /health` |
+| agent 서비스(:8200) | 6 | `POST /runs`, `POST /assistant-turns`, `GET /health`, `GET /.well-known/agent-card.json`, `POST /a2a/agora`(D-070), `POST /compare`(D-076) |
+
+### 추가(D-076)
+- backend `POST /api/dev/compare`(관리자 로그인, agent `POST /compare` 전달). 위 합계 68개에는 포함되지 않았고, 고객 창 API(D-048)와 함께 별도로 센다. 위 표의 backend 합계는 초기 계약 기준이라 실제 라우트 수와 다를 수 있으니 정확한 수는 `tests/contract`의 라우트 검사를 기준으로 한다.
 
 ### 추가(D-057)
 - `GET /api/customer/mode`(로그인 없음) → `{ "fake_mode": true }`. backend의 `LLM_FAKE` 기준.
