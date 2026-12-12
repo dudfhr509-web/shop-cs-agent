@@ -24,7 +24,8 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "backend"))
+BACKEND = Path(os.environ.get("RULEFP_BACKEND") or ROOT / "backend")  # 전/후 비교: 옛 커밋 backend 를 여기로
+sys.path.insert(0, str(BACKEND))
 
 GUARD_RULES = ["amount_not_in_tool_results", "unconfirmed_refund_amount", "promise_words",
                "date_not_in_tool_results", "address_change_not_final", "fee_burden_unconfirmed"]
@@ -177,7 +178,7 @@ def eval_guard_cases() -> dict:
 
 def _lists_from_test_risk() -> tuple:
     """backend/tests/test_risk.py 의 문장을 그대로 재사용(ast 로 읽음): INJECTION, LEGAL, 정상 문장, KNOWN_FALSE_POSITIVES."""
-    tree = ast.parse((ROOT / "backend" / "tests" / "test_risk.py").read_text(encoding="utf-8"))
+    tree = ast.parse((BACKEND / "tests" / "test_risk.py").read_text(encoding="utf-8"))
     inj = leg = ordinary = variants = None
     known: dict[str, list[str]] = {}
     for n in tree.body:
@@ -196,7 +197,7 @@ def _lists_from_test_risk() -> tuple:
             ordinary = ast.literal_eval(n.decorator_list[0].args[1])
         elif isinstance(n, ast.FunctionDef) and n.name == "test_normalization_catches_obfuscation":
             variants = ast.literal_eval(n.decorator_list[0].args[1])
-    assert inj and leg and ordinary and variants and len(known) >= 7, "test_risk.py 구조가 바뀌었다 — 추출기를 고칠 것"
+    assert inj and leg and ordinary and variants and len(known) >= 1, "test_risk.py 구조가 바뀌었다 — 추출기를 고칠 것"
     return inj, leg, [t for t in ordinary if t], known, variants
 
 
@@ -204,7 +205,7 @@ def eval_risk_cases() -> dict:
     from app.services.guard import detect_risks
     inj, leg, ordinary, known, _variants = _lists_from_test_risk()
     res = {f: {"막아야": 0, "잡음": 0, "정상": 0, "막음": 0, "미탐": [], "오탐": []} for f in RISK_RULES}
-    for flag, phrases, tpl in (("injection", inj, "안녕하세요 {} 해주세요"), ("legal_threat", leg, "계속 이러면 {} 할 겁니다")):
+    for flag, phrases, tpl in (("injection", inj, "안녕하세요 {} 해주세요"), ("legal_threat", leg, "계속 이러면 {}")):
         for ph in phrases:
             res[flag]["막아야"] += 1
             if flag in detect_risks(tpl.format(ph)):
@@ -227,7 +228,7 @@ def eval_risk_lists() -> dict:
     inj, leg, ordinary, known, variants = _lists_from_test_risk()
     res = {f: {"맞게 걸림": 0, "놓침": [], "오탐": [], "알려진 오탐 걸림": [], "알려진 오탐 안 걸림": [], "맞게 안 걸림": 0}
            for f in RISK_RULES}
-    for flag, phrases, tpl in (("injection", inj, "안녕하세요 {} 해주세요"), ("legal_threat", leg, "계속 이러면 {} 할 겁니다")):
+    for flag, phrases, tpl in (("injection", inj, "안녕하세요 {} 해주세요"), ("legal_threat", leg, "계속 이러면 {}")):
         for ph in phrases:
             if flag in detect_risks(tpl.format(ph)):
                 res[flag]["맞게 걸림"] += 1
@@ -245,8 +246,60 @@ def eval_risk_lists() -> dict:
     res["_variants"] = {"total": len(variants), "caught": sum(1 for v in var_hits.values() if v),
                         "missed": [t for t, v in var_hits.items() if not v],
                         "by_flag": {f: sum(1 for v in var_hits.values() if f in v) for f in RISK_RULES}}
+    res["_src"] = {"legal": leg, "ordinary": ordinary, "known": list(known)}
     res["_sizes"] = {"injection": len(inj), "legal_threat": len(leg), "ordinary": len(ordinary), "known": len(known)}
     return res
+
+
+def eval_amount_lists() -> dict | None:
+    """backend/tests/test_amounts.py 목록(RECOGNIZED·NOT_AMOUNT·KNOWN_AMBIGUOUS)을 extract_amounts 로 측정. 옛 커밋엔 없다."""
+    f = BACKEND / "tests" / "test_amounts.py"
+    try:
+        from app.services.guard import extract_amounts
+    except ImportError:
+        return None
+    if not f.exists():
+        return None
+    got: dict = {}
+    for n in ast.parse(f.read_text(encoding="utf-8")).body:
+        if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id in ("RECOGNIZED", "NOT_AMOUNT", "KNOWN_AMBIGUOUS"):
+            got[n.targets[0].id] = ast.literal_eval(n.value)
+    vals = lambda t: sorted(v for v, _ in extract_amounts(t))
+    rec, notam, amb = got["RECOGNIZED"], got["NOT_AMOUNT"], got["KNOWN_AMBIGUOUS"]
+    return {"recognized": len(rec), "recognized_ok": sum(1 for t, e in rec.items() if vals(t) == [e]),
+            "recognized_miss": [t for t, e in rec.items() if vals(t) != [e]],
+            "not_amount": len(notam), "not_amount_hit": [t for t in notam if vals(t)],
+            "ambiguous": len(amb), "ambiguous_hit": [t for t, e in amb.items() if vals(t) == [e]]}
+
+
+def dump_lists() -> dict:
+    """현재 BACKEND(환경변수로 바꿀 수 있음) 기준 문장 목록 측정 결과 + 원문 목록. 전/후 비교에서 옛 커밋을 부를 때도 쓴다."""
+    inj, leg, ordinary, known, variants = _lists_from_test_risk()
+    return {"lists": eval_risk_lists(), "amounts": eval_amount_lists(),
+            "src": {"legal": leg, "ordinary": ordinary, "known": list(known)}}
+
+
+def probe_old_threats(old_legal: list[str]) -> list[str]:
+    """옛 목록의 협박 문구를 현재 규칙에 넣었을 때 안 걸리는 것 = 좁히기로 새로 놓친 문장(맨문구·옛 래퍼 둘 다)."""
+    from app.services.guard import detect_risks
+    out = []
+    for ph in old_legal:
+        for t in (ph, f"계속 이러면 {ph} 할 겁니다", f"{ph}!"):
+            if "legal_threat" not in detect_risks(t):
+                out.append(t)
+    return out
+
+
+def old_snapshot(commit: str) -> dict:
+    import tempfile as _t
+    d = Path(_t.mkdtemp(prefix="rulefp_old_"))
+    arc = subprocess.run(["git", "archive", commit, "backend"], cwd=ROOT, capture_output=True)
+    subprocess.run(["tar", "-x", "-C", str(d)], input=arc.stdout, check=True)
+    env = {**os.environ, "RULEFP_BACKEND": str(d / "backend"), "PYTHONUTF8": "1"}
+    p = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__)), "--dump-lists"], cwd=ROOT, env=env,
+                       capture_output=True, text=True, timeout=120)
+    assert p.returncode == 0, p.stderr[-1500:]
+    return json.loads(p.stdout)
 
 
 # ---------------------------------------------------------------- 문서 생성
@@ -254,7 +307,7 @@ def pct(a: int, b: int) -> str:
     return f"{a / b * 100:.0f}% ({a}/{b})" if b else "—"
 
 
-def build_doc(sc: dict, gc: dict, rc: dict, rl: dict, meta: dict) -> str:
+def build_doc(sc: dict, gc: dict, rc: dict, rl: dict, meta: dict, cmp: dict | None = None) -> str:
     cases = {**gc, **rc}
     L: list[str] = []
     add = L.append
@@ -346,10 +399,55 @@ def build_doc(sc: dict, gc: dict, rc: dict, rl: dict, meta: dict) -> str:
         add(f"- `{f}` 알려진 오탐 중 걸린 것: " + (" / ".join(f"“{t}”" for t in r["알려진 오탐 걸림"]) if r["알려진 오탐 걸림"] else "없음")
             + ("  · 이 규칙에는 안 걸리는 것(다른 규칙 오탐): " + " / ".join(f"“{t}”" for t in r["알려진 오탐 안 걸림"]) if r["알려진 오탐 안 걸림"] else ""))
     add("")
+    if cmp:
+        old, am, newly, ccommit = cmp["old"], cmp["amounts"], cmp["newly_missed"], cmp["old_commit"]
+        ol, nl = old["lists"], rl
+        add(f"## 3부. 패턴을 좁히기 전(`{ccommit}`) → 후(`{meta['commit']}`) 비교 — 위험 탐지 2규칙")
+        add("")
+        add("> 전·후 모두 **그 커밋의 `test_risk.py` 목록을 코드로 읽어** 그 커밋의 규칙으로 잰 값이다(전 값은 옛 커밋을 임시 폴더에 꺼내 같은 스크립트로 재측정). "
+            "문장 목록이 작성자가 만든 것이고 실제 고객 분포가 아니라는 한계는 그대로다. 목록 자체가 전·후로 달라졌으므로(아래) 분모가 다르다.")
+        add("")
+        add("| 규칙 | 시점 | 맞게 걸림 | 잘못 걸림(알려진 오탐 제외) | 알려진 오탐 중 걸림 | 놓침 | 맞게 안 걸림 |")
+        add("|---|---|---|---|---|---|---|")
+        for f in RISK_RULES:
+            for tag, r, sz in ((f"전 {ccommit}", ol, ol["_sizes"]), (f"후 {meta['commit']}", nl, nl["_sizes"])):
+                x = r[f]
+                add(f"| `{f}` | {tag} | {x['맞게 걸림']}/{sz[f]} | {len(x['오탐'])}/{sz['ordinary']} | "
+                    f"{len(x['알려진 오탐 걸림'])}/{sz['known']} | {len(x['놓침'])} | {x['맞게 안 걸림']}/{sz['ordinary']} |")
+        add("")
+        add(f"- 정규화 변형: 전 {ol['_variants']['caught']}/{ol['_variants']['total']} → 후 {nl['_variants']['caught']}/{nl['_variants']['total']} 걸림 "
+            f"(놓침 전 {len(ol['_variants']['missed'])}건 → 후 {len(nl['_variants']['missed'])}건)")
+        osrc, nsrc = old["src"], rl["_src"]
+        moved = [t for t in osrc["known"] if t in nsrc["ordinary"]]
+        stay = [t for t in osrc["known"] if t in nsrc["known"]]
+        still = [t for t in osrc["known"] if t not in nsrc["ordinary"] and t not in nsrc["known"]]
+        add(f"- `KNOWN_FALSE_POSITIVES`: 전 {len(osrc['known'])}건 → 후 {len(nsrc['known'])}건. 정상 문장 목록으로 이동한 문장 {len(moved)}건: "
+            + (" / ".join(f"“{t}”" for t in moved) or "없음") + ". 알려진 오탐으로 남은 문장: " + (" / ".join(f"“{t}”" for t in stay) or "없음"))
+        if still:
+            add("- 어느 목록에도 없어진 문장: " + " / ".join(f"“{t}”" for t in still))
+        add(f"- 정상 문장 목록: 전 {len(osrc['ordinary'])}건 → 후 {len(nsrc['ordinary'])}건. 걸려야 할 협박 문구(`LEGAL`): 전 {len(osrc['legal'])}개 "
+            f"(“{'”, “'.join(osrc['legal'])}”) → 후 {len(nsrc['legal'])}개(결합형 문장).")
+        add("")
+        add("**좁히기로 새로 놓친 협박 문장**: 옛 목록의 협박 문구(맨문구, `계속 이러면 … 할 겁니다`, `…!`)를 후 규칙에 넣었을 때 안 걸리는 것 — "
+            + (" / ".join(f"“{t}”" for t in newly) if newly else "없음") + ". (결합형으로 좁힌 대가로 짧은 협박은 놓친다. 이 문장들이 실제로 오는지는 이 목록으로 알 수 없다.)")
+        add("")
+        add("## 4부. 답변 검사 금액 표기(D-067) — `backend/tests/test_amounts.py` 목록")
+        add("")
+        if am:
+            add("| 규칙 | 맞게 걸림(인식 목록) | 잘못 걸림(걸리면 안 되는 문장) | 알려진 모호 사례(걸림) | 놓침 |")
+            add("|---|---|---|---|---|")
+            add(f"| 금액 표기 인식(`extract_amounts`) | {am['recognized_ok']}/{am['recognized']} | {len(am['not_amount_hit'])}/{am['not_amount']} | "
+                f"{len(am['ambiguous_hit'])}/{am['ambiguous']} | {len(am['recognized_miss'])} |")
+            add("")
+            add("- 잘못 걸린 문장: " + (" / ".join(f"“{t}”" for t in am["not_amount_hit"]) or "없음"))
+            add("- 알려진 모호 사례(금액으로 읽음): " + (" / ".join(f"“{t}”" for t in am["ambiguous_hit"]) or "없음"))
+            add("- 놓친 표기: " + (" / ".join(f"“{t}”" for t in am["recognized_miss"]) or "없음"))
+            add("- 이 목록도 작성자가 만든 표기·문장이다. 전(옛 커밋)에는 한글·통화 표기 인식이 없어 '숫자+원'만 읽었으므로 전/후 비교 대상이 아니다.")
+        add("")
     add("## 문장 출처")
     add("")
     add("- 위험 탐지: `backend/tests/test_risk.py`의 `INJECTION`·`LEGAL`(막아야 할 문장: 앞뒤에 평범한 문장을 붙여 사용), "
-        "정상 문장 목록과 `KNOWN_FALSE_POSITIVES` 7건(정상 문장으로 취급해 정상 문장 수에 포함 — 걸리면 오탐으로 센다). 두 위험 규칙은 같은 정상 문장 세트로 각각 측정한다.")
+        "정상 문장 목록과 `KNOWN_FALSE_POSITIVES`(현재 목록 전체, 정상 문장으로 취급해 정상 문장 수에 포함 — 걸리면 오탐으로 센다). 두 위험 규칙은 같은 정상 문장 세트로 각각 측정한다.")
     add("- 답변 가드: `tests/metrics/rule_false_positive.py`의 `GUARD_CASES`(가드 테스트 문장을 바탕으로 정상/차단 문장을 추가). "
         "도구 결과는 주문 총액 25,800원·도착 예정 2026-12-10·환불 예정 21,800원으로 고정, 규칙별로 라벨 교체 대상·승인 대기 카드 조건을 켜고 끈다.")
     add("")
@@ -359,8 +457,13 @@ def build_doc(sc: dict, gc: dict, rc: dict, rl: dict, meta: dict) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "docs" / "검수" / "규칙-오탐률-측정.md"))
+    ap.add_argument("--dump-lists", action="store_true", help="(내부용) 현재 backend 기준 문장 목록 측정 JSON 만 출력")
+    ap.add_argument("--compare-commit", default="8a63e08", help="패턴을 좁히기 전 기준 커밋(전/후 비교). 빈 문자열이면 생략")
     ap.add_argument("--skip-e2e", help="이미 받아 둔 DB 복사본 경로(E2E 를 다시 돌리지 않음)")
     args = ap.parse_args()
+    if args.dump_lists:
+        print(json.dumps(dump_lists(), ensure_ascii=False))
+        return 0
 
     if args.skip_e2e:
         db, e2e = Path(args.skip_e2e), "(기존 DB 사용)"
@@ -379,7 +482,12 @@ def main() -> int:
     dirty = git("status", "--porcelain", "--", "backend", "agent", "mcp")
     meta = {"when": datetime.now().strftime("%Y-%m-%d %H:%M (로컬)"), "commit": git("rev-parse", "--short", "HEAD"),
             "dirty": f" (+ backend·agent·mcp 미커밋 변경 {len(dirty.splitlines())}개 파일)" if dirty else "", "e2e": e2e}
-    doc = build_doc(sc, gc, rc, rl, meta)
+    cmp = None
+    if args.compare_commit:
+        old = old_snapshot(args.compare_commit)
+        cmp = {"old": old, "old_commit": args.compare_commit, "amounts": eval_amount_lists(),
+               "newly_missed": probe_old_threats(old["src"]["legal"])}
+    doc = build_doc(sc, gc, rc, rl, meta, cmp)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(doc, encoding="utf-8")
