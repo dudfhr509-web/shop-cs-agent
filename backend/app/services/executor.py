@@ -84,6 +84,12 @@ def mark_stale(conn, a, user, diff: dict, now_iso: str) -> None:
         q = one(conn, "SELECT status FROM inquiries WHERE id = ?", (a["inquiry_id"],))
         if q["status"] == "awaiting_approval" and pending_count(conn, a["inquiry_id"]) == 0:
             set_status(conn, a["inquiry_id"], "processing", now_iso, actor="system", reason="상태 변경으로 승인 카드 취소")
+    # 자동 재처리는 하지 않는다(D-061). 사장님이 상태가 바뀐 이유를 보고 "에이전트 재처리"를 직접 누른다.
+    add_notification(conn, "seller_alert", f"승인 카드 APV-{a['id']} 자동 취소: 상태가 바뀌었습니다", now_iso,
+                     body=(f"문의 #{a['inquiry_id']} " if a["inquiry_id"] else "") +
+                          f"상태가 바뀌어 승인 카드 APV-{a['id']}가 취소됐습니다. 에이전트 재처리가 필요합니다. ({note})",
+                     severity="warn", inquiry_id=a["inquiry_id"], order_id=a["order_id"], approval_id=a["id"],
+                     return_id=a["return_id"], created_by="system", dedupe_key=f"state_changed:{a['id']}")
 
 
 def _customer(conn, a):

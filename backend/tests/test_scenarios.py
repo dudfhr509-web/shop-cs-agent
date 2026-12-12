@@ -522,11 +522,17 @@ def _ap01_card(client, h, ag):
     return ap["approval_id"]
 
 
-def test_state_changed_blocks_approval(client):
+_STARTED: list = []
+
+
+def test_state_changed_blocks_approval(client, monkeypatch):
     """E-06: 카드 생성 뒤 반품 상태가 바뀌면 승인은 409 STATE_CHANGED, 카드 stale, 실행 없음. 같은 요청 반복은 ALREADY_DECIDED."""
+    from app.services import agent_client
     h = login(client)
     ag = reg(client, h, "SC-02")
     apid = _ap01_card(client, h, ag)
+    _STARTED.clear()
+    monkeypatch.setattr(agent_client, "start_run", lambda *a, **k: _STARTED.append(a) or "ok")
     before = len(detail(client, h, ag.iid)["messages"])
     _sql("UPDATE return_requests SET status = 'cancelled' WHERE id = (SELECT return_id FROM approvals WHERE id = ?)", apid)
     r = client.post(f"/api/approvals/{apid}/decision", headers=h, json={"decision": "approve"})
@@ -544,6 +550,12 @@ def test_state_changed_blocks_approval(client):
     assert any("상태가 바뀌어" in (lg.get("summary") or "") for lg in d["logs"])
     r = client.post(f"/api/approvals/{apid}/decision", headers=h, json={"decision": "approve"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "ALREADY_DECIDED"
+    # D-061: 자동 취소 알림 1건(중복 없음), 에이전트 자동 재처리 없음
+    notes = [n for n in client.get("/api/notifications", headers=h).json()["items"] if n["approval_id"] == apid]
+    assert len(notes) == 1 and notes[0]["kind"] == "seller_alert" and notes[0]["severity"] == "warn"
+    assert notes[0]["inquiry_id"] == ag.iid and "에이전트 재처리가 필요합니다" in notes[0]["body"]
+    assert _sql("SELECT COUNT(*) FROM notifications WHERE dedupe_key = ?", f"state_changed:{apid}") == [(1,)]
+    assert len(_STARTED) == 0, "자동 재처리가 호출됨"
 
 
 def test_state_unchanged_still_approves(client):
@@ -552,3 +564,4 @@ def test_state_unchanged_still_approves(client):
     apid = _ap01_card(client, h, ag)
     r = client.post(f"/api/approvals/{apid}/decision", headers=h, json={"decision": "approve"})
     assert r.status_code == 200 and r.json()["approval"]["status"] == "approved"
+    assert not [n for n in client.get("/api/notifications", headers=h).json()["items"] if n["approval_id"] == apid]
