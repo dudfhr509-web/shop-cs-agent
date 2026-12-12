@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1480" viewBox="0 0 720 1480" font-family="Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" role="img" aria-label="모델 비교 채팅 — 좁은 폭(720)">
+  <title>모델 비교 채팅 — 좁은 폭(720)</title>
+  <rect width="720" height="1480" fill="#f6f7fb"/>
+  <rect x="0" y="0" width="720" height="64" rx="0" fill="#fff" />
+  <line x1="0" y1="64" x2="720" y2="64" stroke="#eceef5" stroke-width="1" />
+  <rect x="24" y="14" width="36" height="36" rx="10" fill="#5146e5" />
+  <text x="42" y="38" font-size="17" fill="#fff" font-weight="800" text-anchor="middle" >비</text>
+  <text x="74" y="38" font-size="19" fill="#1d2035" font-weight="800" text-anchor="start" >모델 비교 채팅</text>
+  <rect x="556" y="17" width="140" height="30" rx="15" fill="#e6f7ee" />
+  <circle cx="572" cy="32" r="5" fill="#12a150"/>
+  <text x="584" y="37" font-size="14" fill="#1d2035" font-weight="700" text-anchor="start" >Gemma</text>
+  <text x="644" y="37" font-size="12" fill="#4a4f68" font-weight="600" text-anchor="start" >연결됨</text>
+  <rect x="416" y="17" width="130" height="30" rx="15" fill="#e6f7ee" />
+  <circle cx="432" cy="32" r="5" fill="#12a150"/>
+  <text x="444" y="37" font-size="14" fill="#1d2035" font-weight="700" text-anchor="start" >Qwen</text>
+  <text x="494" y="37" font-size="12" fill="#4a4f68" font-weight="600" text-anchor="start" >연결됨</text>
+  <rect x="24" y="80" width="672" height="160" rx="14" fill="#fff" stroke="#eceef5" stroke-width="1" />
+  <text x="44" y="110" font-size="15" fill="#1d2035" font-weight="800" text-anchor="start" >생각 설정</text>
+  <text x="124" y="110" font-size="12" fill="#8a8fa6" font-weight="400" text-anchor="start" >두 모델에 같이 적용돼요</text>
+  <text x="44" y="140" font-size="13" fill="#4a4f68" font-weight="600" text-anchor="start" >생각 길이</text>
+  <rect x="528" y="122" width="148" height="34" rx="10" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <line x1="562" y1="122" x2="562" y2="156" stroke="#e2e5ef" stroke-width="1" />
+  <line x1="642" y1="122" x2="642" y2="156" stroke="#e2e5ef" stroke-width="1" />
+  <text x="545" y="145.0" font-size="18" fill="#4a4f68" font-weight="600" text-anchor="middle" >−</text>
+  <text x="659" y="145.0" font-size="18" fill="#4a4f68" font-weight="600" text-anchor="middle" >+</text>
+  <text x="602.0" y="144.0" font-size="15" fill="#1d2035" font-weight="700" text-anchor="middle" >1024</text>
+  <rect x="44" y="165" width="632" height="6" rx="3" fill="#e6e8f2" />
+  <rect x="44" y="165" width="126.4" height="6" rx="3" fill="#5146e5" />
+  <circle cx="170.4" cy="168" r="9" fill="#fff" stroke="#5146e5"/>
+  <circle cx="170.4" cy="168" r="4" fill="#5146e5"/>
+  <text x="44" y="192" font-size="12" fill="#8a8fa6" font-weight="400" text-anchor="start" >숫자가 클수록 오래 생각해요 · 기본 1024 토큰</text>
+  <text x="44" y="220" font-size="13" fill="#5146e5" font-weight="700" text-anchor="start" >모델별로 따로 설정 ▸</text>
+  <rect x="24" y="254" width="672" height="776" rx="14" fill="#fbfbfe" stroke="#eceef5" stroke-width="1" />
+  <rect x="160" y="270" width="520" height="52" rx="16" fill="#5146e5" />
+  <text x="178" y="292" font-size="14" fill="#fff" font-weight="500" text-anchor="start" >주문한 상품이 아직 안 왔다는 고객에게</text>
+  <text x="178" y="312" font-size="14" fill="#fff" font-weight="500" text-anchor="start" >보낼 정중한 답변 초안을 써 주세요.</text>
+  <text x="680" y="342" font-size="11" fill="#8a8fa6" font-weight="400" text-anchor="end" >방금 · 두 모델에 같이 보냄</text>
+  <rect x="40" y="354" width="640" height="396" rx="14" fill="#fff" stroke="#eceef5" stroke-width="1" />
+  <circle cx="62" cy="380" r="5" fill="#12a150"/>
+  <text x="76" y="385" font-size="16" fill="#1d2035" font-weight="800" text-anchor="start" >Qwen</text>
+  <text x="130" y="385" font-size="12" fill="#12a150" font-weight="700" text-anchor="start" >연결됨</text>
+  <rect x="602" y="369" width="58" height="22" rx="11.0" fill="#e6f7ee" />
+  <text x="631.0" y="384.2" font-size="12" fill="#12a150" font-weight="600" text-anchor="middle" >더 빠름</text>
+  <line x1="40" y1="404" x2="680" y2="404" stroke="#eceef5" stroke-width="1" />
+  <text x="60" y="434" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >안녕하세요, 고객님. 기다리시게 해서 죄송합니다.</text>
+  <text x="60" y="458" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >주문하신 상품은 현재 택배사로 인계되어 배송 중이며,</text>
+  <text x="60" y="482" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >내일 오후까지 도착할 예정입니다. 송장번호로</text>
+  <text x="60" y="506" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >실시간 위치를 확인하실 수 있고, 늦어지면 바로</text>
+  <text x="60" y="530" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >다시 안내드리겠습니다.</text>
+  <text x="60" y="566" font-size="13" fill="#5146e5" font-weight="700" text-anchor="start" >▸ 생각 과정 펼치기</text>
+  <line x1="56" y1="704" x2="664" y2="704" stroke="#eceef5" stroke-width="1" />
+  <text x="60" y="730" font-size="13" fill="#4a4f68" font-weight="700" text-anchor="start" >응답 4.2초</text>
+  <text x="144" y="730" font-size="13" fill="#8a8fa6" font-weight="400" text-anchor="start" >·</text>
+  <text x="158" y="730" font-size="13" fill="#4a4f68" font-weight="700" text-anchor="start" >토큰 214</text>
+  <text x="236" y="730" font-size="13" fill="#8a8fa6" font-weight="400" text-anchor="start" >·</text>
+  <text x="250" y="730" font-size="13" fill="#4a4f68" font-weight="700" text-anchor="start" >글자 126</text>
+  <rect x="594" y="713" width="66" height="28" rx="8" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <rect x="606" y="720" width="9" height="11" rx="2" fill="none" stroke="#4a4f68" stroke-width="1.3" />
+  <rect x="610" y="723" width="9" height="11" rx="2" fill="#fff" stroke="#4a4f68" stroke-width="1.3" />
+  <text x="623" y="732" font-size="12" fill="#4a4f68" font-weight="700" text-anchor="start" >복사</text>
+  <rect x="40" y="764" width="640" height="396" rx="14" fill="#fff" stroke="#eceef5" stroke-width="1" />
+  <circle cx="62" cy="790" r="5" fill="#12a150"/>
+  <text x="76" y="795" font-size="16" fill="#1d2035" font-weight="800" text-anchor="start" >Gemma</text>
+  <text x="140" y="795" font-size="12" fill="#12a150" font-weight="700" text-anchor="start" >연결됨</text>
+  <rect x="610" y="779" width="50" height="22" rx="11.0" fill="#eef0ff" />
+  <text x="635.0" y="794.2" font-size="12" fill="#5146e5" font-weight="600" text-anchor="middle" >더 긺</text>
+  <line x1="40" y1="814" x2="680" y2="814" stroke="#eceef5" stroke-width="1" />
+  <text x="60" y="844" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >고객님, 안녕하세요. 새벽살림상점입니다.</text>
+  <text x="60" y="868" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >배송이 늦어져 불편을 드린 점 진심으로 사과드립니다.</text>
+  <text x="60" y="892" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >확인해 보니 상품은 오늘 새벽 택배사에 인계되었고,</text>
+  <text x="60" y="916" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >내일 오후까지 도착할 예정입니다. 송장번호로</text>
+  <text x="60" y="940" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >배송 위치를 확인하실 수 있으며, 혹시 더 늦어지면</text>
+  <text x="60" y="964" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >먼저 연락드려 일정을 다시 안내드리겠습니다.</text>
+  <text x="60" y="988" font-size="14" fill="#1d2035" font-weight="400" text-anchor="start" >다시 한번 양해 부탁드립니다. 감사합니다.</text>
+  <text x="60" y="1024" font-size="13" fill="#5146e5" font-weight="700" text-anchor="start" >▸ 생각 과정 펼치기</text>
+  <line x1="56" y1="1114" x2="664" y2="1114" stroke="#eceef5" stroke-width="1" />
+  <text x="60" y="1140" font-size="13" fill="#4a4f68" font-weight="700" text-anchor="start" >응답 7.8초</text>
+  <text x="144" y="1140" font-size="13" fill="#8a8fa6" font-weight="400" text-anchor="start" >·</text>
+  <text x="158" y="1140" font-size="13" fill="#4a4f68" font-weight="700" text-anchor="start" >토큰 331</text>
+  <text x="236" y="1140" font-size="13" fill="#8a8fa6" font-weight="400" text-anchor="start" >·</text>
+  <text x="250" y="1140" font-size="13" fill="#4a4f68" font-weight="700" text-anchor="start" >글자 203</text>
+  <rect x="594" y="1123" width="66" height="28" rx="8" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <rect x="606" y="1130" width="9" height="11" rx="2" fill="none" stroke="#4a4f68" stroke-width="1.3" />
+  <rect x="610" y="1133" width="9" height="11" rx="2" fill="#fff" stroke="#4a4f68" stroke-width="1.3" />
+  <text x="623" y="1142" font-size="12" fill="#4a4f68" font-weight="700" text-anchor="start" >복사</text>
+  <rect x="24" y="1326" width="672" height="130" rx="14" fill="#fff" stroke="#eceef5" stroke-width="1" />
+  <rect x="40" y="1340" width="640" height="50" rx="10" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <text x="56" y="1378" font-size="14" fill="#8a8fa6" font-weight="400" text-anchor="start" >두 모델에 같이 보낼 질문을 입력하세요</text>
+  <rect x="40" y="1398" width="100" height="46" rx="10" fill="#5146e5" />
+  <text x="90.0" y="1426.25" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" >전송</text>
+  <rect x="150" y="1398" width="110" height="46" rx="10" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <text x="205.0" y="1425.55" font-size="13" fill="#4a4f68" font-weight="600" text-anchor="middle" >대화 초기화</text>
+  <text x="360.0" y="1046" font-size="12" fill="#8a8fa6" font-weight="400" text-anchor="middle" >▲ 좁은 화면에서는 두 답이 위아래로 쌓여요 (순서 고정: Qwen → Gemma)</text>
+</svg>

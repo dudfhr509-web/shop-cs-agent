@@ -1,4 +1,5 @@
 """agent 서비스 :8200 (api-spec 7장). `POST /runs`(A-01), `POST /assistant-turns`(A-04), `GET /health`.
+A2A 입구(D-070): `GET /.well-known/agent-card.json`, `POST /a2a/agora`(A-05 읽기 전용).
 
 실행: cd agent; ..\\.venv\\Scripts\\python -m uvicorn cs_agent.server:app --port 8200
 """
@@ -13,6 +14,7 @@ from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from .a2a import A2AService, agent_card
 from .assistant_loop import run_assistant_turn
 from .backend import BackendClient
 from .config import Settings
@@ -39,7 +41,8 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
 
 def create_app(settings: Settings | None = None, mcp_spec: McpServerSpec | None = None,
                backend: BackendClient | None = None, model_factory: Any = None,
-               assistant_model_factory: Any = None) -> FastAPI:
+               assistant_model_factory: Any = None, a05_model_factory: Any = None,
+               a2a_config: Any = None, a2a_clock: Any = None) -> FastAPI:
     settings = settings or Settings.from_env()
     settings.validate()  # 비밀값 비었거나 :free 아닌 모델(실제 모드)이면 시작 실패
     mcp_spec = mcp_spec or McpServerSpec()
@@ -53,6 +56,10 @@ def create_app(settings: Settings | None = None, mcp_spec: McpServerSpec | None 
                                  mcp_spec=mcp_spec, model_factory=model_factory)
 
     queue = RunQueue(handle)
+    a2a_kwargs: dict[str, Any] = {"model_factory": a05_model_factory, "config": a2a_config}
+    if a2a_clock is not None:
+        a2a_kwargs["clock"] = a2a_clock
+    a2a = A2AService(settings, backend, **a2a_kwargs)  # A-05 외부 응대(D-070). 읽기 전용
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -65,6 +72,7 @@ def create_app(settings: Settings | None = None, mcp_spec: McpServerSpec | None 
     app = FastAPI(title="cs_agent", lifespan=lifespan)
     app.state.queue = queue
     app.state.settings = settings
+    app.state.a2a = a2a
 
     def _authorized(token: str | None) -> bool:
         return bool(token) and hmac.compare_digest(token, settings.service_token)
@@ -94,6 +102,21 @@ def create_app(settings: Settings | None = None, mcp_spec: McpServerSpec | None 
         except Exception:
             return _error(422, "VALIDATION", "turn_id(정수)가 필요합니다.")
         return _submit(TurnJob(body.turn_id))
+
+    @app.get("/.well-known/agent-card.json")
+    async def get_agent_card(req: Request):
+        return agent_card(str(req.base_url), a2a.cfg.public_url)
+
+    @app.post("/a2a/agora")
+    async def post_a2a(req: Request, x_service_token: str | None = Header(default=None)):
+        """JSON-RPC message/send. 로컬 리스너(a2a_listener)가 서비스 토큰과 함께 넘긴다."""
+        if not _authorized(x_service_token):
+            return _error(401, "UNAUTHORIZED", "서비스 토큰이 없거나 틀렸습니다.")
+        try:
+            payload = await req.json()
+        except Exception:
+            return JSONResponse(content={"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON을 읽지 못했습니다."}})
+        return JSONResponse(content=await a2a.handle_rpc(payload))
 
     @app.get("/health")
     async def health():

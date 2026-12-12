@@ -20,6 +20,10 @@ load_dotenv(ROOT_DIR / ".env", override=False)
 
 log = logging.getLogger("cs_agent")
 
+# HTTP 클라이언트 라이브러리는 요청마다 전체 URL을 INFO로 찍는다. custom: 엔드포인트·Agora 주소가 로그에 남지 않게 막는다(D-069).
+for _name in ("httpx", "httpx2", "httpcore", "openai"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
+
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 

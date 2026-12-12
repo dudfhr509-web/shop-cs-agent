@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" role="img" aria-label="모델 비교 채팅 — 기본(빈 화면)">
+  <title>모델 비교 채팅 — 기본(빈 화면)</title>
+  <rect width="1280" height="800" fill="#f6f7fb"/>
+  <rect x="0" y="0" width="1280" height="64" rx="0" fill="#fff" />
+  <line x1="0" y1="64" x2="1280" y2="64" stroke="#eceef5" stroke-width="1" />
+  <rect x="24" y="14" width="36" height="36" rx="10" fill="#5146e5" />
+  <text x="42" y="38" font-size="17" fill="#fff" font-weight="800" text-anchor="middle" >비</text>
+  <text x="74" y="38" font-size="19" fill="#1d2035" font-weight="800" text-anchor="start" >모델 비교 채팅</text>
+  <rect x="236" y="21" width="148" height="22" rx="11.0" fill="#f1f2f7" />
+  <text x="310.0" y="36.2" font-size="12" fill="#4a4f68" font-weight="600" text-anchor="middle" >개발용 · 고객 화면과 별개</text>
+  <rect x="1116" y="17" width="140" height="30" rx="15" fill="#e6f7ee" />
+  <circle cx="1132" cy="32" r="5" fill="#12a150"/>
+  <text x="1144" y="37" font-size="14" fill="#1d2035" font-weight="700" text-anchor="start" >Gemma</text>
+  <text x="1204" y="37" font-size="12" fill="#4a4f68" font-weight="600" text-anchor="start" >연결됨</text>
+  <rect x="976" y="17" width="130" height="30" rx="15" fill="#e6f7ee" />
+  <circle cx="992" cy="32" r="5" fill="#12a150"/>
+  <text x="1004" y="37" font-size="14" fill="#1d2035" font-weight="700" text-anchor="start" >Qwen</text>
+  <text x="1054" y="37" font-size="12" fill="#4a4f68" font-weight="600" text-anchor="start" >연결됨</text>
+  <rect x="80" y="80" width="1120" height="150" rx="14" fill="#fff" stroke="#eceef5" stroke-width="1" />
+  <text x="100" y="110" font-size="15" fill="#1d2035" font-weight="800" text-anchor="start" >생각 설정</text>
+  <text x="180" y="110" font-size="12" fill="#8a8fa6" font-weight="400" text-anchor="start" >두 모델에 같이 적용돼요</text>
+  <text x="100" y="138" font-size="13" fill="#4a4f68" font-weight="600" text-anchor="start" >생각 길이</text>
+  <rect x="190" y="131" width="300" height="6" rx="3" fill="#e6e8f2" />
+  <rect x="190" y="131" width="60.0" height="6" rx="3" fill="#5146e5" />
+  <circle cx="250.0" cy="134" r="9" fill="#fff" stroke="#5146e5"/>
+  <circle cx="250.0" cy="134" r="4" fill="#5146e5"/>
+  <rect x="516" y="118" width="148" height="34" rx="10" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <line x1="550" y1="118" x2="550" y2="152" stroke="#e2e5ef" stroke-width="1" />
+  <line x1="630" y1="118" x2="630" y2="152" stroke="#e2e5ef" stroke-width="1" />
+  <text x="533" y="141.0" font-size="18" fill="#4a4f68" font-weight="600" text-anchor="middle" >−</text>
+  <text x="647" y="141.0" font-size="18" fill="#4a4f68" font-weight="600" text-anchor="middle" >+</text>
+  <text x="590.0" y="140.0" font-size="15" fill="#1d2035" font-weight="700" text-anchor="middle" >1024</text>
+  <text x="674" y="139" font-size="13" fill="#8a8fa6" font-weight="400" text-anchor="start" >토큰</text>
+  <text x="730" y="139" font-size="12" fill="#8a8fa6" font-weight="400" text-anchor="start" >숫자가 클수록 오래 생각해요 · 기본 1024</text>
+  <text x="1180" y="139" font-size="13" fill="#5146e5" font-weight="700" text-anchor="end" >모델별로 따로 설정</text>
+  <text x="1188" y="139" font-size="13" fill="#5146e5" font-weight="700" text-anchor="start" >▾</text>
+  <line x1="100" y1="162" x2="1180" y2="162" stroke="#eceef5" stroke-width="1" />
+  <text x="100" y="192" font-size="13" fill="#4a4f68" font-weight="600" text-anchor="start" >모델별 생각 길이</text>
+  <rect x="230" y="175" width="50" height="26" rx="13.0" fill="#eef0ff" />
+  <text x="255.0" y="192.55" font-size="13" fill="#5146e5" font-weight="700" text-anchor="middle" >Qwen</text>
+  <rect x="290" y="175" width="130" height="30" rx="10" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <line x1="324" y1="175" x2="324" y2="205" stroke="#e2e5ef" stroke-width="1" />
+  <line x1="386" y1="175" x2="386" y2="205" stroke="#e2e5ef" stroke-width="1" />
+  <text x="307" y="196.0" font-size="18" fill="#4a4f68" font-weight="600" text-anchor="middle" >−</text>
+  <text x="403" y="196.0" font-size="18" fill="#4a4f68" font-weight="600" text-anchor="middle" >+</text>
+  <text x="355.0" y="195.0" font-size="15" fill="#1d2035" font-weight="700" text-anchor="middle" >1024</text>
+  <text x="430" y="194" font-size="12" fill="#8a8fa6" font-weight="400" text-anchor="start" >같이 적용</text>
+  <rect x="550" y="175" width="54" height="26" rx="13.0" fill="#eef0ff" />
+  <text x="577.0" y="192.55" font-size="13" fill="#5146e5" font-weight="700" text-anchor="middle" >Gemma</text>
+  <rect x="614" y="175" width="130" height="30" rx="10" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <line x1="648" y1="175" x2="648" y2="205" stroke="#e2e5ef" stroke-width="1" />
+  <line x1="710" y1="175" x2="710" y2="205" stroke="#e2e5ef" stroke-width="1" />
+  <text x="631" y="196.0" font-size="18" fill="#4a4f68" font-weight="600" text-anchor="middle" >−</text>
+  <text x="727" y="196.0" font-size="18" fill="#4a4f68" font-weight="600" text-anchor="middle" >+</text>
+  <text x="679.0" y="195.0" font-size="15" fill="#1d2035" font-weight="700" text-anchor="middle" >2048</text>
+  <text x="754" y="194" font-size="12" fill="#c7780a" font-weight="700" text-anchor="start" >따로 설정함</text>
+  <text x="1180" y="194" font-size="12" fill="#8a8fa6" font-weight="600" text-anchor="end" >‘같이 적용’으로 되돌리기</text>
+  <rect x="80" y="246" width="1120" height="410" rx="14" fill="#fbfbfe" stroke="#eceef5" stroke-width="1" />
+  <rect x="530.0" y="355.0" width="220" height="74" rx="16" fill="#eef0ff" stroke="#d9dcff" stroke-width="1" />
+  <rect x="544.0" y="369.0" width="92" height="46" rx="10" fill="#fff" stroke="#d9dcff" stroke-width="1" />
+  <rect x="644.0" y="369.0" width="92" height="46" rx="10" fill="#fff" stroke="#d9dcff" stroke-width="1" />
+  <text x="590.0" y="397.0" font-size="14" fill="#5146e5" font-weight="800" text-anchor="middle" >Qwen</text>
+  <text x="690.0" y="397.0" font-size="14" fill="#5146e5" font-weight="800" text-anchor="middle" >Gemma</text>
+  <text x="640.0" y="449.0" font-size="17" fill="#1d2035" font-weight="800" text-anchor="middle" >같은 질문을 두 모델에 동시에 보내 답을 나란히 비교해요</text>
+  <text x="640.0" y="477.0" font-size="13" fill="#4a4f68" font-weight="400" text-anchor="middle" >아래 입력창에 질문을 쓰고 보내 보세요. 답이 오면 이 자리에 왼쪽·오른쪽으로 나란히 보여요.</text>
+  <text x="640.0" y="513.0" font-size="12" fill="#8a8fa6" font-weight="700" text-anchor="middle" >예시 질문</text>
+  <rect x="305.0" y="525.0" width="250" height="32" rx="16" fill="#fff" stroke="#d9dcff" stroke-width="1" />
+  <text x="430.0" y="546.0" font-size="13" fill="#5146e5" font-weight="600" text-anchor="middle" >배송이 늦는 고객에게 사과 답변</text>
+  <rect x="565.0" y="525.0" width="210" height="32" rx="16" fill="#fff" stroke="#d9dcff" stroke-width="1" />
+  <text x="670.0" y="546.0" font-size="13" fill="#5146e5" font-weight="600" text-anchor="middle" >반품 가능 기간 안내 문구</text>
+  <rect x="785.0" y="525.0" width="190" height="32" rx="16" fill="#fff" stroke="#d9dcff" stroke-width="1" />
+  <text x="880.0" y="546.0" font-size="13" fill="#5146e5" font-weight="600" text-anchor="middle" >환불 지연 양해 요청</text>
+  <rect x="80" y="672" width="1120" height="104" rx="14" fill="#fff" stroke="#eceef5" stroke-width="1" />
+  <rect x="96" y="686" width="968" height="66" rx="10" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <text x="112" y="724" font-size="14" fill="#8a8fa6" font-weight="400" text-anchor="start" >두 모델에 같이 보낼 질문을 입력하세요</text>
+  <rect x="1084" y="686" width="100" height="30" rx="10" fill="#5146e5" />
+  <text x="1134.0" y="705.9" font-size="14" fill="#fff" font-weight="700" text-anchor="middle" >전송</text>
+  <text x="96" y="768" font-size="11" fill="#8a8fa6" font-weight="400" text-anchor="start" >Enter로 전송 · Shift+Enter로 줄바꿈 · 한 번 보내면 두 모델에 동시에 전송돼요</text>
+  <rect x="1084" y="722" width="100" height="30" rx="10" fill="#fff" stroke="#e2e5ef" stroke-width="1" />
+  <text x="1134.0" y="741.2" font-size="12" fill="#4a4f68" font-weight="600" text-anchor="middle" >대화 초기화</text>
+</svg>

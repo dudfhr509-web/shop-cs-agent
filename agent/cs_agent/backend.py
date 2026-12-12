@@ -57,9 +57,13 @@ class BackendClient:
         return await self._req("PATCH", f"/api/internal/assistant-turns/{turn_id}", json=body)
 
     # --- 실제 LLM 경로(2차, LLM_FAKE=0일 때만) ---
-    async def reserve_llm_call(self, run_id: int | None, model: str, turn_id: int | None = None) -> dict[str, Any]:
-        """A-01은 {run_id, model}, A-04는 {turn_id, model}."""
-        body: dict[str, Any] = {"turn_id": turn_id, "model": model} if turn_id is not None else {"run_id": run_id, "model": model}
+    async def reserve_llm_call(self, run_id: int | None, model: str, turn_id: int | None = None,
+                               external: bool = False) -> dict[str, Any]:
+        """A-01은 {run_id, model}, A-04는 {turn_id, model}, A-05(외부 응대)는 {external: true, model}."""
+        if external:
+            body: dict[str, Any] = {"external": True, "model": model}
+        else:
+            body = {"turn_id": turn_id, "model": model} if turn_id is not None else {"run_id": run_id, "model": model}
         return await self._req("POST", "/api/internal/llm-calls", json=body)
 
     async def finish_llm_call(self, call_id: int, result: str, model: str | None = None) -> None:

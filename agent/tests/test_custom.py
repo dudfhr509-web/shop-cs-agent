@@ -147,6 +147,12 @@ def test_custom_call_uses_env_url_key_and_real_model_name(server):
     assert b.llm_actual_models == {1: "served-qwen-real-name"}  # 결과 보고에는 실제 모델 이름
 
 
+def test_http_library_does_not_log_endpoint_url(server, caplog):
+    with caplog.at_level(logging.INFO):
+        chat(make(["custom:qwen"]))
+    assert server.url not in caplog.text and "127.0.0.1" not in caplog.text and QKEY not in caplog.text
+
+
 def test_tools_unsupported_falls_back_once_with_clear_masked_warning(server, caplog):
     server.behavior[QKEY] = "no_tools"
     b = FakeBackend()

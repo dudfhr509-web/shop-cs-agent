@@ -91,7 +91,7 @@ class OpenRouterLLM:
 
     def __init__(self, models: list[str], api_key: str, backend: BackendClient, run_id: int | None,
                  min_interval_sec: float = 3.0, http_client: Any = None, turn_id: int | None = None,
-                 custom_daily_limit: int = 200):
+                 custom_daily_limit: int = 200, external: bool = False):
         # http_client: openai SDK가 쓰는 HTTP 클라이언트(openai 3.x는 httpx2.AsyncClient). 테스트에서 MockTransport를 넣는다.
         bad = check_free_models(models)
         if bad or not models:
@@ -105,6 +105,7 @@ class OpenRouterLLM:
         self.turn_id = turn_id  # A-04 턴이면 예약을 turn_id로, 429 두 번이면 비서만 멈춤
         self.min_interval_sec = min_interval_sec
         self.custom_daily_limit = custom_daily_limit
+        self.external = external  # A-05(외부 응대): 예약을 run/turn 없이 external로
         self._http_client = http_client
         self._api_key = api_key
         self._clients: dict[str, tuple[Any, str]] = {}  # 모델 → (SDK 클라이언트, 실제로 보낼 모델 이름)
@@ -130,7 +131,10 @@ class OpenRouterLLM:
 
     async def _reserve(self, model: str) -> int | None:
         try:
-            r = await self.backend.reserve_llm_call(self.run_id, model, turn_id=self.turn_id)
+            if self.external:
+                r = await self.backend.reserve_llm_call(None, model, external=True)
+            else:
+                r = await self.backend.reserve_llm_call(self.run_id, model, turn_id=self.turn_id)
         except BackendError as e:
             raise LLMError("LLM_RESERVE_FAILED", f"LLM 호출 예약 실패({e.code})") from e
         if not r.get("allowed"):

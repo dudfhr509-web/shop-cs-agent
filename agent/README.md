@@ -39,3 +39,12 @@ cd C:\shop-cs-agent\agent; ..\.venv\Scripts\python -m pytest -q tests
 
 ## custom: 개인 엔드포인트 (D-069)
 `LLM_MODELS=custom:qwen,custom:gemma`처럼 적으면 `.env`의 `LLM_CUSTOM_<이름>_BASE_URL`(…/v1), `_API_KEY`, `_MODEL`로 OpenAI 호환 API를 부른다. `custom:` 항목만 `:free` 검사를 면제하고 OpenRouter 모델은 계속 무료만. custom만 쓰면 `OPENROUTER_KEY`는 필요 없다. 앞 2개만 쓰고(기본+예비 1회), 도구 호출(tools)을 거절하면(HTTP 400) 경고 로그를 남기고 예비로 1회 넘긴다. 예약은 `custom:이름`으로, 결과 보고·`models_used`에는 실제 모델 이름. 일일 상한 `LLM_CUSTOM_DAILY_LIMIT`(기본 200)은 backend 예약이 정식, agent는 프로세스 안 안전망으로 한 번 더 막는다. 주소·키는 로그·오류 문구에 내지 않는다.
+
+## A2A 입구와 A-05 (D-070, `docs/01-설계/a2a-연동.md`)
+- `GET /.well-known/agent-card.json` — Agent Card(주소는 `.env`의 `A2A_PUBLIC_URL`, 없으면 요청 주소 기준).
+- `POST /a2a/agora` — JSON-RPC `message/send`. **`X-Service-Token` 필요**(로컬 리스너가 붙인다). 받은 글로 A-05를 한 번 돌려 Task(`completed`)와 답을 돌려주고, 같은 `contextId`면 최근 8개 메시지를 이어 기억한다(메모리).
+- A-05는 읽기 도구 3개(`list_docs`·`search_docs`·`read_doc`, `docs_tools.py`)만 쓴다. 허용 경로(README, docs/00-기획·01-설계·발표·devlog, backend/app, agent/cs_agent, mcp/cs_mcp, tests)만 읽고 `.env`·`*.db`·`backend/data`·`.git`·`logs`·`..`·절대경로는 거부, 키·토큰 패턴 줄은 가린다. 답변은 나가기 전에 키·`.env` 값·로컬 절대 경로를 가린다.
+- 폭주 방지(전부 코드 규칙, `[[END]]` 미사용): 인사·감사·이모지뿐이면 LLM 안 부르고 `noReply`, 대화당 최대 20턴(마지막은 마무리 안내), 분당 6개·같은 대화 연속 답장 간격 5초, 받은 말·내 답이 최근 4개와 유사도 0.85 이상이면 종료. 환경변수 `A2A_MAX_TURNS`·`A2A_RATE_PER_MIN`·`A2A_MIN_GAP_SEC`·`A2A_SIMILARITY`·`A05_MAX_LLM_CALLS`(기본 4).
+- 가짜 LLM(`LLM_FAKE=1`): `search_docs` → `read_doc` → 문서 줄을 인용한 답(모르면 "확인하지 못했습니다"). 실제 LLM 모드의 예약은 `external`(backend 요청서 `20261212-MCP-to-백엔드-A05외부응대예약.md` 전에는 한도 안내문으로 답함).
+- `a2a_listener.py` — 선택. `A2A_ENABLED=1`일 때만. Agora SSE의 `a2a_message`만 받아 로컬 `/a2a/agora`로 넘기고 `SendMessage`로 답, 답이 없으면 `CancelTask`+`noReply`. 켜는 법: `.env`에 `A2A_ENABLED=1`, `AGORA_URL`, `AGORA_HANDLE`, `AGORA_TOKEN`을 채우고 agent 서버를 띄운 뒤 `cd agent; ..\.venv\Scripts\python -m cs_agent.a2a_listener`. Agora 이벤트·엔드포인트 모양(`/api/stream`, `/a2a`의 `SendMessage`/`CancelTask`)은 공개 예제 기준 추정이라 실제와 다르면 `a2a_listener.py` 맨 위 상수와 `parse_event`만 고친다.
+- 테스트 `test_a2a.py`: 경로 탈출·민감 파일 거부, 비밀값 마스킹, 인사·감사 무응답, 속도·턴·반복, Agent Card 모양, message/send 왕복(가짜 LLM), 리스너(가짜 Agora).

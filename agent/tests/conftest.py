@@ -86,8 +86,9 @@ class FakeBackend:
         self.patches.append((run_id, body))
         return {"run": {"id": run_id, **body}}
 
-    async def reserve_llm_call(self, run_id: int | None, model: str, turn_id: int | None = None) -> dict[str, Any]:
-        self.llm_reservations.append((run_id if turn_id is None else ("turn", turn_id), model))
+    async def reserve_llm_call(self, run_id: int | None, model: str, turn_id: int | None = None,
+                               external: bool = False) -> dict[str, Any]:
+        self.llm_reservations.append((("external", None) if external else (run_id if turn_id is None else ("turn", turn_id)), model))
         if not self.allow_llm:
             return {"allowed": False, "reason": "daily_limit"}
         return {"allowed": True, "call_id": len(self.llm_reservations)}
