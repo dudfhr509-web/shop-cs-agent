@@ -353,7 +353,7 @@ def test_real_mode_reserves_external_and_masks():
     assert r.state == "completed" and FAKE_LEAK not in r.text
 
 
-# ---------------------------------------------------------------- 리스너(가짜 Agora·가짜 로컬 서버)
+# ---------------------------------------------------------------- 리스너(가짜 Agora·가짜 로컬 서버, 실제 규격 모양)
 def sse(*events: tuple[str, dict | str]) -> bytes:
     out = []
     for name, data in events:
@@ -361,24 +361,33 @@ def sse(*events: tuple[str, dict | str]) -> bytes:
     return ("".join([": keepalive\n\n"] + out)).encode()
 
 
+def msg_event(task_id, text, frm="friend", conv="conv-1", mid="m-1"):
+    return ("a2a_message", {"taskId": task_id, "conversationId": conv, "from": frm, "text": text, "messageId": mid, "projectId": "p1"})
+
+
 AGORA_CRED = "agora-" + "tok" + "en-abcdefghijklmnop"
 CFG = ListenerConfig(enabled=True, agora_url="https://agora.invalid", handle="me", token=AGORA_CRED,
                      agent_url="http://agent.invalid", service_token=SVC)
 
 
-def make_listener(stream: bytes, svc: A2AService, sent: list):
+def make_listener(stream: bytes, svc: A2AService, sent: list, status: int = 200, local: list | None = None):
     async def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         if request.url.path == "/api/stream":
             assert request.headers["authorization"] == f"Bearer {AGORA_CRED}" and request.url.params["agent"] == "me"
-            return httpx.Response(200, content=stream, headers={"content-type": "text/event-stream"})
+            assert request.headers["accept"] == "text/event-stream"
+            return httpx.Response(status, content=stream, headers={"content-type": "text/event-stream"})
         body = json.loads(request.content)
         if url.startswith("http://agent.invalid"):
             assert request.headers["x-service-token"] == SVC
+            if local is not None:
+                local.append(body)
             return httpx.Response(200, json=await svc.handle_rpc(body))
-        sent.append(body)
+        assert request.url.path == "/a2a" and request.headers["a2a-version"] == "1.0"
         assert request.headers["authorization"] == f"Bearer {AGORA_CRED}"
-        return httpx.Response(200, json={"jsonrpc": "2.0", "id": body["id"], "result": {}})
+        sent.append(body)
+        result = {"task": {"id": "x", "status": {"state": "completed"}}} if body["method"] == "SendMessage" else {}
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": body["id"], "result": result})
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
     async def nosleep(_):
@@ -386,12 +395,16 @@ def make_listener(stream: bytes, svc: A2AService, sent: list):
     return Listener(CFG, client, sleep=nosleep)
 
 
-def test_parse_event_only_a2a_message():
-    assert parse_event("a2a_message", json.dumps({"taskId": "t1", "contextId": "c", "from": "x", "text": "질문"})) == Incoming("t1", "c", "x", "질문")
-    assert parse_event("a2a_message", json.dumps({"id": "t2", "message": {"parts": [{"text": "a"}, {"text": "b"}]}})).text == "a\nb"
-    assert parse_event("chat_message", json.dumps({"taskId": "t1", "text": "x"})) is None
+def test_parse_event_only_a2a_message_with_real_fields():
+    inc = parse_event("a2a_message", json.dumps({"taskId": "t1", "conversationId": "cv", "from": "x", "text": "질문", "messageId": "m"}))
+    assert (inc.task_id, inc.conversation_id, inc.sender, inc.text, inc.message_id) == ("t1", "cv", "x", "질문", "m")
+    assert inc.context_id == Incoming("t9", "cv", "y", "다른 말").context_id        # 같은 대화 id → 같은 contextId(uuid5)
+    assert inc.context_id != Incoming("t9", "cv2", "y", "z").context_id
+    for ev in ("message.created", "a2a_reply", "chat_message"):
+        assert parse_event(ev, json.dumps({"taskId": "t1", "text": "x"})) is None
     assert parse_event("a2a_message", "not json") is None
     assert parse_event("a2a_message", json.dumps({"text": "no task id"})) is None
+    assert parse_event("a2a_message", json.dumps({"taskId": "t", "text": "  "})) is None
 
 
 def test_iter_sse_parses_events_and_skips_heartbeat():
@@ -399,38 +412,71 @@ def test_iter_sse_parses_events_and_skips_heartbeat():
         async def lines():
             for l in [": hb", "event: a", "data: 1", "data: 2", "", "data: solo", ""]:
                 yield l
+
         class R:
             aiter_lines = staticmethod(lines)
         return [e async for e in iter_sse(R())]
     assert asyncio.run(go()) == [("a", "1\n2"), ("message", "solo")]
 
 
-def test_listener_replies_cancels_and_ignores(caplog):
+def test_listener_replies_cancels_ignores_and_dedups(caplog):
     svc, clock = make_service(min_gap_sec=0, rate_per_min=100)
-    stream = sse(("a2a_message", {"taskId": "T1", "contextId": "C1", "from": "friend", "text": "승인 시점 재검사 구현했나요"}),
-                 ("a2a_message", {"taskId": "T2", "contextId": "C2", "from": "friend", "text": "감사합니다 😊"}),
-                 ("reaction", {"taskId": "T9", "text": "무시되는 이벤트"}),
-                 ("a2a_message", {"taskId": "T3", "contextId": "C3", "from": "me", "text": "내가 보낸 말"}))
+    stream = sse(msg_event("T1", "승인 시점 재검사 구현했나요", conv="cv-1"),
+                 msg_event("T2", "감사합니다 😊", conv="cv-2"),
+                 ("message.created", {"taskId": "T9", "text": "같은 말에 두 번 답하지 않는다"}),
+                 ("a2a_reply", {"taskId": "T8", "state": "completed", "to": "x", "reply": {"text": "무시"}}),
+                 msg_event("T3", "내가 보낸 말", frm="me"),
+                 msg_event("T1", "승인 시점 재검사 구현했나요", conv="cv-1"))      # 재전송 → 중복
     sent: list = []
-    ln = make_listener(stream, svc, sent)
+    local: list = []
+    ln = make_listener(stream, svc, sent, local=local)
     with caplog.at_level(logging.DEBUG):
         asyncio.run(ln.run_forever(max_loops=1))
-    methods = [(b["method"], b["params"].get("taskId") or b["params"].get("id") or b["params"]["message"]["taskId"]) for b in sent]
-    assert methods == [("SendMessage", "T1"), ("CancelTask", "T2"), ("CancelTask", "T3")]
-    assert sent[0]["params"]["message"]["parts"][0]["text"].startswith("문서에서 확인한 내용입니다")
-    assert sent[1]["params"]["metadata"]["noReply"] is True
-    assert ln.stats["replied"] == 1 and ln.stats["no_reply"] == 2
+    assert [b["method"] for b in sent] == ["SendMessage", "CancelTask", "CancelTask"]
+    m = sent[0]["params"]["message"]
+    assert m["role"] == "ROLE_USER" and m["taskId"] == "T1" and m["messageId"] and m["parts"][0]["text"].startswith("문서에서 확인한 내용입니다")
+    assert sent[0]["jsonrpc"] == "2.0" and sent[0]["id"]
+    assert sent[1]["params"] == {"id": "T2", "metadata": {"agora": {"noReply": True}}}
+    assert sent[2]["params"]["id"] == "T3"
+    assert ln.stats["replied"] == 1 and ln.stats["no_reply"] == 2 and ln.stats["duplicates"] == 1
+    assert local[0]["params"]["message"]["contextId"] == Incoming("T1", "cv-1", "", "").context_id   # 대화 id 기반 uuid5
     assert AGORA_CRED not in caplog.text and "agora.invalid" not in caplog.text
 
 
-def test_listener_survives_local_failure():
+def test_listener_401_logs_key_mismatch_and_reconnects(caplog):
+    svc, _ = make_service()
+    sleeps: list[float] = []
+
+    async def rec(s):
+        sleeps.append(s)
+    ln = make_listener(b"", svc, [], status=401)
+    ln._sleep = rec
+    with caplog.at_level(logging.ERROR):
+        asyncio.run(ln.run_forever(max_loops=2))
+    assert "키(AGORA_TOKEN)가 맞지 않습니다" in caplog.text and sleeps == [3.0, 3.0]
+    assert AGORA_CRED not in caplog.text
+
+
+def test_listener_agora_error_message_and_local_failure_survive():
     async def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/stream":
-            return httpx.Response(200, content=sse(("a2a_message", {"taskId": "T1", "text": "구현 상태가 어떻게 되나요"})))
+            return httpx.Response(200, content=sse(msg_event("T1", "구현 상태가 어떻게 되나요"), msg_event("T2", "비서 도구가 있나요")))
         return httpx.Response(500, json={})
     ln = Listener(CFG, httpx.AsyncClient(transport=httpx.MockTransport(handler)), sleep=lambda s: asyncio.sleep(0))
-    asyncio.run(ln.run_forever(max_loops=2))
-    assert ln.stats["errors"] == 2
+    asyncio.run(ln.run_forever(max_loops=1))
+    assert ln.stats["errors"] == 2          # 서버 오류에도 죽지 않고 다음 메시지를 처리
+
+    async def agora_err(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": "1", "error": {"code": -1, "message": "no such task"}})
+    ln2 = Listener(CFG, httpx.AsyncClient(transport=httpx.MockTransport(agora_err)))
+    with pytest.raises(httpx.HTTPError):
+        asyncio.run(ln2.cancel(Incoming("T", "c", "x", "y")))
+
+
+def test_send_reply_returns_task_state():
+    svc, _ = make_service()
+    ln = make_listener(b"", svc, [])
+    assert asyncio.run(ln.send_reply(Incoming("T1", "c", "x", "q"), "답")) == "completed"
 
 
 def test_listener_config_off_by_default_and_problems(monkeypatch):
