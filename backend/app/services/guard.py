@@ -231,7 +231,34 @@ def check_reply(conn, inquiry, body: str) -> list[str]:
 
     if FEE_BURDEN_RE.search(body) and _burden_unconfirmed(conn, inquiry):
         reasons.append("fee_burden_unconfirmed")
+
+    if FOREIGN_SCRIPT_RE.search(body):
+        reasons.append("foreign_script_in_reply")
+    if has_degenerate_repeat(body):
+        reasons.append("degenerate_repeat")
     return reasons
+
+
+# 한자(CJK 통합 한자·확장 A·호환)·일본어 가나(반각 포함). 영문 알파벳은 걸지 않는다(상품명 오탐 방지).
+FOREIGN_SCRIPT_RE = re.compile(r"[㐀-䶿一-鿿豈-﫿぀-ヿｦ-ﾟ]")
+_REPEAT_MAX_N = 4  # 반복 단위: 1~4 단어
+_REPEAT_MIN = 3
+
+
+def has_degenerate_repeat(body: str) -> bool:
+    """같은 단어·구(1~4단어)가 3번 이상 연속 반복되면 True. 숫자만 있는 토큰은 제외."""
+    toks = [re.sub(r"[^0-9a-z가-힣]", "", t.lower()) for t in body.split()]
+    toks = [t for t in toks if t]
+    L = len(toks)
+    for n in range(1, _REPEAT_MAX_N + 1):
+        need = n * _REPEAT_MIN
+        for i in range(L - need + 1):
+            unit = toks[i:i + n]
+            if all(t.isdigit() for t in unit):
+                continue
+            if all(toks[i + k * n:i + (k + 1) * n] == unit for k in range(1, _REPEAT_MIN)):
+                return True
+    return False
 
 
 def _burden_unconfirmed(conn, inquiry) -> bool:
