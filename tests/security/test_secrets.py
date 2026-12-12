@@ -24,6 +24,8 @@ PATTERNS = {
     "tavily_key": re.compile(r"\btvly-[A-Za-z0-9]{20,}"),
     "slack_token": re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}"),
     "private_key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    # 개인 엔드포인트 주소(RunPod·터널). 레포가 Public이라 실제 주소는 .env 에만 둔다(D-069). 'RunPod' 단어만 쓰는 설명은 통과.
+    "private_endpoint": re.compile(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:runpod\.(?:net|io|ai)|ngrok(?:-free)?\.(?:app|io|dev)|trycloudflare\.com|loca\.lt)\b", re.I),
     "jwt": re.compile(r"\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}"),
     # .env 형식 대입에 실제 값이 붙은 줄 (예: OPENROUTER_KEY=abc...). 이름만 있는 줄(.env.example)은 통과.
     # `=` 앞뒤 공백은 [ \t]만: \s 면 re.M 에서 줄바꿈을 넘어 다음 줄 이름을 '값'으로 읽는 오탐이 난다.
@@ -115,3 +117,10 @@ def test_env_assignment_ignores_empty_value_before_next_name():
     """빈 값(.env.example) 다음 줄에 이름만 있어도 줄바꿈을 넘어 값으로 읽지 않는다."""
     example = "LLM_CUSTOM_QWEN_API_KEY=\nLLM_CUSTOM_QWEN_MODEL=\nOPENROUTER_KEY=\nJWT_SECRET=\n"
     assert not PATTERNS["env_assignment"].search(example)
+
+
+def test_private_endpoint_pattern_detects_and_ignores_word():
+    pat = PATTERNS["private_endpoint"]
+    assert pat.search("BASE_URL=https://abc123-8000.proxy.run" + "pod.net/v1")  # 조각으로 이어 붙여 이 파일 자체가 안 걸리게
+    assert pat.search("https://x1.tryclou" + "dflare.com")
+    assert not pat.search("본인 소유 RunPod 서버(주소는 .env)")
