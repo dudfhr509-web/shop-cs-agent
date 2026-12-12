@@ -10,4 +10,4 @@ if [ ! -f .env ]; then
   echo "진짜 LLM 키·주소는 이 서버의 .env에 직접 채우세요(레포에는 없습니다)."
 fi
 docker compose up -d --build
-echo "접속: http://서버IP:${WEB_PORT:-8080}/   관리자: /admin   (서버 방화벽에서 포트를 열어야 합니다)"
+echo "접속: http://서버IP/   관리자: /admin   (서버 방화벽에서 포트를 열어야 합니다)"
