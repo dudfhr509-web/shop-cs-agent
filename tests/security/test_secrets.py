@@ -26,9 +26,10 @@ PATTERNS = {
     "private_key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     "jwt": re.compile(r"\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}"),
     # .env 형식 대입에 실제 값이 붙은 줄 (예: OPENROUTER_KEY=abc...). 이름만 있는 줄(.env.example)은 통과.
+    # `=` 앞뒤 공백은 [ \t]만: \s 면 re.M 에서 줄바꿈을 넘어 다음 줄 이름을 '값'으로 읽는 오탐이 난다.
     "env_assignment": re.compile(
-        r"^[+ ]?\s*(?:export\s+)?(?:OPENROUTER_KEY|JWT_SECRET|SERVICE_TOKEN|SEED_PASSWORD|[A-Z_]*API_KEY|[A-Z_]*_PASSWORD)"
-        r"\s*=\s*['\"]?(?!\$|<|\{|os\.|your|xxx|change)[^\s'\"#]{6,}", re.M),
+        r"^[+ ]?[ \t]*(?:export[ \t]+)?(?:OPENROUTER_KEY|JWT_SECRET|SERVICE_TOKEN|SEED_PASSWORD|[A-Z_]*API_KEY|[A-Z_]*_PASSWORD)"
+        r"[ \t]*=[ \t]*['\"]?(?!\$|<|\{|os\.|your|xxx|change)[^\s'\"#]{6,}", re.M),
 }
 
 
@@ -101,3 +102,16 @@ def test_real_env_values_not_in_history_or_worktree():
             continue
         leaked += [f"{k}@{f.relative_to(ROOT)}" for k, v in vals.items() if v in text]
     assert not leaked, f".env 실제 값이 커밋/파일에 있음(값은 표시 안 함): {leaked}"
+
+
+def test_env_assignment_still_catches_real_values():
+    """오탐 수정(줄바꿈 제한) 뒤에도 실제 값이 붙은 줄은 걸린다."""
+    for line in ("FOO_API_KEY=abcdef123", "OPENROUTER_KEY = abcdef123", "export JWT_SECRET='abcdef123'",
+                 "+SEED_PASSWORD=abcdef123", "LLM_CUSTOM_QWEN_API_KEY=abcdef123\nOTHER=1"):
+        assert PATTERNS["env_assignment"].search(line), line
+
+
+def test_env_assignment_ignores_empty_value_before_next_name():
+    """빈 값(.env.example) 다음 줄에 이름만 있어도 줄바꿈을 넘어 값으로 읽지 않는다."""
+    example = "LLM_CUSTOM_QWEN_API_KEY=\nLLM_CUSTOM_QWEN_MODEL=\nOPENROUTER_KEY=\nJWT_SECRET=\n"
+    assert not PATTERNS["env_assignment"].search(example)
