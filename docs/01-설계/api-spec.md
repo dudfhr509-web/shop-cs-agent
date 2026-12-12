@@ -745,6 +745,27 @@ KST **실제** 날짜 기준. 예약하면 결과와 무관하게 1회로 센다
 ### `GET /health` (인증 없음)
 200 `{ "ok": true, "fake_mode": true, "models": ["…:free", "…:free"], "queue_length": 0, "current_run_id": null, "current_turn_id": null }`
 
+### `POST /compare` (`X-Service-Token`) — 개발용 모델 비교 (D-076)
+```json
+// 요청 (backend가 보냄)
+{ "message": "택배가 안 와요, 어떻게 하나요?", "thinking_budget": 1024 }
+// 200
+{ "results": [
+  { "model": "qwen", "label": "Qwen", "ok": true, "answer": "…", "thinking": "…", "elapsed_sec": 4.2, "tokens": 214, "chars": 126 },
+  { "model": "gemma", "label": "Gemma", "ok": false, "error_code": "timeout", "error_message": "응답 시간 초과" }
+] }
+```
+- `message` 1~4000자, `thinking_budget` 0~8192 정수(기본 1024, 0이면 생각 끔). **숫자 하나를 모든 모델에 같이 적용**(모델별 설정 없음).
+- 비교 대상은 `LLM_MODELS` 중 `custom:` 항목(최대 2개, 순서 그대로). 같은 메시지를 **동시에** 호출하고 도구·이전 대화 없이 새 대화로 비교한다(매번 독립).
+- `label`은 `.env`의 `LLM_CUSTOM_<이름>_LABEL`이 있으면 그것, 없으면 이름의 첫 글자를 대문자로. **주소·키·모델 서버 이름은 응답·로그·오류 메시지 어디에도 나오지 않는다.**
+- 호출마다 `POST /api/internal/llm-calls`로 예약해 `custom` 일일 상한을 지킨다(넘으면 그 모델 `error_code: daily_limit`). 실제 모델 이름은 결과 보고(PATCH)로 남긴다.
+- `error_code`: `timeout`(모델별 기본 120초) / `rate_limited` / `daily_limit` / `unavailable`(연결 실패·서버 오류) / `bad_request`. `error_message`는 한글. 한쪽이 실패해도 다른 쪽 결과는 정상으로 돌려준다.
+- 생각 과정 추출: 응답의 `reasoning_content`(있으면) 또는 본문의 `<think>…</think>`를 `thinking`으로 분리하고 `answer`에는 빼고 넣는다. 생각 길이 지정 방식(`chat_template_kwargs.enable_thinking`, `thinking_budget` 등)은 서버 종류마다 달라 **실제 서버에서 확인 필요**(미확인 가정은 구현 보고에 적는다).
+- `LLM_FAKE=1`이면 모델 호출 없이 정해진 가짜 답·생각·시간으로 돌려준다(화면 개발용).
+
+### `POST /api/dev/compare` (backend, 관리자 로그인 필요)
+- 요청·응답은 agent `POST /compare`와 같다. backend가 로그인(owner)을 확인한 뒤 agent로 서비스 토큰을 붙여 전달하는 얇은 전달 계층이다. agent가 꺼져 있으면 503 `AGENT_UNAVAILABLE`. 프론트 주소는 `/admin/compare`(사이드바 링크 없음, 주소로만 연다).
+
 ---
 
 ## 8. 템플릿과 카드 형식
