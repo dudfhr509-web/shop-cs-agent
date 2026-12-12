@@ -51,6 +51,41 @@ def validate(conn, a, user, decision: str, edits: dict | None):
     return edits
 
 
+def recheck_state(conn, a) -> dict | None:
+    """승인 시점 상태 재검사(E-06, api-spec 3장 4번). expected_state_json의 비어 있지 않은 키만 현재 상태와 비교한다.
+    다르면 {expected, actual}(다른 키만), 같으면 None."""
+    exp = jloads(a["expected_state_json"], {}) or {}
+    checks = (("order_status", "orders", a["order_id"]), ("return_status", "return_requests", a["return_id"]))
+    expected, actual = {}, {}
+    for key, table, rid in checks:
+        if exp.get(key) is None:
+            continue
+        row = one(conn, f"SELECT status FROM {table} WHERE id = ?", (rid,)) if rid else None
+        cur = row["status"] if row else None
+        if cur != exp[key]:
+            expected[key], actual[key] = exp[key], cur
+    return {"expected": expected, "actual": actual} if expected else None
+
+
+def mark_stale(conn, a, user, diff: dict, now_iso: str) -> None:
+    """상태가 바뀐 카드를 stale로 저장한다(실행 없음). 호출한 쪽이 이 변경을 커밋한 뒤 409를 돌려준다."""
+    note = "상태 변경으로 자동 취소: " + ", ".join(
+        f"{k} 기대 {diff['expected'][k]} → 현재 {diff['actual'][k]}" for k in diff["expected"])
+    warnings = jloads(a["warnings_json"], [])
+    if "state_changed" not in warnings:
+        warnings.append("state_changed")
+    conn.execute("UPDATE approvals SET status = 'stale', decision = 'approve', decision_note = ?, decided_by = ?, "
+                 "decided_at = ?, warnings_json = ? WHERE id = ? AND status = 'pending'",
+                 (note, user["id"], now_iso, jdumps(warnings), a["id"]))
+    if a["inquiry_id"]:
+        add_log(conn, a["inquiry_id"], "system", "approval_decided",
+                f"APV-{a['id']}({a['kind']}) 상태가 바뀌어 승인 카드 자동 취소: {note}", now_iso,
+                detail={"approval_id": a["id"], "auto_cancelled": True, "state_changed": diff})
+        q = one(conn, "SELECT status FROM inquiries WHERE id = ?", (a["inquiry_id"],))
+        if q["status"] == "awaiting_approval" and pending_count(conn, a["inquiry_id"]) == 0:
+            set_status(conn, a["inquiry_id"], "processing", now_iso, actor="system", reason="상태 변경으로 승인 카드 취소")
+
+
 def _customer(conn, a):
     if a["inquiry_id"]:
         q = one(conn, "SELECT customer_id FROM inquiries WHERE id = ?", (a["inquiry_id"],))

@@ -494,3 +494,61 @@ def test_guard_card_cancelled_and_relabel_done(client):  # DB 공유: 파일 맨
     assert {a.iid, b.iid} <= set(r.json()["closed_inquiry_ids"])
     assert status(b.iid) == "closed" and card(stuck["approval_id"])["status"] == "stale"
     assert any(m["template_id"] == "TPL_ADDRESS_CHANGED" for m in detail(client, h, b.iid)["messages"])
+
+
+def _sql(sql, *params):
+    import os
+    import sqlite3
+    conn = sqlite3.connect(os.environ["DB_PATH"])
+    try:
+        with conn:
+            return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+
+
+def _ap01_card(client, h, ag):
+    ag.start()
+    order_no = ag.context()["recent_orders"][0]["order_no"]
+    o = ag.tool("get_order", {"order_no": order_no})
+    el = ag.tool("check_return_eligibility", {"order_no": order_no, "reason": "defective"})
+    ap = ag.tool("create_approval", {
+        "kind": "AP-01", "summary": "불량 주장, 판정·배송비 부담 승인 필요.",
+        "action": {"order_no": order_no, "items": [{"order_item_id": o["items"][0]["order_item_id"], "quantity": 1}],
+                   "reason": "defective", "judgement": "defective", "fee_payer": el["default_fee_payer"]},
+        "evidence": {k: el[k] for k in ("days_since_delivery", "within_7_days", "default_fee_payer")}})
+    ag.tool("set_inquiry_status", {"status": "awaiting_approval", "inquiry_type": "Q-02"})
+    ag.finish(2)
+    return ap["approval_id"]
+
+
+def test_state_changed_blocks_approval(client):
+    """E-06: 카드 생성 뒤 반품 상태가 바뀌면 승인은 409 STATE_CHANGED, 카드 stale, 실행 없음. 같은 요청 반복은 ALREADY_DECIDED."""
+    h = login(client)
+    ag = reg(client, h, "SC-02")
+    apid = _ap01_card(client, h, ag)
+    before = len(detail(client, h, ag.iid)["messages"])
+    _sql("UPDATE return_requests SET status = 'cancelled' WHERE id = (SELECT return_id FROM approvals WHERE id = ?)", apid)
+    r = client.post(f"/api/approvals/{apid}/decision", headers=h, json={"decision": "approve"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "STATE_CHANGED"
+    det = r.json()["error"]["details"]
+    assert det["expected"] == {"return_status": "pending_approval"} and det["actual"] == {"return_status": "cancelled"}
+    card = client.get(f"/api/approvals/{apid}", headers=h).json()  # 409여도 stale 변경은 저장됨
+    assert card["status"] == "stale" and "state_changed" in card["warnings"] and "cancelled" in card["decision_note"]
+    assert card["execution_result"] is None
+    d = detail(client, h, ag.iid)
+    assert len(d["messages"]) == before  # 실행·발송 없음
+    assert _sql("SELECT status, pickup_date FROM return_requests WHERE id = (SELECT return_id FROM approvals WHERE id = ?)",
+                apid) == [("cancelled", None)]
+    assert d["inquiry"]["status"] == "processing"
+    assert any("상태가 바뀌어" in (lg.get("summary") or "") for lg in d["logs"])
+    r = client.post(f"/api/approvals/{apid}/decision", headers=h, json={"decision": "approve"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "ALREADY_DECIDED"
+
+
+def test_state_unchanged_still_approves(client):
+    h = login(client)
+    ag = reg(client, h, "SC-02")
+    apid = _ap01_card(client, h, ag)
+    r = client.post(f"/api/approvals/{apid}/decision", headers=h, json={"decision": "approve"})
+    assert r.status_code == 200 and r.json()["approval"]["status"] == "approved"
