@@ -450,3 +450,4 @@ button.tools-h { width: 100%; border: 0; font: inherit; font-weight: 600; color:
 .cmp-btns { display: flex; flex-direction: column; gap: 8px; }
 .cmp-btns .btn:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 900px) { .cmp-grid { grid-template-columns: 1fr; } .cmp-row { flex-direction: column; } .cmp-btns { flex-direction: row; } }
+@media (max-height: 760px) { .cmp-input { position: static; } }
