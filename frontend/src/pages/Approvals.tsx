@@ -5,6 +5,7 @@ import { api, type Decision } from '../api';
 import { APKIND, Badge, CHANNEL, fmt, highlightPromises, PAYER, REASON, waitText, won } from '../lib/format';
 import { useLoad, usePageContext, useStore } from '../store';
 import type { Approval } from '../types';
+import RiskMatches from '../components/RiskMatches';
 // @ts-ignore 목 데이터는 JS
 import { tplReturnConfirmed } from '../api/mock/db.js';
 
@@ -117,6 +118,7 @@ function Card({ a }: { a: Approval }) {
           {pending ? <span className={'badge ' + (a.waiting_minutes >= 240 ? 'b-red' : 'b-amber')}>대기 {waitText(a.waiting_minutes)}</span> : <small>결정 {fmt(a.decided_at)} · {typeof a.decided_by === 'object' ? a.decided_by?.name : a.decided_by}</small>}</div>
       </div>
       {a.warnings?.length > 0 && <div className="alert crit" style={{ marginTop: 10 }}>경고: {a.warnings.join(', ')}</div>}
+      <RiskMatches items={a.evidence?.risk_matches ?? iq?.risk_matches} />
 
       {a.origin === 'assistant' && (
         <div className="sec"><h3>셀러 비서 요청 <span className="badge b-purple">{a.requested_by?.role === 'staff' ? '직원 요청' : '비서 요청'}</span> <small className="muted">— origin: assistant</small></h3>

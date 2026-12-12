@@ -396,3 +396,9 @@ button.tools-h { width: 100%; border: 0; font: inherit; font-weight: 600; color:
 .as-chips button:hover { border-color: var(--pri); color: var(--pri-ink); }
 
 .tb-demo { margin-left: 6px; font-size: 10px; padding: 0 6px; vertical-align: 1px; }
+.risk-matches { margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.risk-line { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: #7f1d1d; background: #fff5f5; border: 1px solid #fecaca; border-radius: 8px; padding: 6px 10px; }
+.risk-line .badge { flex: none; }
+.risk-line > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.risk-pat { background: #fde68a; color: #7c2d12; padding: 0 3px; border-radius: 3px; }
+.risk-snip { color: #6b7280; }

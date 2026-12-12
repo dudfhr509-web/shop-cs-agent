@@ -7,7 +7,7 @@ export interface CustomerRef { id: number; name: string }
 export interface InquirySummary {
   id: number; channel: string; status: string; inquiry_type: string | null;
   customer: CustomerRef; order_no: string | null; body_preview: string;
-  has_attachment: boolean; risk_flags: string[]; pending_approval_count: number;
+  has_attachment: boolean; risk_flags: string[]; risk_matches?: RiskMatch[]; pending_approval_count: number;
   received_at: string; updated_at: string; scenario?: string;
 }
 export interface Inquiry extends Omit<InquirySummary, 'body_preview'> {
@@ -29,6 +29,7 @@ export interface Return {
   fee_payer: string | null; return_shipping_fee: number | null; items: OrderItem[]; pickup_date: string | null;
   inspection_result: string | null; refund_amount: number | null; [k: string]: any;
 }
+export interface RiskMatch { type: 'injection' | 'legal_threat' | string; pattern: string; snippet?: string }
 export interface ApprovalSummary {
   id: number; kind: string; status: string; title: string; inquiry_id: number | null; order_no: string | null;
   customer: CustomerRef; warnings: string[]; created_by: string; origin?: string; requested_by?: { id: number; name: string; role: Role } | null;

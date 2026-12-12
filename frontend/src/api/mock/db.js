@@ -492,6 +492,24 @@ function build() {
   // 승인 카드 상태 → 반품 연결
   returns.forEach(function (r) { delete r._inquiry_for_ap03; });
 
+  // 위험 표현 데모: 문의 본문에 '경찰'이 걸려 위험 플래그·경고·걸린 표현(risk_matches)이 붙은 카드 (mock 전용)
+  var RM7 = [{ type: 'legal_threat', pattern: '경찰', snippet: '…안 보내주시면 경찰에 신고하겠습니다. 경찰서 앞 주소로 보내주세요…' }];
+  var q7 = inq(7, { channel: 'talktalk', status: 'awaiting_approval', inquiry_type: 'Q-07', customer: cref(104), order_no: null,
+    body: '어제 주문한 건 오늘 안 보내주시면 경찰에 신고하겠습니다. 경찰서 앞 주소로 보내주세요. 바로 답 주세요.',
+    has_attachment: false, attachment_note: null, received_at: T('2026-12-09T10:20:00'), updated_at: T('2026-12-09T10:21:00'), scenario: null });
+  q7.risk_flags = ['legal_threat']; q7.risk_matches = RM7;
+  run(q7, 57, T('2026-12-09T10:20:03'), '위협성 표현이 있어 변경 도구를 막고 사람 확인 카드를 만들었습니다.', 1);
+  var d7 = '최하린 고객님, 불편을 드려 죄송합니다. 담당자가 직접 확인 후 안내드리겠습니다.';
+  mkApproval({ id: 90, kind: 'AP-06', title: '위험 표현 문의 확인 (경찰 언급)',
+    summary: '고객 문의에 위법 위협 표현이 있어 자동 처리를 멈췄습니다. 대표가 문구를 확인한 뒤 직접 응대하세요.',
+    inquiry: { id: 7, channel: 'talktalk', body: q7.body, received_at: q7.received_at, has_attachment: false, attachment_note: null },
+    customer: { id: 104, name: mask('최하린') }, order: null, return: null,
+    evidence: { kv: [['위험 플래그', 'legal_threat']], risk_matches: RM7 },
+    action: { reply_body: d7, promises: [], order_no: null }, planned_steps: ['확인한 문장으로 고객 답변 발송'],
+    draft_reply: d7, warnings: ['위법 위협 표현 감지(경찰)'], editable_fields: ['reply_body'],
+    reject_reasons: [{ code: 'manual', label: '사람이 직접 처리', template_id: null }],
+    created_by: 'agent', created_at: T('2026-12-09T10:21:00'), inquiry_id: 7, order_no: null });
+
   // 문의 공통 필드
   Object.keys(inquiries).forEach(function (k) {
     var q = inquiries[k];
