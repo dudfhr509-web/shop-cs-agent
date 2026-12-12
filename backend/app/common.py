@@ -162,6 +162,7 @@ def inquiry_obj(conn, q, detail: bool = False) -> dict:
         out["body_preview"] = body if len(body) <= 40 else body[:40] + "…"
     out.update({
         "has_attachment": bool(q["has_attachment"]), "risk_flags": jloads(q["risk_flags_json"], []),
+        "risk_matches": jloads(q["risk_matches_json"], []),
         "pending_approval_count": pending_count(conn, q["id"]),
         "received_at": q["received_at"], "updated_at": q["updated_at"],
     })

@@ -49,6 +49,54 @@ def detect_risks(body: str) -> list[str]:
     return [flag for flag, pats in _RISK_NORM.items() if any(p in text for p in pats)]
 
 
+def _is_combining(ch: str) -> bool:
+    o = ord(ch)
+    return unicodedata.combining(ch) > 0 or 0x1161 <= o <= 0x11FF or 0xD7B0 <= o <= 0xD7FF  # 결합 문자·한글 중성/종성 자모
+
+
+def _squash_map(text: str) -> tuple[str, list[int]]:
+    """_squash와 같은 결과 문자열 + 줄인 글자마다 원문 인덱스. 결합 문자는 앞 글자와 묶어 NFKC를 적용한다."""
+    text = text or ""
+    chunks: list[tuple[int, str]] = []
+    for i, ch in enumerate(text):
+        if chunks and _is_combining(ch):
+            chunks[-1] = (chunks[-1][0], chunks[-1][1] + ch)
+        else:
+            chunks.append((i, ch))
+    out, idx = [], []
+    for i, chunk in chunks:
+        for c in _NON_WORD_RE.sub("", unicodedata.normalize("NFKC", chunk).lower()):
+            out.append(c)
+            idx.append(i)
+    return "".join(out), idx
+
+
+SNIPPET_CONTEXT = 12  # 걸린 표현 앞뒤로 남길 원문 글자 수(10~15자)
+
+
+def detect_risk_matches(body: str) -> list[dict]:
+    """종류(injection/legal_threat)마다 첫 일치 1건: {type, pattern(문서 원형), snippet(원문 앞뒤 12자, 더 있으면 …)}.
+    같은 종류에서 여러 패턴이 걸리면 원문에서 가장 앞에서 시작하는 것(같으면 더 긴 것)."""
+    text = body or ""
+    norm, idx = _squash_map(text)
+    out = []
+    for flag, pats in RISK_PATTERNS.items():
+        best = None  # (start, -len, pattern, end)
+        for pat in pats:
+            n = _squash(pat)
+            at = norm.find(n)
+            if at >= 0:
+                cand = (at, -len(n), pat, at + len(n) - 1)
+                if best is None or cand[:2] < best[:2]:
+                    best = cand
+        if best:
+            first, last = idx[best[0]], idx[best[3]]
+            lo, hi = max(0, first - SNIPPET_CONTEXT), min(len(text), last + 1 + SNIPPET_CONTEXT)
+            snippet = re.sub(r"\s+", " ", text[lo:hi])
+            out.append({"type": flag, "pattern": best[2], "snippet": ("…" if lo > 0 else "") + snippet + ("…" if hi < len(text) else "")})
+    return out
+
+
 def _walk(obj, nums: set, dates: set):
     if isinstance(obj, bool) or obj is None:
         return

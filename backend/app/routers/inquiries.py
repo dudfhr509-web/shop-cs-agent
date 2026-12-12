@@ -65,9 +65,9 @@ def create_inquiry_for(body: InquiryIn, order_id: int | None = None):
         now = clock.now_iso(conn)
         cur = conn.execute(
             "INSERT INTO inquiries(customer_id, parent_inquiry_id, order_id, channel, body, has_attachment, attachment_note, "
-            "status, risk_flags_json, received_at, updated_at) VALUES (?,?,?,?,?,?,?, 'received', ?, ?, ?)",
+            "status, risk_flags_json, risk_matches_json, received_at, updated_at) VALUES (?,?,?,?,?,?,?, 'received', ?, ?, ?, ?)",
             (body.customer_id, body.parent_inquiry_id, order_id, body.channel, body.body, int(body.has_attachment),
-             body.attachment_note, db.jdumps(guard.detect_risks(body.body)), now, now),
+             body.attachment_note, db.jdumps(guard.detect_risks(body.body)), db.jdumps(guard.detect_risk_matches(body.body)), now, now),
         )
         iid = cur.lastrowid
         run_id = None

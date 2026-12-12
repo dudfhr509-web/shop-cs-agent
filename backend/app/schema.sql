@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS inquiries (
   inquiry_type TEXT CHECK (inquiry_type IN ('Q-01','Q-02','Q-03','Q-04','Q-05','Q-06','Q-07')),
   status TEXT NOT NULL DEFAULT 'received' CHECK (status IN ('received','processing','answered','in_progress','awaiting_approval','needs_human','closed')),
   risk_flags_json TEXT NOT NULL DEFAULT '[]',
+  risk_matches_json TEXT NOT NULL DEFAULT '[]',
   clarification_count INTEGER NOT NULL DEFAULT 0,
   received_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,

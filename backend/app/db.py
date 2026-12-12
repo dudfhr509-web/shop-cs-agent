@@ -22,8 +22,16 @@ def init_db() -> None:
     try:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(config.SCHEMA_PATH.read_text(encoding="utf-8"))
+        migrate(conn)
     finally:
         conn.close()
+
+
+def migrate(conn) -> None:
+    """기존 DB에 없는 컬럼을 안전하게 추가한다(시드를 다시 돌리지 않아도 재시작만으로 맞춘다)."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(inquiries)")}
+    if "risk_matches_json" not in cols:  # D-064
+        conn.execute("ALTER TABLE inquiries ADD COLUMN risk_matches_json TEXT NOT NULL DEFAULT '[]'")
 
 
 @contextmanager

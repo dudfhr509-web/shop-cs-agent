@@ -34,7 +34,10 @@ def create(conn, *, kind, inquiry_id, order_id, return_id, title, summary, evide
     if origin is None:
         origin = created_by if created_by in ("system", "monitor") else "agent"
     if inquiry_id:
-        q = one(conn, "SELECT risk_flags_json FROM inquiries WHERE id = ?", (inquiry_id,))
+        q = one(conn, "SELECT risk_flags_json, risk_matches_json FROM inquiries WHERE id = ?", (inquiry_id,))
+        matches = jloads(q["risk_matches_json"], []) if q else []
+        if matches:  # 서버 값이 에이전트가 준 값보다 우선(D-064)
+            evidence = {**(evidence or {}), "risk_matches": matches}
         for f in jloads(q["risk_flags_json"], []) if q else []:
             w = RISK_WARN.get(f)
             if w and w not in warnings:
