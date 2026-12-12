@@ -1,6 +1,6 @@
 # main에 push하면 서버에서 git으로 받아 docker compose를 다시 올린다. Actions 탭에서 수동 실행(workflow_dispatch)도 된다.
 # 필요한 저장소 비밀값(Settings > Secrets and variables > Actions): SSH_HOST, SSH_USER, SSH_PRIVATE_KEY (서버 IP·키는 이 파일에 쓰지 않는다)
-# 서버의 .env(진짜 LLM 키 등)는 서버에만 있고 git에 없으며, reset --hard로도 지워지지 않는다(추적되지 않는 파일).
+# 서버는 읽기 전용 deploy key(~/.ssh/deploy_key)로 ssh로 코드를 받는다(레포가 Private이어도 동작). 서버의 .env(진짜 LLM 키 등)는 서버에만 있고 git에 없으며, reset --hard로도 지워지지 않는다(추적되지 않는 파일).
 name: Deploy
 
 on:
@@ -26,7 +26,7 @@ jobs:
             set -e
             cd ~
             if [ ! -d shop-cs-agent/.git ]; then
-              git clone https://github.com/${{ github.repository }}.git shop-cs-agent
+              git clone git@github.com:${{ github.repository }}.git shop-cs-agent
             fi
             cd shop-cs-agent
             git fetch --prune origin main
