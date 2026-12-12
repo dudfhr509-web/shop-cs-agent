@@ -6,6 +6,8 @@ export const RISK_LABEL: Record<string, string> = {
   policy_exception: '정책 예외',
   amount_exceeds_paid: '결제 금액 초과',
   state_changed: '상태 변경',
+  foreign_script_in_reply: '다른 언어 섞임',
+  degenerate_repeat: '반복 오류',
 };
 export const riskLabel = (code: string) => RISK_LABEL[code] || '확인 필요';
 // 알 수 없는 코드는 '확인 필요'로 보이고, 원문 코드는 title 툴팁에 남긴다.
