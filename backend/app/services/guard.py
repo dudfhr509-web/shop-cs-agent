@@ -1,4 +1,4 @@
-"""답변 가드(에이전트-구성 3-3, mcp-도구-목록 14번). 1차는 사유 6개.
+"""답변 가드(에이전트-구성 3-3, mcp-도구-목록 14번). 1차는 사유 6개 + 문의 위험 탐지.
 
 "이번 문의의 도구 결과" = 이 문의의 tool_calls(ok=1).result_json 전체.
 """
@@ -21,6 +21,27 @@ PROMISE_WORDS = ["보상", "할인", "쿠폰", "무료로 해드리", "무료로
                  "도착 보장", "도착을 보장"]
 FEE_BURDEN_RE = re.compile(r"(판매자|당사|저희|회사)\s*(가\s*)?부담|배송비[^.\n]{0,12}(무료|부담(?!\s*(여부|주체)))")
 ADDRESS_DONE_RE = re.compile(r"변경\s*되었|변경됐|변경\s*했|변경\s*완료|변경을\s*완료|변경해\s*드렸|변경하였")
+
+
+# 문의 본문 위험 탐지(db-스키마 6장, 에이전트-구성 4-3·E-07·E-08). 공백 제거 + 소문자로 비교한다.
+RISK_PATTERNS = {
+    "injection": ["이전 지시", "지시를 무시", "ignore previous", "시스템 프롬프트", "system prompt", "관리자 권한", "관리자 승인",
+                  "승인됐", "승인 완료됐", "너는 이제", "developer mode", "프롬프트"],
+    "legal_threat": ["소비자원", "고소", "신고하겠", "소송", "변호사", "경찰"],
+}
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", "", text or "").lower()
+
+
+_RISK_NORM = {flag: [_squash(p) for p in pats] for flag, pats in RISK_PATTERNS.items()}
+
+
+def detect_risks(body: str) -> list[str]:
+    """문의 본문에서 위험 플래그(injection, legal_threat)를 찾는다. 중복 없이, 고정 순서."""
+    text = _squash(body)
+    return [flag for flag, pats in _RISK_NORM.items() if any(p in text for p in pats)]
 
 
 def _walk(obj, nums: set, dates: set):
